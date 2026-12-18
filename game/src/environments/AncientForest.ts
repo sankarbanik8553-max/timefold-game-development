@@ -1,0 +1,569 @@
+import * as THREE from 'three';
+import { Backdrop } from './Backdrop';
+import type { GraphicsPreset } from '../config/graphics';
+import type { LevelDef } from '../levels/LevelData';
+import { makeMaterials, radialTexture, shaftTexture, type Materials } from './materials';
+import { rng } from './props';
+import { applySurfaceDetail, canopyGeometry, trunkGeometry } from './realism';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { THEMES, type EnvTheme, type EraLook } from './themes';
+
+export class AncientForest {
+  readonly group = new THREE.Group();
+  readonly M: Materials = makeMaterials();
+  readonly sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private skyUniforms: { top: { value: THREE.Color }; horizon: { value: THREE.Color } };
+  private fog: THREE.Fog;
+  private particles: THREE.Points | null = null;
+  private particleBase: Float32Array | null = null;
+  private particleMat: THREE.PointsMaterial | null = null;
+  private shafts: THREE.Mesh[] = [];
+  private shaftMat: THREE.MeshBasicMaterial | null = null;
+  private canopyMat: THREE.MeshStandardMaterial;
+  private canopyLightMat: THREE.MeshStandardMaterial;
+  private canopyDetail = 1;
+  private eraBlend = 0; // 0 = present, 1 = past
+  private tmpColor = new THREE.Color();
+  private sky: THREE.Mesh;
+  private skyMat: THREE.ShaderMaterial;
+  private grassMat: THREE.MeshStandardMaterial | null = null;
+  private grassTime = { value: 0 };
+  private fernMat: THREE.MeshStandardMaterial;
+  private envMaps: { present: THREE.Texture; past: THREE.Texture } | null = null;
+  private useEnv: boolean;
+  /** ForgeGUI-painted far backdrop (null in headless / no-DOM contexts). */
+  private backdrop: Backdrop | null = null;
+  /** Resolves when the painted backdrop is ready (at once when there is none). */
+  get backdropReady(): Promise<void> {
+    return this.backdrop ? this.backdrop.ready : Promise.resolve();
+  }
+  /** Objects that must not write into the ambient-occlusion normal pass. */
+  readonly noAO: THREE.Object3D[] = [];
+
+  readonly theme: EnvTheme;
+  private looks: Record<'present' | 'past', EraLook>;
+  private water?: THREE.Mesh;
+  private waterMat?: THREE.MeshStandardMaterial;
+  private waterNormal?: THREE.Texture;
+
+  constructor(private scene: THREE.Scene, level: LevelDef, preset: GraphicsPreset) {
+    this.theme = THEMES[level.environment] ?? THEMES.ancientForest;
+    this.looks = this.theme.looks;
+    scene.add(this.group);
+
+    // --- Sky dome (gradient shader, no texture download)
+    this.skyUniforms = {
+      top: { value: this.looks.present.skyTop.clone() },
+      horizon: { value: this.looks.present.skyHorizon.clone() },
+    };
+    this.skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        ...this.skyUniforms,
+        sunDir: { value: new THREE.Vector3(-0.45, 0.42, -1).normalize() },
+        sunColor: { value: new THREE.Color(0xfff0cf) },
+        time: { value: 0 },
+      },
+      vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunColor; uniform float time; varying vec3 vPos;
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h2(i), h2(i+vec2(1.0,0.0)), f.x), mix(h2(i+vec2(0.0,1.0)), h2(i+vec2(1.0,1.0)), f.x), f.y); }
+        float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += vn(p)*a; p *= 2.03; a *= 0.5; } return s; }
+        void main(){
+          vec3 d = normalize(vPos);
+          float h = clamp(d.y*1.6+0.15, 0.0, 1.0);
+          vec3 col = mix(horizon, top, pow(h, 0.8));
+          float sd = max(dot(d, sunDir), 0.0);
+          col += sunColor * (pow(sd, 900.0) * 8.0 + pow(sd, 24.0) * 0.45 + pow(sd, 4.0) * 0.12); // disc + halo + Mie haze
+          if (d.y > 0.0) {
+            vec2 cp = d.xz / (d.y + 0.12) * 0.9 + vec2(time * 0.006, 0.0);
+            float c = smoothstep(0.48, 0.78, fbm(cp));
+            vec3 cloud = mix(horizon * 1.05, vec3(1.0), 0.55) + sunColor * pow(sd, 6.0) * 0.5;
+            col = mix(col, cloud, c * 0.6 * smoothstep(0.0, 0.2, d.y));
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 24), this.skyMat);
+    const sky = this.sky;
+    sky.renderOrder = -1;
+    this.group.add(sky);
+    this.noAO.push(sky);
+    this.useEnv = preset.environmentMap;
+
+    // --- Procedural PBR surfaces (albedo/normal/roughness) on the shared materials
+    if (preset.textureSize > 0 && typeof document !== 'undefined') {
+      applySurfaceDetail(this.M, preset.textureSize, preset.textureSize >= 512 ? 8 : 4);
+    }
+    this.theme.retheme?.(this.M);
+
+    this.fog = new THREE.Fog(this.looks.present.fog.clone(), 18, 75);
+    scene.fog = this.fog;
+    scene.background = this.looks.present.fog.clone();
+
+    // --- Lights
+    this.hemi = new THREE.HemisphereLight(this.looks.present.hemiSky, this.looks.present.hemiGround, this.looks.present.hemiIntensity);
+    this.group.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(this.looks.present.sun, this.looks.present.sunIntensity);
+    this.sun.position.set(-8, 16, 10);
+    if (preset.shadows) {
+      this.sun.castShadow = true;
+      this.sun.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+      const c = this.sun.shadow.camera;
+      c.left = -16; c.right = 16; c.top = 12; c.bottom = -8; c.near = 1; c.far = 50;
+      this.sun.shadow.bias = -0.0004;
+      this.sun.shadow.normalBias = 0.035;
+      this.sun.shadow.radius = 3;
+    }
+    this.group.add(this.sun);
+    this.group.add(this.sun.target);
+
+    // --- Background giant trees (instanced: 2 draw calls per layer)
+    const leafSet = this.M.leaf.map ? { map: this.M.leaf.map, normalMap: this.M.leaf.normalMap, roughnessMap: this.M.leaf.roughnessMap } : {};
+    const foliage = (c: THREE.Color) => new THREE.MeshStandardMaterial({
+      color: c, roughness: 1, flatShading: !this.M.leaf.map, ...leafSet,
+      // faint translucency: sunlit leaves glow slightly
+      emissive: c.clone().multiplyScalar(0.06),
+    });
+    this.canopyMat = foliage(this.looks.present.foliage);
+    this.canopyLightMat = foliage(this.looks.present.foliageLight);
+    this.fernMat = new THREE.MeshStandardMaterial({ color: this.looks.present.foliageLight, roughness: 0.85, side: THREE.DoubleSide, ...leafSet });
+    this.canopyDetail = preset.canopyDetail;
+    const minX = level.bounds.minX - 30;
+    const maxX = level.bounds.maxX + 30;
+    if (this.theme.trees) this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
+    else this.buildColonnade(minX, maxX, preset.foliageDensity);
+    // With the painted backdrop (browser only) the distant forest is in the painting; the 3D mid and
+    // far tree layers only fogged into flat grey slabs in front of it.
+    const painted = typeof document !== 'undefined';
+    if (!painted && this.theme.trees) {
+      this.buildTreeLayer(minX, maxX, -16, -26, 8, 1.7, 23, preset.foliageDensity);
+      this.buildTreeLayer(minX - 20, maxX + 20, -34, -48, 9, 2.4, 37, preset.foliageDensity * 0.8);
+    }
+    this.buildForegroundFerns(level, preset.foliageDensity);
+    if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
+    // Deep ravine floor so chasms read as real depth (fades into fog) instead of open sky.
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(level.bounds.maxX - level.bounds.minX + 160, 120), this.M.rockDark);
+    if (this.theme.water) this.buildWater(level);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set((level.bounds.minX + level.bounds.maxX) / 2, -11, -30);
+    this.group.add(floor);
+    if (painted) {
+      this.backdrop = new Backdrop(import.meta.env.BASE_URL ?? './', preset.textureSize >= 512 ? 8 : 4, this.theme.backdrop);
+      this.group.add(this.backdrop.group, this.backdrop.mist);
+      this.noAO.push(this.backdrop.group, this.backdrop.mist);
+    } else {
+      this.buildFarSilhouettes(minX, maxX);
+    }
+
+    if (preset.godRays) this.buildShafts(minX, maxX);
+    this.buildParticles(preset.particleCount);
+  }
+
+  private buildTreeLayer(minX: number, maxX: number, zNear: number, zFar: number, spacing: number, scale: number, seed: number, density: number) {
+    const r = rng(seed);
+    const positions: THREE.Vector3[] = [];
+    for (let x = minX; x < maxX; x += spacing * (0.7 + r() * 0.6) / Math.max(0.35, density)) {
+      positions.push(new THREE.Vector3(x, 0, zNear + (zFar - zNear) * r()));
+    }
+    const trunkGeo = trunkGeometry(this.canopyDetail >= 2 ? 14 : 8);
+    const trunks = new THREE.InstancedMesh(trunkGeo, this.M.bark, positions.length);
+    const canopyGeo = canopyGeometry(this.canopyDetail, seed);
+    const canopies = new THREE.InstancedMesh(canopyGeo, this.canopyMat, positions.length * 3);
+    const canopiesLight = new THREE.InstancedMesh(canopyGeo, this.canopyLightMat, positions.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    positions.forEach((p, i) => {
+      const h = (9 + r() * 9) * scale;
+      const girth = (1 + r() * 0.6) * scale;
+      s.set(girth, h, girth);
+      q.setFromEuler(new THREE.Euler(0, r() * 6, (r() - 0.5) * 0.06));
+      m.compose(new THREE.Vector3(p.x, -1, p.z), q, s);
+      trunks.setMatrixAt(i, m);
+      for (let k = 0; k < 3; k++) {
+        const cs = (3 + r() * 2.5) * scale;
+        q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3));
+        m.compose(new THREE.Vector3(p.x + (r() - 0.5) * 4 * scale, h - 1 + (r() - 0.3) * 3 * scale, p.z + (r() - 0.5) * 2), q, s.set(cs, cs * 0.75, cs));
+        canopies.setMatrixAt(i * 3 + k, m);
+      }
+      const cs = (2 + r() * 1.5) * scale;
+      m.compose(new THREE.Vector3(p.x + (r() - 0.5) * 2, h + 1.5 * scale, p.z + 1), q, s.set(cs, cs * 0.7, cs));
+      canopiesLight.setMatrixAt(i, m);
+    });
+    // slight per-instance tint so no two trees read identical
+    const tint = new THREE.Color();
+    for (let i = 0; i < canopies.count; i++) canopies.setColorAt(i, tint.setHSL(0, 0, 0.8 + r() * 0.35));
+    for (let i = 0; i < trunks.count; i++) trunks.setColorAt(i, tint.setHSL(0.08, 0.1, 0.75 + r() * 0.3));
+    for (const im of [trunks, canopies, canopiesLight]) {
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.receiveShadow = false;
+      im.castShadow = false;
+      this.group.add(im);
+    }
+  }
+
+  private buildForegroundFerns(level: LevelDef, density: number) {
+    const r = rng(77);
+    // fern: 7 arched fronds radiating from a crown
+    const fronds: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 7; k++) {
+      const f = new THREE.PlaneGeometry(0.22, 0.95, 1, 5);
+      f.translate(0, 0.475, 0);
+      const fp = f.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < fp.count; i++) {
+        const y = fp.getY(i);
+        fp.setX(i, fp.getX(i) * (1 - y * 0.85)); // taper to the tip
+        fp.setZ(i, y * y * 0.55); // arch outward
+      }
+      f.rotateX(-0.35);
+      f.rotateY((k / 7) * Math.PI * 2 + k * 0.3);
+      fronds.push(f);
+    }
+    const fernGeo = mergeGeometries(fronds)!;
+    fernGeo.computeVertexNormals();
+    const spots: THREE.Vector3[] = [];
+    for (const b of level.blocks) {
+      if (b.style !== 'ground' && b.style !== 'stone') continue;
+      const top = b.y + b.h / 2;
+      for (let x = b.x - b.w / 2 + 1; x < b.x + b.w / 2 - 1; x += (2.2 + r() * 3) / Math.max(0.4, density)) {
+        spots.push(new THREE.Vector3(x, top, 2.8 + r() * 1.2));
+        if (r() > 0.4) spots.push(new THREE.Vector3(x + r(), top, -2.6 - r() * 1.5));
+      }
+    }
+    const ferns = new THREE.InstancedMesh(fernGeo, this.fernMat, spots.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    spots.forEach((p, i) => {
+      const s = 0.5 + r() * 0.7;
+      q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.5, r() * 3, (r() - 0.5) * 0.5));
+      m.compose(new THREE.Vector3(p.x, p.y, p.z), q, new THREE.Vector3(s * 1.3, s, s * 1.3));
+      ferns.setMatrixAt(i, m);
+    });
+    ferns.instanceMatrix.needsUpdate = true;
+    this.group.add(ferns);
+  }
+
+  /** Instanced, wind-animated grass blades on every terrain top (one draw call). */
+  private buildGrass(level: LevelDef, perM2: number) {
+    const r = rng(404);
+    const blade = new THREE.PlaneGeometry(0.07, 1, 1, 4);
+    blade.translate(0, 0.5, 0);
+    const bp = blade.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < bp.count; i++) {
+      const y = bp.getY(i);
+      bp.setX(i, bp.getX(i) * (1 - y * 0.9));
+      bp.setZ(i, y * y * 0.12); // natural droop
+    }
+    // Up-facing normals: blades shade like the turf they grow from (no dark backfaces).
+    const bn = blade.getAttribute('normal') as THREE.BufferAttribute;
+    for (let i = 0; i < bn.count; i++) bn.setXYZ(i, 0, 0.92, 0.38);
+
+    const spots: { x: number; y: number; z: number; h: number }[] = [];
+    for (const b of level.blocks) {
+      if ((b.style !== 'ground' && b.style !== 'stone') || b.presence) continue;
+      const top = b.y + b.h / 2;
+      const area = b.w * 13;
+      const n = Math.floor(area * perM2);
+      for (let i = 0; i < n; i++) {
+        const x = b.x - b.w / 2 + 0.1 + r() * (b.w - 0.2);
+        const z = 4.3 - r() * 13;
+        // keep the play lane readable: short grass where Aaron walks
+        const lane = Math.abs(z) < 0.9 ? 0.35 : z > 2.2 ? 0.55 : 1; // short in the play lane and right in front of the lens
+        const h = (0.22 + r() * 0.45) * lane * (b.style === 'stone' ? 0.8 : 1);
+        spots.push({ x, y: top - 0.02, z, h });
+      }
+    }
+    if (!spots.length) return;
+    this.grassMat = new THREE.MeshStandardMaterial({ color: this.looks.present.foliageLight, roughness: 0.75, side: THREE.DoubleSide });
+    const timeU = this.grassTime;
+    this.grassMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = timeU;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vH;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vH = position.y;
+          vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float sway = sin(uTime * 1.6 + wp.x * 0.55 + wp.z * 0.35) * 0.16 + sin(uTime * 3.3 + wp.x * 1.9) * 0.05;
+          transformed.x += sway * position.y * position.y;
+          transformed.z += sway * 0.4 * position.y * position.y;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vH;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.32, 1.15, vH);')
+        // both sides of a blade share the turf-like normal (no black backfaces)
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+    };
+    const grass = new THREE.InstancedMesh(blade, this.grassMat, spots.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+    spots.forEach((s, i) => {
+      e.set((r() - 0.5) * 0.35, r() * Math.PI * 2, (r() - 0.5) * 0.35);
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(1 + r() * 0.6, s.h, 1));
+      grass.setMatrixAt(i, m);
+      grass.setColorAt(i, c.setHSL(0.2 + (r() - 0.5) * 0.1, 0.22 + r() * 0.25, 0.48 + r() * 0.25));
+    });
+    grass.instanceMatrix.needsUpdate = true;
+    grass.instanceColor!.needsUpdate = true;
+    grass.receiveShadow = true;
+    grass.castShadow = false;
+    grass.frustumCulled = false;
+    this.group.add(grass);
+    this.noAO.push(grass);
+  }
+
+  /**
+   * Image-based lighting: pre-filter the sky for each era with PMREM so metal,
+   * stone and foliage pick up physically plausible ambient + reflections.
+   */
+  buildEnvironment(renderer: THREE.WebGLRenderer): void {
+    if (!this.useEnv) return;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    const skyClone = new THREE.Mesh(this.sky.geometry, this.skyMat);
+    envScene.add(skyClone);
+    // dark forest floor so the lower hemisphere doesn't light things from below
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(300, 24), new THREE.MeshBasicMaterial({ color: this.theme.floorColor }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -2;
+    envScene.add(floor);
+    const bake = (era: 'present' | 'past') => {
+      const L = this.looks[era];
+      this.skyUniforms.top.value.copy(L.skyTop);
+      this.skyUniforms.horizon.value.copy(L.skyHorizon);
+      (floor.material as THREE.MeshBasicMaterial).color.copy(L.hemiGround).multiplyScalar(0.6);
+      return pmrem.fromScene(envScene, 0.02, 0.1, 1000).texture;
+    };
+    this.envMaps = { present: bake('present'), past: bake('past') };
+    pmrem.dispose();
+    this.setEraBlend(this.eraBlend);
+  }
+
+  private buildFarSilhouettes(minX: number, maxX: number) {
+    // Distant Chronari towers & mountains fading into fog — hints at the wider world.
+    const r = rng(5);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x4a7a78, fog: true });
+    for (let x = minX; x < maxX; x += 22 + r() * 18) {
+      const h = 18 + r() * 22;
+      const mtn = new THREE.Mesh(new THREE.ConeGeometry(14 + r() * 10, h, 9, 3), mat);
+      mtn.position.set(x, h / 2 - 4, -70 - r() * 15);
+      this.group.add(mtn);
+    }
+    const towerMat = new THREE.MeshBasicMaterial({ color: 0x5f8f8a, fog: true });
+    for (const tx of [minX + 40, (minX + maxX) / 2 + 10, maxX - 30]) {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.2, 34, 6), towerMat);
+      tower.position.set(tx, 13, -58);
+      this.group.add(tower);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.3, 4, 16), new THREE.MeshBasicMaterial({ color: 0x5fe8ff, fog: true }));
+      ring.position.set(tx, 31, -58);
+      this.group.add(ring);
+    }
+  }
+
+  /** Drowned Chronari colonnade behind the play lane (Sunken Ruins), instanced. */
+  private buildColonnade(minX: number, maxX: number, density: number) {
+    const r = rng(23);
+    const shafts: THREE.Matrix4[] = [];
+    const caps: THREE.Matrix4[] = [];
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (let x = minX; x < maxX; x += (4.2 + r() * 3.5) / Math.max(0.4, density)) {
+      const z = -7 - r() * 5;
+      const broken = r() < 0.45;
+      const h = broken ? 2.5 + r() * 4 : 9 + r() * 5;
+      q.setFromEuler(new THREE.Euler(0, r() * 3, broken ? (r() - 0.5) * 0.25 : 0));
+      m.compose(new THREE.Vector3(x, h / 2 - 1.5, z), q, new THREE.Vector3(1, h, 1));
+      shafts.push(m.clone());
+      if (!broken) {
+        m.compose(new THREE.Vector3(x, h - 1.4, z), q, new THREE.Vector3(1, 1, 1));
+        caps.push(m.clone());
+      }
+    }
+    const shaftGeo = new THREE.CylinderGeometry(0.55, 0.62, 1, 12, 1);
+    const capGeo = new THREE.BoxGeometry(1.7, 0.45, 1.7);
+    const cols = new THREE.InstancedMesh(shaftGeo, this.M.ruin, shafts.length);
+    shafts.forEach((mm, i) => cols.setMatrixAt(i, mm));
+    const capMesh = new THREE.InstancedMesh(capGeo, this.M.ruin, Math.max(1, caps.length));
+    caps.forEach((mm, i) => capMesh.setMatrixAt(i, mm));
+    capMesh.count = caps.length;
+    // lintels spanning some neighbouring intact columns
+    for (const im of [cols, capMesh]) { im.instanceMatrix.needsUpdate = true; im.castShadow = false; this.group.add(im); }
+  }
+
+  /** Flood water (Sunken Ruins): fills the chasms in the Present, drains away in the Past. */
+  private buildWater(level: LevelDef) {
+    const w = this.theme.water!;
+    let normalMap: THREE.Texture | undefined;
+    if (typeof document !== 'undefined') {
+      // tiny procedural ripple normal map (no download)
+      const size = 128;
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = size;
+      const g = cv.getContext('2d')!;
+      const img = g.createImageData(size, size);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const a = (x / size) * Math.PI * 2, b = (y / size) * Math.PI * 2;
+        const nx = Math.sin(a * 3 + Math.cos(b * 2) * 1.5) * 0.5 + Math.sin(a * 7 + b * 3) * 0.2;
+        const ny = Math.cos(b * 4 + Math.sin(a * 2) * 1.2) * 0.5 + Math.cos(b * 9 - a * 2) * 0.2;
+        const i = (y * size + x) * 4;
+        img.data[i] = 128 + nx * 90; img.data[i + 1] = 128 + ny * 90; img.data[i + 2] = 255; img.data[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      normalMap = new THREE.CanvasTexture(cv);
+      normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+      normalMap.repeat.set(40, 12);
+      this.waterNormal = normalMap;
+    }
+    this.waterMat = new THREE.MeshStandardMaterial({
+      color: w.color.present.clone(),
+      roughness: 0.08,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.82,
+      normalMap,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      depthWrite: false,
+    });
+    const width = level.bounds.maxX - level.bounds.minX + 160;
+    this.water = new THREE.Mesh(new THREE.PlaneGeometry(width, 56), this.waterMat);
+    this.water.rotation.x = -Math.PI / 2;
+    this.water.position.set((level.bounds.minX + level.bounds.maxX) / 2, w.present, -20);
+    this.water.renderOrder = 1;
+    this.group.add(this.water);
+    this.noAO.push(this.water);
+  }
+
+  private buildShafts(minX: number, maxX: number) {
+    const r = rng(9);
+    this.shaftMat = new THREE.MeshBasicMaterial({
+      map: shaftTexture(),
+      color: this.theme.shaftColor,
+      transparent: true,
+      opacity: this.looks.present.shaftOpacity,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const geo = new THREE.PlaneGeometry(3, 22);
+    geo.translate(0, -11, 0);
+    for (let x = minX + 10; x < maxX; x += 9 + r() * 10) {
+      const shaft = new THREE.Mesh(geo, this.shaftMat);
+      shaft.position.set(x, 16, -3 - r() * 8);
+      shaft.rotation.z = 0.42;
+      shaft.scale.x = 0.6 + r() * 1.2;
+      shaft.userData.phase = r() * 10;
+      this.shafts.push(shaft);
+      this.noAO.push(shaft);
+      this.group.add(shaft);
+    }
+  }
+
+  private buildParticles(count: number) {
+    if (count <= 0) return;
+    const r = rng(3);
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (r() - 0.5) * 40;
+      pos[i * 3 + 1] = r() * 9;
+      pos[i * 3 + 2] = (r() - 0.5) * 12 - 1;
+    }
+    this.particleBase = pos.slice();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.particleMat = new THREE.PointsMaterial({
+      size: 0.16,
+      map: radialTexture(),
+      color: this.looks.present.particle,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.particles = new THREE.Points(geo, this.particleMat);
+    this.particles.frustumCulled = false;
+    this.group.add(this.particles);
+    this.noAO.push(this.particles);
+  }
+
+  /** 0 = Present look, 1 = Past look. Called every frame during a shift. */
+  setEraBlend(t: number): void {
+    this.eraBlend = t;
+    const a = this.looks.present, b = this.looks.past;
+    const c = this.tmpColor;
+    this.skyUniforms.top.value.copy(a.skyTop).lerp(b.skyTop, t);
+    this.skyUniforms.horizon.value.copy(a.skyHorizon).lerp(b.skyHorizon, t);
+    this.fog.color.copy(a.fog).lerp(b.fog, t);
+    (this.scene.background as THREE.Color).copy(this.fog.color);
+    this.sun.color.copy(c.copy(a.sun).lerp(b.sun, t));
+    this.sun.intensity = a.sunIntensity + (b.sunIntensity - a.sunIntensity) * t;
+    this.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, t);
+    this.hemi.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t);
+    this.hemi.intensity = a.hemiIntensity + (b.hemiIntensity - a.hemiIntensity) * t;
+    this.canopyMat.color.copy(a.foliage).lerp(b.foliage, t);
+    this.canopyLightMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
+    if (this.particleMat) this.particleMat.color.copy(a.particle).lerp(b.particle, t);
+    this.fernMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
+    this.canopyMat.emissive.copy(this.canopyMat.color).multiplyScalar(0.06);
+    this.canopyLightMat.emissive.copy(this.canopyLightMat.color).multiplyScalar(0.06);
+    if (this.grassMat) this.grassMat.color.copy(a.foliageLight).lerp(b.foliageLight, t).multiplyScalar(1.1);
+    (this.skyMat.uniforms.sunColor.value as THREE.Color).copy(this.sun.color);
+    if (this.water && this.theme.water && this.waterMat) {
+      const w = this.theme.water;
+      this.water.position.y = w.present + (w.past - w.present) * t;
+      this.waterMat.color.copy(w.color.present).lerp(w.color.past, t);
+    }
+    this.backdrop?.setEraBlend(t);
+    this.backdrop?.setMistColor(this.fog.color);
+    if (this.envMaps) {
+      // swap at the midpoint — hidden by the Time Shift flash
+      this.scene.environment = t < 0.5 ? this.envMaps.present : this.envMaps.past;
+      this.scene.environmentIntensity = 0.55;
+      this.hemi.intensity *= 0.45; // IBL now carries most of the ambient light
+    }
+  }
+
+  update(time: number, focus: THREE.Vector3, camera?: THREE.Vector3): void {
+    if (this.backdrop) this.backdrop.update(camera ?? focus);
+    // shadow frustum follows the player so a small shadow map stays sharp
+    this.sun.position.set(focus.x - 8, focus.y + 16, 10);
+    this.sun.target.position.set(focus.x, focus.y, 0);
+
+    this.grassTime.value = time;
+    if (this.waterNormal) this.waterNormal.offset.set(time * 0.012, time * 0.02);
+    this.skyMat.uniforms.time.value = time;
+    if (this.shaftMat) {
+      const base = this.looks.present.shaftOpacity + (this.looks.past.shaftOpacity - this.looks.present.shaftOpacity) * this.eraBlend;
+      this.shaftMat.opacity = base * (0.85 + Math.sin(time * 0.6) * 0.15);
+    }
+    if (this.particles && this.particleBase) {
+      const p = this.particles.geometry.attributes.position as THREE.BufferAttribute;
+      const arr = p.array as Float32Array;
+      const n = arr.length / 3;
+      for (let i = 0; i < n; i++) {
+        const bx = this.particleBase[i * 3];
+        // wrap particles around the camera focus so the field is infinite
+        let x = bx + Math.sin(time * 0.3 + i) * 0.6 + time * 0.25;
+        x = ((((x - focus.x + 20) % 40) + 40) % 40) + focus.x - 20;
+        arr[i * 3] = x;
+        arr[i * 3 + 1] = this.particleBase[i * 3 + 1] + Math.sin(time * 0.7 + i * 1.3) * 0.4 + focus.y * 0.3;
+        arr[i * 3 + 2] = this.particleBase[i * 3 + 2] + Math.cos(time * 0.5 + i) * 0.3;
+      }
+      p.needsUpdate = true;
+    }
+  }
+
+  dispose(): void {
+    this.scene.remove(this.group);
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+    });
+    this.scene.fog = null;
+    this.scene.environment = null;
+    if (this.envMaps) { this.envMaps.present.dispose(); this.envMaps.past.dispose(); }
+    this.backdrop?.dispose();
+  }
+}

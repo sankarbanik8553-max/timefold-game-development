@@ -1,0 +1,228 @@
+import * as THREE from 'three';
+import type { LevelDef, TriggerDef } from './LevelData';
+import type { PhysicsWorld, Rect } from '../physics/PhysicsWorld';
+import { playerRect, rectsOverlap } from '../physics/PhysicsWorld';
+import { TemporalObject } from '../time/TemporalObject';
+import { existsIn, type Era, type ShiftCheck } from '../time/TimeState';
+import { buildBlock, buildDecor } from '../environments/props';
+import type { Materials } from '../environments/materials';
+import { Mechanisms } from './Mechanisms';
+
+export interface TriggerHits {
+  checkpoint?: TriggerDef;
+  goal?: TriggerDef;
+  hint?: TriggerDef;
+  objective?: TriggerDef;
+  /** A hidden room entered for the first time this run. */
+  secret?: TriggerDef;
+}
+
+interface CheckpointVisual {
+  trigger: TriggerDef;
+  crystal: THREE.Mesh;
+  light: THREE.PointLight;
+  active: boolean;
+}
+
+/**
+ * Instantiates a LevelDef: colliders, meshes, temporal objects, checkpoints
+ * and the goal. Owns everything it creates so a level can be unloaded cleanly.
+ */
+export class LevelRuntime {
+  readonly root = new THREE.Group();
+  readonly echoRoot = new THREE.Group();
+  readonly temporal: TemporalObject[] = [];
+  private checkpoints: CheckpointVisual[] = [];
+  private goalGroup = new THREE.Group();
+  private goalRing: THREE.Mesh;
+  private goalCore: THREE.Mesh;
+  private shownHints = new Set<string>();
+  private enteredSecrets = new Set<string>();
+  private crystalOn: THREE.MeshStandardMaterial;
+  private crystalOff: THREE.MeshStandardMaterial;
+  /** Interactables, puzzles, doors, Echo Sight reveals and collectibles. */
+  readonly mech: Mechanisms;
+
+  constructor(readonly def: LevelDef, scene: THREE.Scene, private physics: PhysicsWorld, M: Materials) {
+    scene.add(this.root);
+    scene.add(this.echoRoot);
+    this.mech = new Mechanisms(def, physics, M);
+    this.root.add(this.mech.root);
+
+    def.blocks.forEach((b, i) => {
+      const solid = b.solid !== false;
+      const collider = solid ? physics.addStaticBox({ x: b.x, y: b.y, w: b.w, h: b.h, d: b.d ?? 4 }) : null;
+      const mesh = buildBlock(b, M, 1000 + i);
+      if (b.presence && b.presence !== 'both') {
+        const to = new TemporalObject(
+          b.presence,
+          collider,
+          solid ? { x: b.x, y: b.y, w: b.w, h: b.h } : null,
+          mesh,
+          M.echo,
+        );
+        this.temporal.push(to);
+        this.root.add(to.group);
+        this.echoRoot.add(to.echo);
+      } else {
+        this.root.add(mesh);
+      }
+    });
+
+    def.decor.forEach((d, i) => {
+      const g = buildDecor(d, M, 2000 + i);
+      if (d.presence && d.presence !== 'both') {
+        // decor has no collider and no echo (echoes are reserved for gameplay-relevant objects)
+        const to = new TemporalObject(d.presence, null, null, g, null);
+        this.temporal.push(to);
+        this.root.add(to.group);
+      } else {
+        this.root.add(g);
+      }
+    });
+
+    // --- Checkpoints: Chronari waystones with a crystal that ignites when reached
+    this.crystalOff = new THREE.MeshStandardMaterial({ color: 0x3a5560, flatShading: true, roughness: 0.4 });
+    this.crystalOn = new THREE.MeshStandardMaterial({ color: 0x5fe8ff, emissive: 0x22d3ee, emissiveIntensity: 2, flatShading: true });
+    for (const t of def.triggers.filter((t) => t.kind === 'checkpoint')) {
+      const groundY = t.y - 1; // trigger centre is ~1m above ground
+      // The stone stands a step behind the spawn point, not directly behind the player: at
+      // the same x its crystal sat at head height and read as a white glint beside the head.
+      const sx = t.x - 0.9;
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.1, 6), M.ruin);
+      stone.position.set(sx, groundY + 0.55, -1.2);
+      stone.castShadow = true;
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this.crystalOff);
+      crystal.position.set(sx, groundY + 1.4, -1.2);
+      const light = new THREE.PointLight(0x22d3ee, 0, 4, 2);
+      light.position.copy(crystal.position);
+      this.root.add(stone, crystal, light);
+      this.checkpoints.push({ trigger: t, crystal, light, active: false });
+    }
+
+    // --- Goal: Time Shrine — floating rings around a core of light
+    const goal = def.triggers.find((t) => t.kind === 'goal');
+    this.goalRing = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.07, 6, 40), new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: 0.7, roughness: 0.3, emissive: 0x4a3000 }));
+    this.goalCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), new THREE.MeshStandardMaterial({ color: 0x9ff3ff, emissive: 0x22d3ee, emissiveIntensity: 3, flatShading: true }));
+    if (goal) {
+      this.goalGroup.position.set(goal.x, goal.y, -0.6);
+      const ring2 = this.goalRing.clone();
+      ring2.scale.setScalar(0.7);
+      ring2.rotation.y = Math.PI / 2;
+      this.goalRing.add(ring2);
+      const light = new THREE.PointLight(0x22d3ee, 6, 10, 2);
+      this.goalGroup.add(this.goalRing, this.goalCore, light);
+      this.root.add(this.goalGroup);
+    }
+  }
+
+  setEra(era: Era, instant = false): void {
+    for (const t of this.temporal) t.setEra(era, instant);
+    this.mech.setEra(era, instant);
+  }
+
+  /**
+   * Safety rule: never let a solid object materialise inside the player.
+   * Returns a blocked result if any target-era solid overlaps the player.
+   */
+  checkShiftSafety(target: Era, px: number, py: number): ShiftCheck {
+    const pr = playerRect(px, py);
+    for (const t of this.temporal) {
+      if (!t.bounds || !t.collider) continue;
+      if (!existsIn(t.presence, target)) continue;
+      if (rectsOverlap(pr, t.bounds, 0.02)) {
+        return { ok: false, reason: 'Something solid would appear where you stand. Step aside first.' };
+      }
+    }
+    return { ok: true };
+  }
+
+  /** Returns triggers newly entered this frame. */
+  query(px: number, py: number, era: Era): TriggerHits {
+    const pr = playerRect(px, py);
+    const out: TriggerHits = {};
+    for (const t of this.def.triggers) {
+      const r: Rect = t;
+      if (!rectsOverlap(pr, r)) continue;
+      if (t.kind === 'checkpoint') {
+        const cp = this.checkpoints.find((c) => c.trigger === t);
+        if (cp && !cp.active) {
+          cp.active = true;
+          cp.crystal.material = this.crystalOn;
+          cp.light.intensity = 3;
+          out.checkpoint = t;
+        }
+      } else if (t.kind === 'goal') {
+        out.goal = t;
+      } else if (t.kind === 'objective') {
+        out.objective = t;
+      } else if (t.kind === 'secret' && !this.enteredSecrets.has(t.id)) {
+        this.enteredSecrets.add(t.id);
+        out.secret = t;
+      } else if (t.kind === 'hint' && !this.shownHints.has(t.id) && (!t.era || t.era === era)) {
+        this.shownHints.add(t.id);
+        out.hint = t;
+      }
+    }
+    return out;
+  }
+
+  /** Forget which hints were shown (new game). */
+  resetHints(): void {
+    this.shownHints.clear();
+    this.enteredSecrets.clear();
+  }
+
+  /** Unlight every waystone (new run of the level). */
+  resetCheckpoints(): void {
+    for (const c of this.checkpoints) {
+      c.active = false;
+      c.crystal.material = this.crystalOff;
+      c.light.intensity = 0;
+    }
+  }
+
+  /** The reached checkpoint waystone the player is standing at, if any (character switching, spec §8 rule 2). */
+  activeCheckpointNear(px: number, py: number, range = 2.2): TriggerDef | null {
+    for (const c of this.checkpoints) {
+      if (!c.active) continue;
+      if (Math.abs(px - c.trigger.x) <= range && Math.abs(py - c.trigger.y) <= 2.5) return c.trigger;
+    }
+    return null;
+  }
+
+  /** Light the waystones of checkpoints already reached (resume). */
+  markCheckpointsReached(upTo: string): void {
+    for (const c of this.checkpoints) {
+      if (c.trigger.id === upTo) {
+        c.active = true;
+        c.crystal.material = this.crystalOn;
+        c.light.intensity = 3;
+      }
+    }
+  }
+
+  checkpointById(id: string): TriggerDef | undefined {
+    return this.def.triggers.find((t) => t.id === id);
+  }
+
+  update(dt: number, time: number): void {
+    for (const t of this.temporal) t.update(dt);
+    this.mech.update(dt, time);
+    this.goalRing.rotation.x = time * 0.6;
+    this.goalRing.rotation.y = time * 0.9;
+    this.goalCore.rotation.y = time * 1.5;
+    this.goalCore.position.y = Math.sin(time * 2) * 0.12;
+    for (const c of this.checkpoints) {
+      c.crystal.rotation.y = time * (c.active ? 2 : 0.4);
+      c.crystal.position.y += Math.sin(time * 2 + c.trigger.x) * 0.0015;
+    }
+  }
+
+  dispose(scene: THREE.Scene): void {
+    scene.remove(this.root);
+    scene.remove(this.echoRoot);
+    this.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    void this.physics;
+  }
+}

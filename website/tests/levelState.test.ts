@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { markerState } from '../src/services/progression/levelState';
+import { levelByNumber } from '../src/data/levels';
+
+const L = (n: number) => levelByNumber(n)!;
+
+describe('markerState', () => {
+  it('without player progress: built → available, others from region status', () => {
+    expect(markerState(L(1))).toBe('available');
+    expect(markerState(L(6))).toBe('available');
+    expect(markerState(L(7))).toBe('comingSoon');   // Crystal Canyons
+    expect(markerState(L(11))).toBe('comingSoon');  // Abandoned City
+    expect(markerState(L(12))).toBe('planned');     // Echo Caverns
+    expect(markerState(L(50))).toBe('planned');
+  });
+  it('with progress: completed / current / locked', () => {
+    const p = { completed: [1, 2] };
+    expect(markerState(L(1), p)).toBe('completed');
+    expect(markerState(L(3), p)).toBe('current');
+    expect(markerState(L(4), p)).toBe('locked');
+    expect(markerState(L(30), p)).toBe('planned'); // never pretends a future level is playable
+  });
+  it('empty progress makes Level 1 current', () => {
+    expect(markerState(L(1), { completed: [] })).toBe('current');
+    expect(markerState(L(2), { completed: [] })).toBe('locked');
+  });
+});

@@ -1,0 +1,135 @@
+# Testing Checklist
+
+Results below are from real runs in the cloud container on 2026-12-16/17. **No physical Android device
+has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
+rates there (10–15 fps) say nothing about real-device performance.
+
+## Latest full run — 2026-12-17, Milestone 4 + painted pop-ups, portraits and icons
+| Check | Result |
+|---|---|
+| `npm test` (Vitest): 14 files, **179 / 179** | ✅ — wakingGrove 13, thornwood 16, heartwood 13 and progression 16 are new in M4 (headless Rapier traversal of Levels 1, 3 and 4; unlock order, replay, achievements, no grinding gate). The others: forestGate 22, trials 23, audioAssets 25, characters 8, echoPuzzle 11, input 8, movement 6, save 6, spec 5, timeState 7 |
+| `tsc --noEmit` + `vite build` | ✅ |
+| `npm run smoke` (keyboard play of Level 2) | ✅ 42 / 42 |
+| `npm run smoke:touch -- --shots` (Pixel 7 landscape emulation) | ✅ 23 / 23 — includes painted HUD portrait, all 4 portraits in Character Select, and painted icons loaded on the ability, Time Shift, interact, jump and characters buttons |
+| `npm run smoke:trials` | ✅ 27 / 27 |
+| `npm run smoke:campaign -- --shots` (Chapters, Levels 1→4 unlock, Time Core, replay) | ✅ 24 / 24 |
+
+Still SwiftShader in headless Chromium, not a phone.
+
+## Milestone 4 — Chapter 1 (Levels 1–4)
+- [x] Each level is solvable by Aaron alone where the spec requires it (headless traversal, every level)
+- [x] Level 3 needs Aerin and Level 4 needs Aerin + Aaron together; Aerin joins in Level 3 as the spec says
+- [x] Locked levels refuse to start; replaying a finished level keeps progress; hidden places are optional
+- [x] Screenshots `docs/screenshots/m4-01 … m4-09` reviewed (Chapters fresh/progress, Level 1 start, Time Core, complete, Thornwood with Aerin, Heartwood chamber, fracture rift, rockfall)
+- [ ] Human playtest of Levels 1–4: is every puzzle readable without the hints? difficulty curve? time per level?
+- [ ] Rockfall and moving-platform timing on a real phone frame rate
+
+## Painted pop-ups, portraits and icons (ElevenLabs art)
+- [x] Level Complete, Chapters, hint and lore panels use the painted frame; the seal and chapter banner load (1280×720 and 844×390 phone landscape reviewed; buttons stay visible on a short screen)
+- [x] Realistic portraits: HUD and all four Character Select cards (locked ones dimmed with a padlock)
+- [x] 15 painted icons: touch buttons, HUD Time Shift / ability box, objective, finds counter, complete screen finds, Chapters locks; SVG fallback stays underneath if an image fails
+- [x] Touch controls and the fullscreen button hide while a panel is open (they used to cover Character Select)
+- [x] 3D models rebuilt from the portraits: close-ups of all four (`docs/screenshots/characters-faces-front.png`, `characters-full.png`) and in-game shots reviewed; all suites re-run (179 unit, 42 / 23 / 27 / 24 E2E)
+- [x] Drawn faces (eyes, brows, nose, lips) replace the photo faces: close-ups of all four reviewed; all suites re-run (179 unit, 42 / 23 / 27 / 24 E2E)
+- [x] White glint beside Aaron's head gone (spawn waystone moved aside) — checked in `m4-02-level1-start.png` and `touch-hud.png`
+- [x] Box-style characters restored (user's choice); all suites re-run (179 unit, 42 / 23 / 27 / 24 E2E)
+- [ ] Check the characters on a real phone at gameplay distance
+- [ ] Icons and portraits on a real phone screen: size, sharpness, readability in daylight
+- [ ] First-load time with the extra ~0.9 MB of UI art on mobile data
+
+## Automated — `npm test` (Vitest) — 63 / 63 passed (2026-12-17, Milestone 2)
+| Suite | Tests | Result |
+|---|---|---|
+| spec.test.ts — 8 chapters/20 levels (4+2+2+3+2+2+3+2), chapter names, 4 characters, Aerin L3 / Kael L6 / Nyra L10, switch rules | 5 | ✅ |
+| save.test.ts — defaults, sanitising, round-trip, failing storage, reset, level puzzle state | 6 | ✅ |
+| echoPuzzle.test.ts — Echo Sight lock/activate/early end/expiry/recharge/fade, sequence puzzle progress/wrong/reset/restore | 11 | ✅ |
+| movement.test.ts — accel, coyote, buffer, variable jump, fall clamp, ceiling | 6 | ✅ |
+| timeState.test.ts — toggle, cooldown, safety veto, presence | 7 | ✅ |
+| input.test.ts — edges, merge, disabled, deadzone, rect overlap, keyboard tap latch, no auto-repeat retrigger | 8 | ✅ |
+| forestGate.test.ts — **headless Rapier traversal**: chasm impossible in Present, Past bridge, gate blocks, shift-back allowed, rubble regression, cliff too high, unsafe shift refused, **full solution incl. Echo Gate with Aaron alone**; Echo Gate: door blocks, tree unjumpable in Past, Echo locked until mural, wrong order resets, lit stones survive shifts, hidden-path climb only with Echo Sight, paths never materialise inside Aaron, echo-only/era-only pickups, collectibles reachable, save restore | 20 | ✅ |
+
+## Type check / build
+- `tsc --noEmit` ✅ clean · `vite build` ✅ (bundle warning: 5.1 MB JS — known debt)
+- `npm run package:itch` ✅ produces `release/TIMEFOLD_ITCHIO.zip` (1.76 MB, `index.html` at root)
+
+## Browser E2E — `npm run smoke` (Playwright, plays the whole puzzle with keyboard input)
+| Run | Result |
+|---|---|
+| `--quality=low` Milestone 2 (2026-12-17): full playthrough incl. mural → Echo Sight → echo-only memory → tree blocks in Past → Star/Sun → Moon dormant in Present → Past Moon opens door → shrine; memory behind door | ✅ 36/36 (×3 runs; one earlier run 28/36 from slow-frame overshoot past the mural, fixed in the test with `approach()`) |
+| `--quality=high --shots` Milestone 2 | ⚠️ 2× DPR screenshot timeout under SwiftShader (same as before); Echo screenshots taken with a 1× script instead |
+| `--quality=low` after icon/touch fix (2026-12-17), incl. new stub-corner regression check | ✅ 20/20 |
+| `--quality=low` (default) after realism pass | ✅ 19/19 |
+| `--quality=high` after realism pass | ⚠️ 14/19 — game still reached the shrine with no errors; timed key-holds expired because software rendering runs the sim below real time. Not a gameplay bug (headless traversal is authoritative). |
+| `--quality=high --shots` (2× DPR) | ⚠️ screenshot timeout under SwiftShader (2560×1440 + GTAO on CPU) |
+| Earlier M1 runs (pre-realism) | 19/19, one flaky 18/19 and one 16/19 (timing); goal check made robust |
+
+## Touch E2E — `npm run smoke:touch` (Playwright, Pixel 7 landscape emulation, touch events)
+✅ 18/18 (Milestone 2): adds locked ✦ state, E button awakens Echo Sight at the mural, ✦ opens it, ✦
+glows while active. Earlier ✅ 14/14 (2026-12-17): SVG icons on all touch buttons and fullscreen, painted HUD portrait, no button
+overlap, joystick moves Aaron (x 0 → 7.46), jump button, Time Shift tap → Past → Present, character
+select shows 4 portraits / 3 locks, Close, Pause, Ability toast, no page errors.
+Emulated touch in desktop Chromium — **not** a real phone.
+
+## Visual review (screenshots in `docs/screenshots/` and `docs/screenshots/realism/`)
+- [x] Menu logo not clipped at 1280×720 and 844×390
+- [x] Present/Past grade, IBL swap, echo holograms, bridge, gate, cliff, shrine at high/medium/low
+- [x] No console errors at low/medium/high
+- [x] Touch HUD + character select portraits/icons (`docs/screenshots/touch-hud.png`, `touch-character-select.png`)
+- [x] Echo Sight at high: mural awakened, Echo view at the mural (hidden steps, memory shard), glyph stones
+  Present vs Echo (order marks, priestess echo) — `docs/screenshots/echo/`; Echo Sight on emulated phone (low,
+  DOM overlay only) — `docs/screenshots/touch-echo-sight.png`
+- [ ] Echo Sight readability on a real phone screen / in bright light
+
+## Milestone 3 — character system
+- [x] `tests/characters.test.ts` (8): switch limit, checkpoint-only, free return to Aaron, locked characters, recruitment levels
+- [x] `tests/trials.test.ts` (24): level validation; every Aaron route incl. one continuous Aaron-only run to the goal;
+  Aerin bridge + canopy; Kael field holds stones and slows the lift; lift carries a rider and never crushes;
+  Nyra generator opens the gate; state restore; nothing turns solid inside the player
+- [x] `npm run smoke:trials` 27/27: menu, recruit all three, refusal away from a waystone, Esc closes select,
+  locked cards, switches 3→0 and the 4th refused, free return to Aaron, T denied for companions, vine bridge,
+  Kael crosses the rift, Nyra opens the gate, Trials complete, campaign save untouched
+- [x] Screenshots `docs/screenshots/m3-01 … m3-07` reviewed (menu, Aerin joins, select, Aerin bridge, Kael field, Nyra generator, complete)
+- [ ] Character select and ability buttons on a real phone
+
+## ForgeGUI backdrop / touch hand icon
+- [x] Backdrop reviewed in both eras at high and low, at the start and on the raised plateau (no page errors)
+- [x] Touch E2E: interact button has the hand SVG and no letter; prompt hides the keyboard E (20/20)
+- [ ] Backdrop on a real phone: load time on mobile data, colour on an OLED screen
+
+## ElevenLabs audio
+- [x] All 24 files decode in headless Chromium; bed plays from files; SFX play from files (smoke 40/40)
+- [x] Past era switches the bed to the warm filter (state check)
+- [ ] **Listen** to every SFX in context on speakers and headphones (picked by measurement only)
+- [ ] Music loop seam and ambience loop seam inaudible over 3+ minutes
+- [ ] Mix balance on a phone speaker (SFX vs music vs ambience); volumes sliders
+- [ ] Load time of the 1.5 MB audio on mobile data (synth fallback covers the wait)
+
+## Manual checklist — still TO DO on real hardware
+- [ ] Android mid-range phone (Chrome): FPS at auto preset, thermal after 10 min
+- [ ] Android low-end phone: low preset ≥ 30 fps
+- [ ] Touch: stick dead-zone feel, button reach in landscape, notch safe areas
+- [ ] iOS Safari sanity check
+- [ ] Gamepad on desktop Chrome/Firefox
+- [ ] Audio unlock on first tap; volumes persist
+- [ ] Save persists across reload; Continue resumes at checkpoint/era
+- [ ] Capacitor APK install & run (needs Android SDK — not available in this container)
+
+## Sculpted characters (automated, SwiftShader)
+- [x] `npm run smoke:sculpted`: 9/9 (load, walk, jump, switch to Aerin, restore Classic, no page errors)
+- [x] vitest 179/179, smoke 42/42, touch 23/23, trials 27/27, campaign 24/24, after the 1.2× size change
+- [ ] Sculpted style on a physical Android phone (not done; GLB load time / FPS unknown on device)
+
+## Milestone 5a — Chapter 2 (automated)
+- [x] Levels 5 and 6 headless traversal: every required step with Aaron only; Aerin/Kael routes; secrets; goals (`tests/sunkenRuins.test.ts`, 22 tests)
+- [x] Campaign e2e: Chapters lists 14 levels in development; Levels 5–6 locked until reached; Level 6 shows Ch.2; "Talk to Kael" prompt; Kael recruited and saved
+- [x] Sculpted e2e: sculpted on launch; Classic kept for the session (reload); sculpted again on a new launch
+- [ ] On a phone: Levels 5–6 play-through, water and backdrop look, performance in the ruins
+
+## Loading screen (`npm run build && npm run smoke:loading`)
+- [x] Screen is in the HTML and visible before any script; logo and painting load; no menu sections, only tip arrows/dots.
+- [x] Percentage never goes backwards and never runs ahead of the real progress; stays below 100% while a file is held back.
+- [x] Tips switch by ‹ ›, by dot and every 7 s on their own; pointing at the panel holds them.
+- [x] A failed optional file (ambience 404) is skipped and reported; the game still starts.
+- [x] Fades to the title menu, or plays the level asked for by autostart; Level change shows "Opening …" first.
+- [x] Game script blocked → error message with Reload after 30 s.
+- [ ] On a real Android phone and a slow connection (not done here).

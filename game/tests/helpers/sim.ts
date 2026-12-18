@@ -1,0 +1,149 @@
+import * as THREE from 'three';
+import { loadRapier, PhysicsWorld } from '../../src/physics/PhysicsWorld';
+import { LevelRuntime } from '../../src/levels/LevelRuntime';
+import { Player } from '../../src/player/Player';
+import { InputManager, type InputSource } from '../../src/input/InputState';
+import { makeMaterials } from '../../src/environments/materials';
+import { TimeState } from '../../src/time/TimeState';
+import { EchoSight } from '../../src/time/EchoSight';
+import type { MechEvent } from '../../src/levels/Mechanisms';
+import { FIXED_DT } from '../../src/config/physics';
+import type { Action } from '../../src/config/controls';
+import type { LevelDef } from '../../src/levels/LevelData';
+import { ABILITIES, TEMPORAL_FIELD } from '../../src/config/abilities';
+
+/** Scriptable input source for headless simulation. */
+export class ScriptInput implements InputSource {
+  x = 0;
+  down = new Set<Action>();
+  axisX() { return this.x; }
+  axisY() { return 0; }
+  isDown(a: Action) { return this.down.has(a); }
+}
+
+/**
+ * Headless game simulation: the real Player, LevelRuntime, TimeState and Rapier
+ * physics, without rendering. Lets tests verify level traversal deterministically.
+ */
+export class Sim {
+  input = new InputManager();
+  script = new ScriptInput();
+  time = new TimeState();
+  echo = new EchoSight();
+  /** Kael's temporal field (same timed-ability state machine). */
+  field = (() => {
+    const f = new EchoSight(TEMPORAL_FIELD.duration, ABILITIES.temporalControl.cooldown);
+    f.unlocked = true;
+    f.label = 'Temporal field';
+    return f;
+  })();
+  physics!: PhysicsWorld;
+  level!: LevelRuntime;
+  player!: Player;
+
+  static async create(def: LevelDef): Promise<Sim> {
+    const s = new Sim();
+    const R = await loadRapier();
+    s.physics = new PhysicsWorld(R);
+    const scene = new THREE.Scene();
+    s.level = new LevelRuntime(def, scene, s.physics, makeMaterials());
+    s.level.setEra('present', true);
+    s.player = new Player(s.physics, scene, def.spawn);
+    s.physics.step();
+    s.input.add(s.script);
+    return s;
+  }
+
+  get pos() { return this.player.position; }
+
+  step(n = 1): void {
+    for (let i = 0; i < n; i++) {
+      this.input.poll();
+      const q = this.pos;
+      const carry = this.level.mech.stepPlatforms(FIXED_DT, q.x, q.y, this.player.move.vy);
+      this.player.fixedUpdate(FIXED_DT, this.input, carry);
+      this.physics.step();
+      this.time.update(FIXED_DT);
+      this.echo.update(FIXED_DT);
+      this.field.update(FIXED_DT);
+      const p = this.pos;
+      this.level.mech.setEcho(this.echo.strength, this.echo.active, p.x, p.y);
+      this.level.mech.setTemporalField({ active: this.field.active, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius });
+      this.level.mech.update(FIXED_DT, 0);
+    }
+  }
+
+  /** Use the nearest interactable as the active character, as pressing E would. */
+  interact(): MechEvent[] {
+    const p = this.pos;
+    const i = this.level.mech.nearest(p.x, p.y);
+    if (!i) return [];
+    const ev = this.level.mech.interact(i.id, this.time.era, this.player.character);
+    if (ev.some((e) => e.type === 'awaken')) this.echo.unlocked = true;
+    return ev;
+  }
+
+  /**
+   * One full-height jump in `dir`, steering like a player: horizontal input is
+   * released once Aaron is past `stopAtX` (air control brakes him over the target).
+   */
+  jumpRun(dir: number, until: () => boolean, stopAtX = Infinity, maxSeconds = 2): boolean {
+    this.script.x = dir;
+    this.script.down.add('jump');
+    const steps = Math.round(maxSeconds / FIXED_DT);
+    let ok = false;
+    for (let i = 0; i < steps; i++) {
+      this.step();
+      if (this.player.move.vy < 0) this.script.down.delete('jump');
+      if ((this.pos.x - stopAtX) * dir >= 0) this.script.x = 0;
+      if (i > 5 && until()) { ok = true; break; }
+    }
+    this.script.x = 0;
+    this.script.down.delete('jump');
+    this.step(20);
+    return ok;
+  }
+
+  /** Walk to x (with optional auto-jump) and settle. */
+  goTo(x: number, autoJump = false, maxSeconds = 10, settleSteps = 60): boolean {
+    const dir = Math.sign(x - this.pos.x);
+    const ok = this.run(dir, (p) => (dir > 0 ? p.x >= x : p.x <= x), maxSeconds, autoJump);
+    this.script.x = 0;
+    this.step(settleSteps);
+    return ok;
+  }
+
+  /** Hold a direction (and optionally auto-jump) until cond or max seconds. */
+  run(dir: number, until: (p: THREE.Vector3) => boolean, maxSeconds = 10, autoJump = false): boolean {
+    this.script.x = dir;
+    const steps = Math.round(maxSeconds / FIXED_DT);
+    for (let i = 0; i < steps; i++) {
+      if (autoJump) {
+        // press jump while grounded, hold it for a full jump
+        if (this.player.move.grounded && !this.script.down.has('jump')) this.script.down.add('jump');
+        else if (!this.player.move.grounded && this.player.move.vy < 0) this.script.down.delete('jump');
+      }
+      this.step();
+      if (until(this.pos)) {
+        this.script.x = 0;
+        this.script.down.delete('jump');
+        return true;
+      }
+    }
+    this.script.x = 0;
+    this.script.down.delete('jump');
+    return false;
+  }
+
+  settle(): void {
+    this.script.x = 0;
+    this.step(60);
+  }
+
+  shift() {
+    const p = this.pos;
+    const r = this.time.shift((t) => this.level.checkShiftSafety(t, p.x, p.y));
+    if (r.ok) this.level.setEra(this.time.era);
+    return r;
+  }
+}

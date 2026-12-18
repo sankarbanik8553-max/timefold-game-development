@@ -1,0 +1,31 @@
+{
+  "name": "timefold",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TIMEFOLD - The World That Changes. Cinematic 3D adventure / puzzle platformer.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke-test.mjs",
+    "smoke:touch": "node scripts/touch-test.mjs",
+    "smoke:trials": "node scripts/trials-test.mjs",
+    "smoke:campaign": "node scripts/campaign-test.mjs",
+    "smoke:sculpted": "node scripts/sculpted-test.mjs",
+    "smoke:loading": "node scripts/loading-test.mjs",
+    "package:itch": "npm run build && node scripts/package-itch.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

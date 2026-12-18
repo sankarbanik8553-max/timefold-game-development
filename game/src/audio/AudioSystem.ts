@@ -1,0 +1,367 @@
+import { takePreloaded } from '../core/preload';
+/**
+ * Audio system.
+ *
+ * Sound effects, the forest ambience and the exploration music are recorded
+ * files generated with ElevenLabs (see docs/ASSET_MANIFEST.md for generation
+ * ids). They are fetched and decoded after the first user gesture. Until a file
+ * has decoded — or if it fails to load — the original WebAudio synth version of
+ * the same sound plays instead, so the game is never silent and never blocks on
+ * audio.
+ *
+ * The music and ambience ("the bed") loop with overlapping crossfades, so MP3
+ * encoder padding never produces an audible gap. The Past era runs the bed
+ * through a warm filter (low-pass + low-shelf lift).
+ */
+export type Sfx =
+  | 'jump' | 'land' | 'shiftPast' | 'shiftPresent' | 'deny' | 'checkpoint' | 'solve' | 'ui'
+  | 'echoOn' | 'echoOff' | 'awaken' | 'stone' | 'wrong' | 'door' | 'collect' | 'dormant'
+  | 'switch' | 'recruit' | 'grow' | 'power' | 'fieldOn' | 'fieldOff';
+
+export const SFX_NAMES: readonly Sfx[] = [
+  'jump', 'land', 'shiftPast', 'shiftPresent', 'deny', 'checkpoint', 'solve', 'ui',
+  'echoOn', 'echoOff', 'awaken', 'stone', 'wrong', 'door', 'collect', 'dormant',
+  'switch', 'recruit', 'grow', 'power', 'fieldOn', 'fieldOff',
+];
+
+/** Per-sound mix trims on top of the loudness-matched files (1 = as mastered). */
+const SFX_TRIM: Partial<Record<Sfx, number>> = {
+  jump: 0.45, land: 0.5, ui: 0.45, deny: 0.6, switch: 0.6,
+  echoOff: 0.55, dormant: 0.6, collect: 0.8, fieldOff: 0.8,
+};
+
+export const MUSIC_FILE = 'audio/music/forest-theme.mp3';
+export const AMBIENCE_FILE = 'audio/ambience/forest-loop.mp3';
+export const sfxFile = (name: Sfx): string => `audio/sfx/${name}.mp3`;
+
+/** Plays one buffer forever, each pass crossfading into the next. */
+class LoopPlayer {
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private next = 0;
+  private live: { src: AudioBufferSourceNode; gain: GainNode }[] = [];
+
+  constructor(
+    private ctx: AudioContext,
+    private buf: AudioBuffer,
+    private out: AudioNode,
+    private overlap: number,
+  ) {}
+
+  start(): void {
+    this.next = this.ctx.currentTime + 0.05;
+    this.pump();
+    // Keep one full pass scheduled ahead, so timer throttling in a background
+    // tab never leaves a gap.
+    this.timer = setInterval(() => this.pump(), 1000);
+  }
+
+  private pump(): void {
+    const period = Math.max(1, this.buf.duration - this.overlap);
+    while (this.next < this.ctx.currentTime + this.buf.duration + 1) {
+      this.spawn(this.next);
+      this.next += period;
+    }
+  }
+
+  private spawn(when: number): void {
+    const d = this.buf.duration;
+    const o = Math.min(this.overlap, d / 3);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.buf;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(1, when + o);
+    gain.gain.setValueAtTime(1, when + d - o);
+    gain.gain.linearRampToValueAtTime(0, when + d);
+    src.connect(gain).connect(this.out);
+    src.start(when);
+    src.stop(when + d + 0.05);
+    const entry = { src, gain };
+    this.live.push(entry);
+    src.onended = () => {
+      gain.disconnect();
+      this.live = this.live.filter((e) => e !== entry);
+    };
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    for (const { src } of this.live) {
+      try { src.stop(); } catch { /* already stopped */ }
+    }
+    this.live = [];
+  }
+}
+
+export interface AudioState {
+  unlocked: boolean;
+  sfxLoaded: number;
+  sfxFailed: number;
+  music: 'file' | 'synth' | 'loading' | 'off';
+  ambience: 'file' | 'loading' | 'off' | 'failed';
+  era: 'past' | 'present';
+  lastPlayed: { name: Sfx; via: 'file' | 'synth' } | null;
+}
+
+export class AudioSystem {
+  private ctx: AudioContext | null = null;
+  private sfxGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private bedFilter: BiquadFilterNode | null = null;
+  private bedShelf: BiquadFilterNode | null = null;
+  private musicSub: GainNode | null = null;
+  private ambSub: GainNode | null = null;
+  private synthPad: { osc: OscillatorNode[]; filter: BiquadFilterNode } | null = null;
+  private buffers = new Map<string, AudioBuffer>();
+  private failed = new Set<string>();
+  private loops: LoopPlayer[] = [];
+  private wantBed = false;
+  private musicMode: AudioState['music'] = 'off';
+  private ambMode: AudioState['ambience'] = 'off';
+  private past = false;
+  private lastPlayed: AudioState['lastPlayed'] = null;
+  sfxVolume = 0.8;
+  musicVolume = 0.7;
+
+  constructor(private baseUrl: string = import.meta.env?.BASE_URL ?? './') {}
+
+  /** Must be called from a user gesture (browser autoplay policy). */
+  unlock(): void {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    this.ctx = ctx;
+    this.sfxGain = ctx.createGain();
+    this.musicGain = ctx.createGain();
+    this.sfxGain.connect(ctx.destination);
+    this.musicGain.connect(ctx.destination);
+    // Bed chain: music/ambience → low-shelf → low-pass → music volume.
+    this.bedShelf = ctx.createBiquadFilter();
+    this.bedShelf.type = 'lowshelf';
+    this.bedShelf.frequency.value = 320;
+    this.bedFilter = ctx.createBiquadFilter();
+    this.bedFilter.type = 'lowpass';
+    this.bedFilter.Q.value = 0.5;
+    this.bedShelf.connect(this.bedFilter).connect(this.musicGain);
+    this.musicSub = ctx.createGain();
+    this.musicSub.gain.value = 0.75;
+    this.ambSub = ctx.createGain();
+    this.ambSub.gain.value = 0.6;
+    this.musicSub.connect(this.bedShelf);
+    this.ambSub.connect(this.bedShelf);
+    this.applyEraFilter(true);
+    this.applyVolumes();
+    void this.loadAll();
+  }
+
+  private async loadOne(path: string): Promise<AudioBuffer | null> {
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    try {
+      // bytes the loading screen already downloaded are decoded straight away
+      let data = (await takePreloaded(`audio:${path}`)) ?? null;
+      if (!data) {
+        const res = await fetch(this.baseUrl + path);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.arrayBuffer();
+      }
+      // Promise form with callback fallback for older WebKit.
+      const buf = await new Promise<AudioBuffer>((resolve, reject) => {
+        const p = ctx.decodeAudioData(data, resolve, reject);
+        if (p && typeof p.then === 'function') p.then(resolve, reject);
+      });
+      this.buffers.set(path, buf);
+      return buf;
+    } catch (err) {
+      this.failed.add(path);
+      console.warn(`[audio] ${path} unavailable, using synth fallback`, err);
+      return null;
+    }
+  }
+
+  private async loadAll(): Promise<void> {
+    // Short SFX first (they are needed immediately), then the long bed files.
+    await Promise.all(SFX_NAMES.map((n) => this.loadOne(sfxFile(n))));
+    await Promise.all([this.loadOne(MUSIC_FILE), this.loadOne(AMBIENCE_FILE)]);
+    if (this.wantBed) this.startBed();
+  }
+
+  applyVolumes(): void {
+    if (this.sfxGain) this.sfxGain.gain.value = this.sfxVolume * 0.9;
+    if (this.musicGain) this.musicGain.gain.value = this.musicVolume * 0.45;
+  }
+
+  setVolumes(music: number, sfx: number): void {
+    this.musicVolume = music;
+    this.sfxVolume = sfx;
+    this.applyVolumes();
+  }
+
+  /** Start the music + forest ambience bed (as soon as the files are ready). */
+  startAmbience(): void {
+    if (!this.ctx) return;
+    if (this.wantBed) return;
+    this.wantBed = true;
+    const pending = [MUSIC_FILE, AMBIENCE_FILE].some((p) => !this.buffers.has(p) && !this.failed.has(p));
+    if (pending) {
+      this.musicMode = 'loading';
+      this.ambMode = 'loading';
+      return; // loadAll() calls startBed() when done
+    }
+    this.startBed();
+  }
+
+  private startBed(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicSub || !this.ambSub || this.loops.length || this.synthPad) return;
+    const music = this.buffers.get(MUSIC_FILE);
+    const amb = this.buffers.get(AMBIENCE_FILE);
+    if (music) {
+      const l = new LoopPlayer(ctx, music, this.musicSub, 5);
+      l.start();
+      this.loops.push(l);
+      this.musicMode = 'file';
+    } else {
+      this.startSynthPad();
+      this.musicMode = 'synth';
+    }
+    if (amb) {
+      const l = new LoopPlayer(ctx, amb, this.ambSub, 2);
+      l.start();
+      this.loops.push(l);
+      this.ambMode = 'file';
+    } else {
+      this.ambMode = 'failed';
+    }
+  }
+
+  /** Fallback: the original synthesised pad, used only if the music file fails. */
+  private startSynthPad(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain || this.synthPad) return;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = this.past ? 1600 : 700;
+    const padGain = ctx.createGain();
+    padGain.gain.value = 0.27; // the pad was mixed for the old, lower music gain
+    filter.connect(padGain).connect(this.musicGain);
+    const freqs = [110, 164.81, 220, 277.18];
+    const osc = freqs.map((f, i) => {
+      const o = ctx.createOscillator();
+      o.type = i % 2 ? 'triangle' : 'sine';
+      o.frequency.value = f;
+      o.detune.value = (this.past ? 700 : 0) + (i - 1.5) * 6;
+      const g = ctx.createGain();
+      g.gain.value = 0.25;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.07 + i * 0.03;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 0.18;
+      lfo.connect(lfoGain).connect(g.gain);
+      lfo.start();
+      o.connect(g).connect(filter);
+      o.start();
+      return o;
+    });
+    this.synthPad = { osc, filter };
+  }
+
+  /** Warm, slightly muffled bed in the Past; open and clear in the Present. */
+  setEra(past: boolean): void {
+    this.past = past;
+    this.applyEraFilter(false);
+  }
+
+  private applyEraFilter(immediate: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.bedFilter || !this.bedShelf) return;
+    const now = ctx.currentTime;
+    const tc = immediate ? 0.001 : 0.35;
+    this.bedFilter.frequency.setTargetAtTime(this.past ? 2400 : 18000, now, tc);
+    this.bedShelf.gain.setTargetAtTime(this.past ? 4 : 0, now, tc);
+    if (this.synthPad) {
+      this.synthPad.filter.frequency.setTargetAtTime(this.past ? 1600 : 700, now, 0.4);
+      this.synthPad.osc.forEach((o, i) => o.detune.setTargetAtTime((this.past ? 700 : 0) + (i - 1.5) * 6, now, 0.6));
+    }
+  }
+
+  play(name: Sfx): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || this.sfxVolume <= 0) return;
+    const buf = this.buffers.get(sfxFile(name));
+    if (buf) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = SFX_TRIM[name] ?? 1;
+      src.connect(g).connect(this.sfxGain);
+      src.onended = () => g.disconnect();
+      src.start();
+      this.lastPlayed = { name, via: 'file' };
+      return;
+    }
+    this.playSynth(name);
+    this.lastPlayed = { name, via: 'synth' };
+  }
+
+  /** Read-only snapshot for the debug handle and E2E tests. */
+  state(): AudioState {
+    return {
+      unlocked: !!this.ctx,
+      sfxLoaded: SFX_NAMES.filter((n) => this.buffers.has(sfxFile(n))).length,
+      sfxFailed: SFX_NAMES.filter((n) => this.failed.has(sfxFile(n))).length,
+      music: this.musicMode,
+      ambience: this.ambMode,
+      era: this.past ? 'past' : 'present',
+      lastPlayed: this.lastPlayed,
+    };
+  }
+
+  /** Original synthesised placeholders, kept as the loading/failure fallback. */
+  private playSynth(name: Sfx): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const tone = (type: OscillatorType, f0: number, f1: number, dur: number, vol = 0.5, delay = 0) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t + delay);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + delay + dur);
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.exponentialRampToValueAtTime(vol * 0.55, t + delay + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+      o.connect(g).connect(this.sfxGain!);
+      o.start(t + delay);
+      o.stop(t + delay + dur + 0.05);
+    };
+    switch (name) {
+      case 'jump': tone('square', 260, 520, 0.12, 0.12); break;
+      case 'land': tone('sine', 140, 60, 0.12, 0.3); break;
+      case 'shiftPast': tone('sine', 220, 880, 0.5, 0.35); tone('triangle', 330, 1320, 0.6, 0.2, 0.05); break;
+      case 'shiftPresent': tone('sine', 880, 220, 0.5, 0.35); tone('triangle', 1320, 330, 0.6, 0.2, 0.05); break;
+      case 'deny': tone('square', 160, 120, 0.18, 0.15); tone('square', 150, 110, 0.18, 0.15, 0.12); break;
+      case 'checkpoint': tone('triangle', 660, 660, 0.15, 0.25); tone('triangle', 990, 990, 0.25, 0.25, 0.1); break;
+      case 'solve': [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.35, 0.25, i * 0.11)); break;
+      case 'ui': tone('sine', 900, 1200, 0.06, 0.15); break;
+      case 'echoOn': tone('sine', 520, 1560, 0.7, 0.18); tone('sine', 524, 1572, 0.8, 0.14, 0.04); tone('triangle', 1040, 2080, 0.5, 0.06, 0.12); break;
+      case 'echoOff': tone('sine', 1300, 480, 0.45, 0.12); break;
+      case 'awaken': [392, 523, 659, 784, 1046].forEach((f, i) => tone('sine', f, f * 1.003, 0.9, 0.16, i * 0.09)); break;
+      case 'stone': tone('triangle', 330, 330, 0.5, 0.22); tone('sine', 660, 660, 0.7, 0.12, 0.02); break;
+      case 'wrong': tone('sawtooth', 220, 110, 0.4, 0.1); tone('sine', 140, 70, 0.5, 0.2, 0.05); break;
+      case 'door': tone('sine', 70, 45, 1.6, 0.4); tone('triangle', 110, 80, 1.4, 0.12, 0.1); [523, 784, 1046].forEach((f, i) => tone('sine', f, f, 0.6, 0.12, 0.5 + i * 0.12)); break;
+      case 'collect': tone('sine', 880, 880, 0.25, 0.18); tone('sine', 1320, 1320, 0.4, 0.14, 0.08); tone('sine', 1760, 1760, 0.5, 0.08, 0.16); break;
+      case 'dormant': tone('sine', 180, 160, 0.35, 0.16); break;
+      case 'switch': tone('triangle', 440, 880, 0.18, 0.16); tone('sine', 660, 1320, 0.3, 0.1, 0.08); break;
+      case 'recruit': [330, 440, 554, 660].forEach((f, i) => tone('triangle', f, f, 0.5, 0.14, i * 0.1)); break;
+      case 'grow': tone('sine', 120, 360, 0.9, 0.22); tone('triangle', 240, 720, 0.7, 0.08, 0.15); break;
+      case 'power': tone('sawtooth', 60, 220, 0.8, 0.08); tone('square', 880, 880, 0.08, 0.06, 0.7); tone('sine', 440, 660, 0.5, 0.12, 0.75); break;
+      case 'fieldOn': tone('sine', 300, 150, 0.8, 0.2); tone('sine', 602, 301, 0.9, 0.1, 0.05); break;
+      case 'fieldOff': tone('sine', 150, 300, 0.4, 0.1); break;
+    }
+  }
+}

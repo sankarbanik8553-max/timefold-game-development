@@ -1,0 +1,144 @@
+import type { Action } from '../config/controls';
+import type { InputSource } from './InputState';
+import { ICONS, paintedIcon, setPaintedIcon, type PaintedIcon } from '../ui/icons';
+
+/**
+ * Virtual joystick (left half) + action buttons (right side).
+ * Built from DOM so it respects safe areas via CSS env() and scales with screen size.
+ */
+/** Painted icon for the ability button, by the ability name the HUD passes in. */
+const ABILITY_NAME_ICON: Record<string, PaintedIcon> = {
+  'Echo Sight': 'echo-sight', 'Nature Manipulation': 'nature', 'Temporal Control': 'temporal', 'Technology Manipulation': 'technology',
+};
+
+export class TouchInput implements InputSource {
+  readonly root: HTMLDivElement;
+  private stick: HTMLDivElement;
+  private knob: HTMLDivElement;
+  private stickPointer: number | null = null;
+  private origin = { x: 0, y: 0 };
+  private vec = { x: 0, y: 0 };
+  private buttons = new Map<Action, number>(); // action -> active pointer count
+  /** Taps that started since the last poll — guarantees a quick tap (down+up between frames) is never lost. */
+  private freshTaps = new Set<Action>();
+  private activeTaps = new Set<Action>();
+  private radius = 56;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'touch-controls';
+    this.root.innerHTML = `
+      <div class="touch-stick-zone"></div>
+      <div class="touch-stick"><div class="touch-knob"></div></div>
+      <div class="touch-buttons">
+        <button class="tbtn tbtn-ability" data-action="ability" aria-label="Ability">${paintedIcon('echo-sight')}</button>
+        <button class="tbtn tbtn-time" data-action="timeShift" aria-label="Time Shift">${paintedIcon('time-shift')}</button>
+        <button class="tbtn tbtn-interact" data-action="interact" aria-label="Interact">${paintedIcon('interact')}</button>
+        <button class="tbtn tbtn-jump" data-action="jump" aria-label="Jump">${paintedIcon('jump')}</button>
+      </div>
+      <div class="touch-top">
+        <button class="tbtn-small" data-action="characterSelect" aria-label="Characters">${paintedIcon('characters')}</button>
+        <button class="tbtn-small" data-action="pause" aria-label="Pause">${ICONS.pause}</button>
+      </div>`;
+    parent.appendChild(this.root);
+    this.stick = this.root.querySelector('.touch-stick')!;
+    this.knob = this.root.querySelector('.touch-knob')!;
+    const zone = this.root.querySelector<HTMLDivElement>('.touch-stick-zone')!;
+
+    zone.addEventListener('pointerdown', (e) => {
+      if (this.stickPointer !== null) return;
+      this.stickPointer = e.pointerId;
+      zone.setPointerCapture(e.pointerId);
+      this.origin = { x: e.clientX, y: e.clientY };
+      this.stick.style.left = `${e.clientX}px`;
+      this.stick.style.top = `${e.clientY}px`;
+      this.stick.classList.add('active');
+      this.moveKnob(e.clientX, e.clientY);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.stickPointer) this.moveKnob(e.clientX, e.clientY);
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== this.stickPointer) return;
+      this.stickPointer = null;
+      this.vec = { x: 0, y: 0 };
+      this.knob.style.transform = 'translate(-50%, -50%)';
+      this.stick.classList.remove('active');
+    };
+    zone.addEventListener('pointerup', end);
+    zone.addEventListener('pointercancel', end);
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((btn) => {
+      const action = btn.dataset.action as Action;
+      const press = (e: PointerEvent) => {
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        this.buttons.set(action, (this.buttons.get(action) ?? 0) + 1);
+        this.freshTaps.add(action);
+        btn.classList.add('pressed');
+      };
+      const release = (e: PointerEvent) => {
+        e.preventDefault();
+        const n = Math.max(0, (this.buttons.get(action) ?? 0) - 1);
+        this.buttons.set(action, n);
+        if (n === 0) btn.classList.remove('pressed');
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+  }
+
+  private moveKnob(x: number, y: number): void {
+    let dx = x - this.origin.x;
+    let dy = y - this.origin.y;
+    const len = Math.hypot(dx, dy);
+    if (len > this.radius) {
+      dx = (dx / len) * this.radius;
+      dy = (dy / len) * this.radius;
+    }
+    this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    const nx = dx / this.radius;
+    const ny = -dy / this.radius;
+    // small inner deadzone so resting thumbs don't drift
+    this.vec.x = Math.abs(nx) < 0.18 ? 0 : nx;
+    this.vec.y = Math.abs(ny) < 0.18 ? 0 : ny;
+  }
+
+  /** Reflect the active character's ability on the ✦ button (locked / ready / active / recharging). */
+  setAbilityState(phase: string, name = 'Echo Sight', color = '#a9b8ff', timeShift = true): void {
+    const b = this.root.querySelector<HTMLButtonElement>('.tbtn-ability');
+    const t = this.root.querySelector<HTMLButtonElement>('.tbtn-time');
+    t?.classList.toggle('unavailable', !timeShift);
+    const key = `${phase}|${name}`;
+    if (!b || b.dataset.phase === key) return;
+    b.dataset.phase = key;
+    for (const c of ['locked', 'active', 'recharging']) b.classList.toggle(c, c === phase);
+    b.style.setProperty('--ab', color);
+    b.setAttribute('aria-label', phase === 'locked' ? `${name} (not yet awakened)` : name);
+    setPaintedIcon(b, ABILITY_NAME_ICON[name] ?? 'echo-sight');
+  }
+
+  setVisible(v: boolean): void {
+    this.root.style.display = v ? '' : 'none';
+  }
+  axisX(): number {
+    return this.vec.x;
+  }
+  axisY(): number {
+    return this.vec.y;
+  }
+  /** Called by InputManager at the start of every poll. */
+  update(): void {
+    [this.activeTaps, this.freshTaps] = [this.freshTaps, this.activeTaps];
+    this.freshTaps.clear();
+  }
+  isDown(action: Action): boolean {
+    if (action === 'jump' && this.vec.y > 0.75) return false; // up on stick is not jump
+    return (this.buttons.get(action) ?? 0) > 0 || this.activeTaps.has(action);
+  }
+  dispose(): void {
+    this.root.remove();
+  }
+}

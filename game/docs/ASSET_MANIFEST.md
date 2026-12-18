@@ -1,0 +1,93 @@
+# Asset Manifest
+
+Almost all visual content in the build is **original and generated in code**. The exceptions are the
+two painted backdrops, generated with **ForgeGUI** (an AI image service), and all sound effects, the
+ambience and the music, generated with **ElevenLabs** (AI audio) for this project. No third-party
+fonts are bundled. No asset is presented as final.
+
+| Asset | Type | Source | Licence | Final? |
+|---|---|---|---|---|
+| App icon `public/icons/icon.svg` | SVG | hand-written for this project | project-owned | placeholder |
+| UI icons `src/ui/icons.ts` (Time Shift, ability, jump, characters, pause, lock, fullscreen, interact) | inline SVG | hand-written for this project | project-owned | final-style placeholder |
+| Character portraits `src/ui/portraits.ts` (Aaron, Aerin, Kael, Nyra) | inline SVG | hand-written for this project from the character bible | project-owned | placeholder (to be replaced by painted key art) |
+| Aaron model + animation | procedural code (`AaronModel.ts`) | original | project-owned | placeholder |
+| Forest terrain, ruins, bridge, gate, stairs, shrine, decor | procedural geometry (`props.ts`) | original | project-owned | placeholder |
+| Surface textures: soil, grass, moss, rock, masonry, bark, leaf, metal | procedural canvas textures (albedo/normal/roughness) generated at load (`realism.ts`) | original | project-owned | interim — replaceable 1:1 by authored/CC0 PBR sets |
+| Trees, ferns, grass | procedural instanced geometry | original | project-owned | interim |
+| Sky, clouds, sun, environment lighting | GLSL shader + runtime PMREM | original | project-owned | interim |
+| Far backdrop, Present `public/environments/backdrop-present.jpg` | 1376×768 painting (JPEG q84 from PNG) | ForgeGUI `generation_image` (thumbnail), job `666e6981-a563-4770-a428-130519651496`, 2026-12-17; source PNG sha256 `6ff891b2…66fc` | AI-generated on the user's ForgeGUI account — **check ForgeGUI's terms for commercial use before publishing** | interim |
+| Far backdrop, Past `public/environments/backdrop-past.jpg` | 1376×768 painting (JPEG q84 from PNG) | ForgeGUI `generation_image` (thumbnail, Present image as reference), job `02e7e82f-c058-45f4-93d9-faff837f8e2f`, 2026-12-17; source PNG sha256 `6abb0a9e…38fd` | as above | interim |
+| Post-processing | three.js addons (EffectComposer, GTAO, UnrealBloom, Output) | three.js | MIT | engine code |
+| 22 sound effects `public/audio/sfx/*.mp3` | mono MP3 96 kbps, 0.26–2.7 s | ElevenLabs `eleven_text_to_sound_v3`, flow `hUkAR76fUpsRYT6aXq82`, 2026-12-17 (one take picked per sound — generation ids in the table below) | AI-generated on the user's ElevenLabs Starter plan — **check ElevenLabs' terms for commercial use before publishing** | interim |
+| Forest ambience loop `public/audio/ambience/forest-loop.mp3` | stereo MP3 96 kbps, 20 s, generated with `loop: true` | ElevenLabs `eleven_text_to_sound_v3`, generation `0YV5ko0xSvfXdahKoAWU` | as above | interim |
+| Exploration music `public/audio/music/forest-theme.mp3` (both eras; the Past runs it through a warm filter) | stereo MP3 128 kbps, 60 s, instrumental | ElevenLabs `eleven_music_v2_5`, generation `a0MiNo7U7DP2lKdBdBVW` | as above | interim |
+| Synth fallback SFX + pad | WebAudio synthesis (`AudioSystem.ts`) — plays only while a file is still decoding or if it fails to load | original | project-owned | fallback |
+| Chronari glyphs, order marks, mural | canvas-drawn textures (`environments/glyphs.ts`) | original | project-owned | **placeholder** |
+| Priestess echo, relic, memory shards, shrine door | procedural three.js geometry (`levels/Mechanisms.ts`) | original | project-owned | **placeholder** |
+| Aerin, Kael, Nyra models; recruit NPCs | procedural three.js geometry (`characters/CharacterModel.ts`) | original | project-owned | **placeholder** |
+| Vine seeds/bridges, generators, mechanical gate, unstable stones, lift, ability field/bursts | procedural three.js (`levels/Mechanisms.ts`, `levels/Platforms.ts`, `effects/AbilityEffects.ts`) | original | project-owned | **placeholder** |
+| Pop-up frame `public/ui/panel-frame.jpg` (hints, lore cards, level-complete, Chapters — drawn as a 9-slice CSS `border-image`) | 768×512 JPEG q82 from a 1536×1024 PNG | ElevenLabs `gpt-image-2.5-sunburst`, flow `CsY3qeFuDkvKxUlL7X3M`, generation `7OBUdzKgs3BQGknk1NIV`, 2026-12-17; source sha256 `fb783474…4477` | AI-generated on the user's ElevenLabs Starter plan — **check ElevenLabs' terms for commercial use before publishing** | interim |
+| Loading-screen painting `public/ui/loading/loading-bg-1280.webp` (+ `loading-bg-854.webp` for phones) — text-free; logo, tips and bar are live elements on top | 1280×720 WebP q80 (133 KB) and 854×480 WebP q78 (64 KB) from a 1280×720 PNG | ElevenLabs `gpt-image-2` (16:9), flow `ZzefQR2u1bXvCw19jM4N`, generation `i8cv7bTYaX01VXz0UxlF` (variant 3 of 4; 4 × 92 = 368 credits), 2026-12-18; source sha256 `22ea9136…8313` | AI-generated on the user's ElevenLabs Starter plan — **check ElevenLabs' terms for commercial use before publishing** | interim |
+| Loading-screen logo `public/ui/loading/timefold-logo.webp` | copy of the website's `public/ui/timefold-logo.webp` (760×372) | ElevenLabs wordmark made earlier for the website (see the website's ASSET_MANIFEST) | as above | interim |
+| Completion seal `public/ui/seal-complete.png` | 231×256 PNG with alpha (black background flood-filled out with ImageMagick, trimmed) | ElevenLabs `gpt-image-2.5-sunburst`, generation `H0BfaPuaDAWS2lhHhvVl`; source sha256 `f29d6faa…67c0` | as above | interim |
+| Chapter 1 banner `public/ui/chapter1-forest.jpg` (Chapters header, complete-screen header) | 960×540 JPEG q80 from a 1280×720 PNG | ElevenLabs `gpt-image-2.5-sunburst`, generation `QGdjynTMEytM8GrhbLmJ`; source sha256 `7f728cfc…7e7` | as above | interim |
+| Character portraits `public/ui/portraits/{aaron,aerin,kael,nyra}.jpg` (HUD profile, Character Select; the SVG portraits stay underneath as the fallback) | 320×320 JPEG q84, face crop 720×720+152+10 of a 1024×1024 PNG | ElevenLabs `gpt-image-2.5-sunburst`, flow `CsY3qeFuDkvKxUlL7X3M`, 2026-12-17 — Aaron `zTmL16BAalQSxNhGiWiM` (src `93de4133…88ba`), Aerin `7vdFUl0knX1kMslQPAl0` (`31e719cb…5ad2`), Kael `XBSuPv02Ku9heOSrhmIC` (`1741e5f9…def6`), Nyra `bKY7fFxy07K2pBFzo6wB` (`5f5de5c8…ff17`); prompts written from `CHARACTER_BIBLE.md` | as above | interim — the 3D models are still procedural and look simpler than these paintings |
+| Painted icons `public/ui/icons/*.png` — gameplay: time-shift, echo-sight, nature, temporal, technology, interact, jump, characters, lock; finds: memory, relic, log, shard, secret, objective (touch buttons, HUD, prompts, locks, finds; the SVG icons stay underneath as the fallback; pause and fullscreen stay SVG) | 128×128 PNG with alpha. Sliced from two icon sheets on black: alpha from brightness (glows fade out), colour un-premultiplied (`slice_icons.py` method in DEVELOPMENT_LOG) | ElevenLabs `gpt-image-2`, flow `CsY3qeFuDkvKxUlL7X3M`, 2026-12-17 — sheet A (3×3) `zWNAsLOsJsSM1z4VzeF6` (src `1c2ddc31…f745`), sheet B (3×2) `I08zEAmFr9Sj9mlvyVU5` (src `33b6eae1…f9c5`) | as above | interim — made for dark backgrounds |
+| Sunken Ruins backdrops `public/environments/ruins-present.jpg`, `ruins-past.jpg` | 1376×768 JPEG from 16:9 PNGs | ElevenLabs `gpt-image-2.5-sunburst`, flow `LqOXp31H3v53Xkd2wqGC`, 2026-12-17; source sha256 present `bcee6b38…75c4`, past `0dec4302…ef96` (~190 credits for both) | as above | interim |
+| Chapter 2 banner `public/ui/chapter2-ruins.jpg` | 960×540 crop of the Present ruins backdrop | as above | as above | interim |
+| Water surface, colonnades, flagstone tint (Sunken Ruins) | procedural three.js + canvas ripple normal map (`environments/AncientForest.ts`, `environments/themes.ts`) | original | project-owned | placeholder |
+| UI styling | CSS | original | project-owned | interim |
+| Fonts | system font stacks (no files) | OS | n/a | interim |
+
+## ElevenLabs audio — picks and edits
+All takes were generated in ElevenLabs flow `hUkAR76fUpsRYT6aXq82` on 2026-12-17: 4,051 credits in all (account usage 20,039 → 24,090 of 40,000).
+One take per sound was picked by measurement, not by ear (no clipping, sound starts promptly, usable
+level); a listening pass on real speakers/headphones is still to do. Edits: leading silence trimmed,
+loudness matched (−18 dBFS RMS over the audible part, peaks ≤ −1 dBFS), 3 ms fade-in / ≤50 ms fade-out,
+down-mixed to mono. Music: peak-normalised only (+0.7 dB). Ambience: +22.1 dB (the take was very quiet).
+Processing script: `scripts/audio/process-elevenlabs.py` (kept for re-runs; needs ffmpeg + numpy).
+
+| Sound | ElevenLabs generation id | Edit |
+|---|---|---|
+| `jump` | `yFXG8qY5EeHRBHfQmAiH` | lead trim 0.029 s, -3.2 dB |
+| `land` | `mZv8Mnmcmy6RppP545Tx` | lead trim 0.0 s, +2.8 dB |
+| `shiftPast` | `svenBrJEWV6lAHBLfZ8p` | reversed (the take was a riser that peaked at the cut-off); lead trim 0.0 s, -0.4 dB |
+| `shiftPresent` | `HepOoVud9VjD7gkwZnaA` | reversed (the take was a riser that peaked at the cut-off); lead trim 0.0 s, +0.9 dB |
+| `deny` | `NgSdwfOzhdzkTZR9byYs` | lead trim 0.0 s, +1.7 dB |
+| `checkpoint` | `NZqDBZsKYVNSNiGScHnk` | lead trim 0.0 s, -5.3 dB |
+| `solve` | `QxckdAJfsuu1ROGYh09G` | lead trim 0.0 s, -4.7 dB |
+| `ui` | `oir9Nm8xpIefGQmhSO92` | lead trim 0.006 s, +11.0 dB |
+| `echoOn` | `IDnrfIGE0WJohhOqM3Ps` | lead trim 0.075 s, +11.8 dB |
+| `echoOff` | `HRh3gylXCKu4YRFgkwVP` | lead trim 0.0 s, +20.6 dB |
+| `awaken` | `VAxNHFlu9oUHHXYG6kus` | lead trim 0.045 s, -6.3 dB |
+| `stone` | `QV7u38zHTtb7sY9MQrA9` | lead trim 0.0 s, +0.3 dB |
+| `wrong` | `00TDowUjUdPqtDrrGw6K` | lead trim 0.002 s, -5.6 dB |
+| `door` | `rCftIKg3YazgzyME36q6` | lead trim 0.121 s, -2.5 dB |
+| `collect` | `nXHU2XafY8vQuPKaKNaB` | lead trim 0.0 s, +1.7 dB |
+| `dormant` | `SKGiGtLOo0FMBErNQPF1` | lead trim 0.0 s, +10.2 dB |
+| `switch` | `r6sLyIKsr7mOvvuU6QVt` | lead trim 0.029 s, -7.6 dB |
+| `recruit` | `c1ebzctcPwRXR8PNPzIk` | lead trim 0.0 s, -4.7 dB |
+| `grow` | `ttI6OAFJLTUbUWjjuon6` | lead trim 0.133 s, +6.0 dB |
+| `power` | `TaOV9EyS0P9k9i19aduW` | lead trim 0.01 s, -1.1 dB |
+| `fieldOn` | `59AlEy77BsT0eu9wbLL7` | lead trim 0.017 s, -3.1 dB |
+| `fieldOff` | `d1zuoeMWD9l7Nk2wTNtm` | lead trim 0.0 s, +1.8 dB |
+
+## Third-party code
+three (MIT), @dimforge/rapier3d-compat (Apache-2.0), vite/vitest/typescript (MIT/Apache-2.0, dev only).
+
+## Rules for adding assets
+1. Record source URL, author, licence and date here before committing.
+2. Only original, commissioned, or clearly licensed (e.g. CC0) assets.
+3. Put files under `public/{models,textures,audio,environments,animations}`; GLB preferred for models.
+
+## Sculpted character models (Meshy)
+
+| File | Source | Notes |
+|---|---|---|
+| `public/models/characters/aaron.glb` | Meshy image-to-3D + auto-rig + animation library, from the project's own portrait | 13,175 tris, clips idle/walk/run/jump, WebP 1024 textures |
+| `public/models/characters/aerin.glb` | same | same |
+| `public/models/characters/kael.glb` | same | same |
+| `public/models/characters/nyra.glb` | same | same |
+
+Generated with the user's paid Meshy account (140 credits). Usage is governed by Meshy's terms of service for paid-plan outputs.
+Check those terms before commercial release.

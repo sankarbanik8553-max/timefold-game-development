@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import { onSoundChange, play, setSound, soundOn } from '../services/audio/sfx';
+import { useGameSave, setGameSave } from '../services/game/useGameSave';
+import { writeGameSettings, type GameSettings } from '../services/game/gameSave';
+import { fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from '../services/display/fullscreen';
+
+type Opt<T> = { value: T; label: string };
+
+function Seg<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: Opt<T>[]; onChange: (v: T) => void }) {
+  return (
+    <div className="seg" role="group" aria-label={name} data-setting={name}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} data-value={o.value} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+/**
+ * Settings are the game's own settings (stored in its save in this browser), so a change here is what the
+ * game uses the next time it starts; the lobby also follows Graphics and Reduce motion.
+ */
+export function SettingsPage() {
+  const [sound, setS] = useState(soundOn());
+  useEffect(() => onSoundChange(setS), []);
+  const [full, setFull] = useState(isFullscreen());
+  useEffect(() => onFullscreenChange(setFull), []);
+  const { view, ready } = useGameSave();
+  const [s, setLocal] = useState<GameSettings>(view.settings);
+  const [status, setStatus] = useState('');
+  useEffect(() => { if (ready) setLocal(view.settings); }, [ready, view.settings]);
+
+  const save = async (patch: Partial<GameSettings>) => {
+    setLocal((cur) => ({ ...cur, ...patch }));
+    try {
+      setGameSave(await writeGameSettings(patch));
+      setStatus('Saved in this browser — the game uses it next time it starts.');
+    } catch {
+      setStatus('Could not save: this browser is blocking storage.');
+    }
+  };
+
+  return (
+    <main className="page settings-page" data-testid="settings">
+      <h1 className="page-title">Settings</h1>
+      <p className="set-status" role="status" data-testid="settings-status">{status}</p>
+
+      <section className="set-group frame" aria-labelledby="set-audio">
+        <h2 id="set-audio">Audio</h2>
+        <div className="set-row">
+          <label htmlFor="music">Music volume · {pct(s.musicVolume)}</label>
+          <input id="music" type="range" min={0} max={1} step={0.05} value={s.musicVolume} data-setting="musicVolume"
+            onChange={(e) => setLocal({ ...s, musicVolume: Number(e.target.value) })} onPointerUp={() => save({ musicVolume: s.musicVolume })} onKeyUp={() => save({ musicVolume: s.musicVolume })} />
+        </div>
+        <div className="set-row">
+          <label htmlFor="sfx">Sound effects volume · {pct(s.sfxVolume)}</label>
+          <input id="sfx" type="range" min={0} max={1} step={0.05} value={s.sfxVolume} data-setting="sfxVolume"
+            onChange={(e) => setLocal({ ...s, sfxVolume: Number(e.target.value) })} onPointerUp={() => save({ sfxVolume: s.sfxVolume })} onKeyUp={() => save({ sfxVolume: s.sfxVolume })} />
+        </div>
+        <div className="set-row">
+          <span className="set-label">Website sounds and voices</span>
+          <Seg name="sound" value={sound ? 'on' : 'off'} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
+            onChange={(v) => { setSound(v === 'on'); if (v === 'on') play('tap'); }} />
+          <p className="muted">Menu sounds and character voice lines on this website. Off by default.</p>
+        </div>
+      </section>
+
+      <section className="set-group frame" aria-labelledby="set-gfx">
+        <h2 id="set-gfx">Graphics</h2>
+        <div className="set-row">
+          <span className="set-label">Quality</span>
+          <Seg name="graphics" value={s.graphics} onChange={(v) => save({ graphics: v })}
+            options={[{ value: 'auto', label: 'Auto' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]} />
+          <p className="muted">Low suits older phones: fewer effects, no shadows, and the lobby loads only your party.</p>
+        </div>
+      </section>
+
+      <section className="set-group frame" aria-labelledby="set-display">
+        <h2 id="set-display">Display</h2>
+        <div className="set-row">
+          <span className="set-label">Full screen (this website)</span>
+          {fullscreenSupported()
+            ? <Seg name="fullscreen" value={full ? 'on' : 'off'} onChange={(v) => { if ((v === 'on') !== full) { play('tap'); void toggleFullscreen(); } }}
+                options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
+            : <span className="muted small" data-testid="fullscreen-unavailable">Not available in this browser or embedded view</span>}
+        </div>
+        <p className="muted small">Full screen ends when you open the game; the game has its own full-screen button (bottom right). Press Esc to leave.</p>
+        <div className="set-row">
+          <span className="set-label">Character style in the game</span>
+          <Seg name="characterStyle" value={s.characterStyle} onChange={(v) => save({ characterStyle: v })}
+            options={[{ value: 'sculpted', label: 'Sculpted 3D' }, { value: 'classic', label: 'Classic' }]} />
+        </div>
+      </section>
+
+      <section className="set-group frame" aria-labelledby="set-controls">
+        <h2 id="set-controls">Controls</h2>
+        <div className="set-row">
+          <span className="set-label">On-screen touch controls</span>
+          <Seg name="showTouchControls" value={s.showTouchControls} onChange={(v) => save({ showTouchControls: v })}
+            options={[{ value: 'auto', label: 'Auto' }, { value: 'on', label: 'Always' }, { value: 'off', label: 'Never' }]} />
+        </div>
+        <div className="set-row">
+          <label htmlFor="cam">Camera sensitivity · {s.cameraSensitivity.toFixed(2)}×</label>
+          <input id="cam" type="range" min={0.5} max={1.5} step={0.05} value={s.cameraSensitivity} data-setting="cameraSensitivity"
+            onChange={(e) => setLocal({ ...s, cameraSensitivity: Number(e.target.value) })} onPointerUp={() => save({ cameraSensitivity: s.cameraSensitivity })} onKeyUp={() => save({ cameraSensitivity: s.cameraSensitivity })} />
+        </div>
+      </section>
+
+      <section className="set-group frame" aria-labelledby="set-lang">
+        <h2 id="set-lang">Language</h2>
+        <div className="set-row">
+          <span className="set-label">Language</span>
+          <span data-testid="language">English</span>
+          <p className="muted">English is the only language available so far.</p>
+        </div>
+      </section>
+
+      <section className="set-group frame" aria-labelledby="set-a11y">
+        <h2 id="set-a11y">Accessibility</h2>
+        <div className="set-row">
+          <span className="set-label">Reduce motion</span>
+          <Seg name="reduceMotion" value={s.reduceMotion ? 'on' : 'off'} onChange={(v) => save({ reduceMotion: v === 'on' })}
+            options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]} />
+          <p className="muted">Calms camera drift and effects in the game and the lobby.</p>
+        </div>
+        <div className="set-row">
+          <label htmlFor="text">Text speed · {s.textSpeed.toFixed(1)}×</label>
+          <input id="text" type="range" min={0.5} max={3} step={0.1} value={s.textSpeed} data-setting="textSpeed"
+            onChange={(e) => setLocal({ ...s, textSpeed: Number(e.target.value) })} onPointerUp={() => save({ textSpeed: s.textSpeed })} onKeyUp={() => save({ textSpeed: s.textSpeed })} />
+        </div>
+      </section>
+      <p className="muted small">Settings and progress are stored in this browser on this device only; they do not sync between devices.</p>
+    </main>
+  );
+}

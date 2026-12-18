@@ -1,0 +1,429 @@
+// End-to-end check of the built site (dist/) in headless Chromium.
+// Usage: npm run build && npm run e2e
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright'); // preinstalled globally; not a project dependency
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+
+const PORT = 4179;
+const BASE = `http://localhost:${PORT}/`;
+const SHOTS = 'docs/screenshots';
+mkdirSync(SHOTS, { recursive: true });
+
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+await new Promise((res, rej) => {
+  process.on('exit', () => server.kill());
+  const t = setTimeout(() => rej(new Error('preview server did not start')), 20000);
+  server.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) { clearTimeout(t); res(); } });
+});
+
+let pass = 0, fail = 0;
+const check = (name, ok, extra = '') => {
+  if (ok) { pass++; console.log(`  PASS  ${name}`); } else { fail++; console.log(`  FAIL  ${name} ${extra}`); }
+};
+const transformOf = (page) => page.$eval('.map-content', (e) => e.style.transform);
+
+// Software WebGL so the three.js character viewer renders headless.
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ignorable = (u) => /\/audio\/characters\//.test(u); // a voice line cut short by the next one aborts its request
+try {
+  // ---------- Desktop ----------
+  console.log('Desktop 1440×900');
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('requestfailed', (r) => { if (!ignorable(r.url())) errors.push(`request failed: ${r.url()}`); });
+
+  // Home is the Chrono Sanctum lobby: a 3D scene with the characters, Play Game, the World Map tile and Chapters.
+  await page.goto(BASE);
+  await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${SHOTS}/00-lobby.png` });
+  check('home is the lobby with a 3D scene', !!(await page.$('[data-testid="lobby-scene"] canvas')));
+  const navBoxes = await page.$$eval('[data-nav]', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { nav: e.dataset.nav, x: r.x, y: r.y, w: r.width, text: e.textContent.trim(), label: e.getAttribute('aria-label') }; }));
+  check('the menu has exactly Settings, Chapters, Characters', JSON.stringify(navBoxes.map((b) => b.nav)) === '["settings","chapters","characters"]', JSON.stringify(navBoxes.map((b) => b.nav)));
+  check('menu is a thin icon-only rail on the left', navBoxes.every((b) => b.x < 40 && b.w <= 60 && b.text === '' && !!b.label)
+    && (await page.$eval('.side-nav', (n) => n.getBoundingClientRect().width)) <= 72, JSON.stringify(navBoxes));
+  check('rail stays vertical with Settings on top', navBoxes.every((b, i) => i === 0 || b.y > navBoxes[i - 1].y));
+  check('TIMEFOLD logo image shown', await page.$eval('.brand-logo', (i) => i.complete && i.naturalWidth > 0));
+  const mapTile = await page.$eval('[data-testid="lobby-map"]', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y }; });
+  check('full screen button next to the sound button', await page.isVisible('[data-testid="fullscreen-toggle"]'));
+  await page.click('[data-testid="fullscreen-toggle"]');
+  await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+  check('full screen button enters full screen', await page.evaluate(() => !!document.fullscreenElement)
+    && (await page.getAttribute('[data-testid="fullscreen-toggle"]', 'aria-pressed')) === 'true');
+  await page.click('[data-testid="fullscreen-toggle"]');
+  await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+  check('pressing it again leaves full screen', await page.evaluate(() => !document.fullscreenElement)
+    && (await page.getAttribute('[data-testid="fullscreen-toggle"]', 'aria-pressed')) === 'false');
+  check('World Map tile in the top-left corner', mapTile.x < 120 && mapTile.y < 40, JSON.stringify(mapTile));
+  check('Rubies locked until Level 12', (await page.getAttribute('[data-testid="ruby-badge"]', 'data-state')) === 'locked'
+    && (await page.textContent('[data-testid="ruby-badge"]')).includes('Level 12'));
+  check('9 characters named in the sanctum', (await page.$$('[data-testid="lobby-roster"] [data-char]')).length === 9);
+  check('Aaron stands in the centre', (await page.textContent('[data-testid="hero-plate"]')).includes('Aaron'));
+  check('Play Game names its target (new game, Level 1)', /Level 1/.test(await page.textContent('[data-testid="play-detail"]')));
+  check('no corner mini-map on the lobby (the tile replaces it)', !(await page.$('[data-testid="minimap"]')));
+  const sc = await page.$('[data-testid="lobby-scene"]');
+  const s1 = await sc.screenshot(); await page.waitForTimeout(800); const s2 = await sc.screenshot();
+  check('lobby scene renders and animates', s1.length > 50000 && !s1.equals(s2), `${s1.length} bytes`);
+  await page.click('[data-testid="lobby-roster"] [data-char="kael"]');
+  await page.waitForSelector('[data-testid="lobby-panel"][data-char="kael"]');
+  const kp = await page.textContent('[data-testid="lobby-panel"]');
+  check('choosing Kael opens his panel: not in the party, no centre button', kp.includes('Not in your party yet') && !(await page.$('[data-testid="make-hero"]')));
+  for (const [tab, tid] of [['Skills', 'skills'], ['Story', 'story'], ['Voice Lines', 'voice']]) {
+    await page.click(`[data-testid="lobby-panel"] [data-tab="${tab}"]`);
+    check(`lobby panel tab ${tab}`, !!(await page.$(`[data-testid="lobby-panel"] [data-testid="${tid}"]`)));
+  }
+  await page.screenshot({ path: `${SHOTS}/00b-lobby-panel.png` });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('Esc closes the panel', !(await page.$('[data-testid="lobby-panel"]')));
+  await page.click('[data-testid="hero-plate"] button', { force: true });
+  await page.click('[data-testid="lobby-panel"] [data-tab="Animations"]');
+  const clipsN = (await page.$$('[data-testid="anim-list"] [data-clip]')).length;
+  check('Animations tab lists the model clips', clipsN >= 1, `${clipsN}`);
+  await page.click('[data-testid="panel-close"]');
+  await page.click('[data-testid="lobby-map"]');
+  await page.waitForTimeout(300);
+  check('World Map tile opens the full map', page.url().endsWith('#/map'));
+  await page.waitForSelector('[data-level="50"]');
+  await page.waitForFunction(() => document.querySelector('.map-art')?.complete);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/01-world-map.png` });
+
+  check('8 region labels', (await page.$$('[data-region]')).length === 8);
+  check('exactly 50 level markers', (await page.$$('[data-level]')).length === 50);
+  const states = await page.$$eval('[data-level]', (els) => els.map((e) => [Number(e.dataset.level), e.dataset.state]));
+  const byState = (s) => states.filter(([, st]) => st === s).map(([n]) => n);
+  check('new player: Level 1 is current, built Levels 2–6 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
+    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
+  check('Levels 7–11 coming soon', JSON.stringify(byState('comingSoon')) === JSON.stringify([7, 8, 9, 10, 11]));
+  check('Levels 12–50 planned', byState('planned').length === 39 && byState('planned')[0] === 12);
+  check('nothing completed without a saved game', byState('completed').length === 0);
+  check('journey overview shows 6/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('6'));
+  check('world intro panel shown', !!(await page.$('[data-panel="world"]')));
+
+  // Region selection
+  const before = await transformOf(page);
+  await page.click('[data-region="echo-caverns"]');
+  await page.waitForSelector('[data-panel="region"]');
+  await page.waitForTimeout(900);
+  check('region click → region panel', (await page.textContent('[data-panel="region"]'))?.includes('Echo Caverns'));
+  check('region click → URL #/map/region/echo-caverns', page.url().endsWith('#/map/region/echo-caverns'));
+  check('region focus moves the map', (await transformOf(page)) !== before);
+  check('region panel lists 8 level chips (12–19)', (await page.$$('[data-panel="region"] .level-chips button')).length === 8);
+  await page.screenshot({ path: `${SHOTS}/02-region-echo-caverns.png` });
+
+  // Level selection (developed). The forest is off-screen while Echo Caverns is focused: zoom out first.
+  await page.click('button[aria-label="Show the whole map"]');
+  await page.waitForTimeout(700);
+  await page.click('[data-region="ancient-forest"]');
+  await page.waitForTimeout(800);
+  await page.click('[data-level="3"]');
+  await page.waitForSelector('[data-panel="level"]');
+  await page.waitForTimeout(800);
+  const l3 = await page.textContent('[data-panel="level"]');
+  check('level 3 panel shows name and reward', l3.includes('The Thornwood') && l3.includes('Aerin joins the party'), l3.slice(0, 200));
+  check('level URL', page.url().endsWith('#/map/level/3'));
+  await page.screenshot({ path: `${SHOTS}/03-level-3.png` });
+
+  // Undeveloped level
+  await page.goto(`${BASE}#/map/level/30`);
+  await page.waitForSelector('[data-panel="level"]');
+  await page.waitForTimeout(800);
+  const l30 = await page.textContent('[data-panel="level"]');
+  check('level 30 panel says not designed / planned', /Not designed yet/i.test(l30) && /Planned/i.test(l30));
+  check('level 30 does not claim to be playable', !/playable in the game/i.test(l30));
+  await page.screenshot({ path: `${SHOTS}/04-level-30-planned.png` });
+
+  // Back navigation (panel back button, then browser Back)
+  await page.click('[data-panel="level"] .back');
+  await page.waitForTimeout(400);
+  check('panel Back from level 30 → its region (Time Lab)', page.url().endsWith('#/map/region/time-lab'));
+  await page.goBack();
+  await page.waitForTimeout(400);
+  check('browser Back returns to level 30', page.url().endsWith('#/map/level/30'));
+
+  // Drag + zoom
+  await page.goto(`${BASE}#/map`);
+  await page.waitForTimeout(900);
+  const vp = await page.$('[data-testid="map-viewport"]');
+  const box = await vp.boundingBox();
+  await page.click('button[aria-label="Zoom in"]');
+  await page.waitForTimeout(500);
+  const z1 = await transformOf(page);
+  const scaleOf = (t) => Number(/scale\(([\d.]+)\)/.exec(t)?.[1]);
+  check('zoom in increases scale', scaleOf(z1) > scaleOf(before), `${before} → ${z1}`);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height / 2 - 80, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const d1 = await transformOf(page);
+  check('drag pans the map', d1 !== z1, `${z1} → ${d1}`);
+  check('drag does not select anything', page.url().endsWith('#/map'));
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(300);
+  check('wheel zooms out', scaleOf(await transformOf(page)) < scaleOf(d1));
+  await page.click('button[aria-label="Show the whole map"]');
+  await page.waitForTimeout(700);
+
+  await page.click('[data-testid="minimap-close"]');
+  await page.waitForTimeout(300);
+  check('Close map returns to the lobby', page.url().endsWith('#/'), page.url());
+
+  // Navigation
+  for (const p of ['chapters', 'characters', 'settings']) {
+    await page.click(`[data-nav="${p}"]`);
+    await page.waitForTimeout(250);
+    const ok = page.url().endsWith(`#/${p}`);
+    if (p === 'chapters') {
+      check('Chapters shows 8 cards', ok && (await page.$$('.chapter-card')).length === 8);
+      await page.screenshot({ path: `${SHOTS}/05-chapters.png`, fullPage: true });
+    } else if (p === 'characters') {
+      check('Characters page shows the 9-card roster', ok && (await page.$$('[data-character]')).length === 9);
+    } else if (p === 'settings') {
+      const groups = await page.$$eval('.set-group h2', (e) => e.map((x) => x.textContent));
+      check('Settings has Audio, Graphics, Display, Controls, Language, Accessibility',
+        ok && ['Audio', 'Graphics', 'Display', 'Controls', 'Language', 'Accessibility'].every((g) => groups.some((t) => t.includes(g))), JSON.stringify(groups));
+      await page.screenshot({ path: `${SHOTS}/06-settings.png`, fullPage: true });
+      await page.click('[data-setting="fullscreen"] [data-value="on"]');
+      await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+      check('Settings › Display › Full screen: On enters full screen', await page.evaluate(() => !!document.fullscreenElement));
+      await page.click('[data-setting="fullscreen"] [data-value="off"]');
+      await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+      check('Full screen: Off leaves it', await page.evaluate(() => !document.fullscreenElement));
+    }
+  }
+  await page.goto(`${BASE}#/lore`);
+  await page.waitForTimeout(250);
+  check('unlinked pages still answer with an honest Coming Soon', /Coming soon/i.test(await page.textContent('[data-soon="lore"]').catch(() => '')));
+
+  // Characters section
+  await page.goto(`${BASE}#/characters`);
+  await page.waitForSelector('[data-testid="details"]');
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  check('Characters defaults to Aaron, owned', (await page.textContent('[data-testid="details"] h2')) === 'Aaron'
+    && (await page.textContent('[data-testid="recruit"]')).includes('Owned'));
+  const counts = {};
+  for (const f of ['all', 'owned', 'locked', 'ultra', 'powerful', 'moderate', 'basic', 'story']) {
+    await page.click(`[data-filter="${f}"]`);
+    counts[f] = (await page.$$('[data-character]')).length;
+  }
+  check('filter counts 9/1/8/1/2/1/1/4', JSON.stringify(Object.values(counts)) === '[9,1,8,1,2,1,1,4]', JSON.stringify(counts));
+  await page.click('[data-filter="all"]');
+  await page.click('[data-character="solaris"]');
+  await page.waitForTimeout(300);
+  check('selecting Solaris updates URL, showcase and details', page.url().endsWith('#/characters/solaris')
+    && (await page.textContent('.stage-name h2')) === 'Solaris' && (await page.textContent('[data-testid="details"] h2')) === 'Solaris');
+  const skills = await page.$$eval('[data-testid="skills"] h4', (e) => e.map((x) => x.textContent));
+  check('Solaris has exactly Radiant Burst + Light Dominion', JSON.stringify(skills) === '["Radiant Burst","Light Dominion"]', JSON.stringify(skills));
+  check('unlock disabled before Level 12, with the reason', await page.isDisabled('[data-testid="unlock-btn"]')
+    && (await page.textContent('[data-testid="unlock-reason"]')).includes('Level 12'));
+  await page.waitForFunction(() => document.querySelector('[data-testid="model-status"]')?.dataset.state !== 'loading', null, { timeout: 60000 });
+  check('Solaris 3D model loads (WebGL canvas, idle + talk clips)', (await page.getAttribute('[data-testid="model-status"]', 'data-state')) === 'ready'
+    && !!(await page.$('[data-testid="stage-3d"] canvas')) && (await page.textContent('[data-testid="model-status"]')).includes('talk'));
+  const stageEl = await page.$('[data-testid="stage-3d"]');
+  const f1 = await stageEl.screenshot(); await page.waitForTimeout(700); const f2 = await stageEl.screenshot();
+  check('3D canvas is rendering and animating (frames differ)', f1.length > 20000 && !f1.equals(f2), `${f1.length} bytes`);
+  await page.waitForSelector('[data-testid="subtitle"]');
+  check('opening the profile: Solaris introduces himself (subtitle)', (await page.textContent('[data-testid="subtitle"]')).includes('I am Solaris'));
+  check('sound off by default: subtitle says how to hear it', (await page.textContent('[data-testid="subtitle"]')).includes('Sound is off'));
+  check('view modes enabled with the model', await page.$$eval('.view-modes button', (b) => b.length === 3 && b.every((x) => !x.disabled)));
+  await page.screenshot({ path: `${SHOTS}/09-characters-solaris.png` });
+  const voiceReq = page.waitForResponse((r) => r.url().includes('audio/characters/solaris/solaris_') && r.ok(), { timeout: 10000 }).catch(() => null);
+  await page.click('[data-testid="voice-btn"]');
+  check('Play Voice fetches a recorded Solaris line', !!(await voiceReq));
+  await page.click('.view-modes button:has-text("Close-up")');
+  check('Close-up view selectable', (await page.getAttribute('.view-modes button:has-text("Close-up")', 'aria-pressed')) === 'true');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SHOTS}/13-characters-solaris-closeup.png` });
+  await page.click('.view-modes button:has-text("Full body")');
+  for (const [tab, tid] of [['Skills', 'skills'], ['Story', 'story'], ['Voice Lines', 'voice'], ['Overview', 'overview']]) {
+    await page.click(`[data-tab="${tab}"]`);
+    check(`tab ${tab} shows its panel`, !!(await page.$(`[data-testid="${tid}"]`)));
+  }
+  await page.click('[data-tab="Voice Lines"]');
+  check('Voice Lines lists 15 recorded Solaris lines with play buttons', (await page.$$('.voice-lines li .line-play')).length === 15);
+  const lineReq = page.waitForResponse((r) => r.url().endsWith('solaris_ability_1.mp3'), { timeout: 10000 }).catch(() => null);
+  await page.click('[data-line="ability_1"]');
+  check('Voice Lines play button plays that line and shows its subtitle', !!(await lineReq)
+    && (await page.textContent('[data-testid="subtitle"]')).includes('Radiant Burst'));
+  await page.click('button[aria-label="Next character"]');
+  await page.waitForTimeout(250);
+  check('next arrow → Vexa', page.url().endsWith('#/characters/vexa'));
+  await page.click('button[aria-label="Previous character"]');
+  await page.click('button[aria-label="Previous character"]');
+  await page.waitForTimeout(250);
+  check('prev arrow → Nyra', page.url().endsWith('#/characters/nyra'));
+  await page.click('[data-character="darius"]');
+  await page.waitForTimeout(250);
+  check('Darius: free, joins through the story at Level 15', (await page.textContent('[data-testid="recruit"]')).includes('Level 15'));
+  await page.screenshot({ path: `${SHOTS}/10-characters-darius.png` });
+  await page.goto(`${BASE}#/characters/ghost`);
+  await page.waitForTimeout(250);
+  check('unknown character id falls back to Aaron', (await page.textContent('[data-testid="details"] h2')) === 'Aaron');
+  await page.waitForFunction(() => document.querySelector('[data-testid="model-status"]')?.dataset.state !== 'loading', null, { timeout: 60000 });
+  check('Aaron: 3D model loads (idle animation)', (await page.getAttribute('[data-testid="model-status"]', 'data-state')) === 'ready');
+  check('Aaron: Play Voice disabled honestly (not recorded)', await page.isDisabled('[data-testid="voice-btn"]'));
+
+  // Every model and voice file is served
+  const ids = ['aaron', 'aerin', 'kael', 'nyra', 'solaris', 'vexa', 'orion', 'lyra', 'darius'];
+  let models = 0;
+  for (const id of ids) { const r = await page.request.get(`${BASE}models/characters/${id}.glb`); if (r.ok() && (await r.body()).length > 500000) models++; }
+  check('9 character GLB models served', models === 9, `${models}/9`);
+  const keys = ['intro', 'select', 'confirm', 'reject', 'level_start', 'puzzle_found', 'puzzle_done', 'treasure', 'ruby', 'ability_1', 'ability_2', 'switch', 'story', 'idle', 'level_done'];
+  let clips = 0;
+  for (const id of ids.slice(4)) for (const k of keys) { const r = await page.request.get(`${BASE}audio/characters/${id}/${id}_${k}.mp3`); if (r.ok() && (await r.body()).length > 5000) clips++; }
+  check('75 voice clips served (5 characters × 15)', clips === 75, `${clips}/75`);
+
+  // Sound toggle (off by default, persists)
+  await page.click('[data-nav="settings"]');
+  const soundOnBtn = '[data-setting="sound"] [data-value="on"]';
+  check('sound off by default', (await page.getAttribute(soundOnBtn, 'aria-pressed')) === 'false');
+  await page.click(soundOnBtn);
+  check('sound setting saved', (await page.evaluate(() => localStorage.getItem('timefold-site:sound'))) === 'on');
+  check('nav sound toggle reflects it', (await page.getAttribute('[data-testid="sound-toggle"]', 'aria-pressed')) === 'true');
+  await page.reload();
+  await page.waitForSelector('[data-testid="settings"]');
+  check('sound setting survives reload', (await page.getAttribute(soundOnBtn, 'aria-pressed')) === 'true');
+  await page.click('[data-testid="sound-toggle"]');
+  check('nav toggle turns sound off', (await page.evaluate(() => localStorage.getItem('timefold-site:sound'))) === 'off');
+
+  // Game settings are written into the game's own save in this browser
+  await page.click('[data-setting="graphics"] [data-value="low"]');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-testid="settings-status"]')?.textContent ?? ''));
+  const saved = await page.evaluate(() => new Promise((res) => {
+    const rq = indexedDB.open('timefold');
+    rq.onsuccess = () => { const g = rq.result.transaction('saves').objectStore('saves').get('slot1'); g.onsuccess = () => res(g.result); g.onerror = () => res(null); };
+    rq.onerror = () => res(null);
+  }));
+  check('Graphics: Low is stored in the game save (slot1)', saved?.settings?.graphics === 'low' && saved?.version === 2, JSON.stringify(saved?.settings));
+  await page.reload();
+  await page.waitForSelector('[data-testid="settings"]');
+  await page.waitForTimeout(300);
+  check('game setting survives reload', (await page.getAttribute('[data-setting="graphics"] [data-value="low"]', 'aria-pressed')) === 'true');
+  await page.click('[data-setting="graphics"] [data-value="auto"]');
+  await page.waitForTimeout(200);
+
+  // Chapters "View on map"
+  await page.click('[data-nav="chapters"]');
+  await page.click('.chapter-card:nth-child(6) button');
+  await page.waitForTimeout(300);
+  check('chapter card → region on map', page.url().endsWith('#/map/region/temporal-peaks'));
+
+  await page.goto(`${BASE}#/chapters`);
+  await page.waitForSelector('.chapter-card');
+  const playable = await page.$$eval('[data-play-level]', (e) => e.map((x) => x.dataset.playLevel));
+  check('Chapters: only Level 1 is playable for a new player', JSON.stringify(playable) === '["1"]', JSON.stringify(playable));
+  await page.goto(`${BASE}#/map/level/1`);
+  await page.waitForSelector('[data-panel="level"]');
+  check('Level 1 panel has a Play button', !!(await page.$('[data-testid="play-level"]')));
+  await page.goto(`${BASE}#/map/level/3`);
+  await page.waitForTimeout(400);
+  check('Level 3 panel: locked until Level 2 is finished (no Play button)', !(await page.$('[data-testid="play-level"]'))
+    && (await page.textContent('[data-panel="level"]')).includes('Locked — finish Level 2'));
+
+  // Audio files exist
+  for (const n of ['tap', 'region', 'level', 'locked', 'panel', 'zoom', 'ambience']) {
+    const r = await page.request.get(`${BASE}audio/${n}.mp3`);
+    check(`audio/${n}.mp3 served`, r.ok() && (await r.body()).length > 1000);
+  }
+
+  check('no console errors / failed requests (desktop)', errors.length === 0, errors.join(' | '));
+
+  // Play Game: the lobby hands Level 1 to the game, which starts it straight away
+  const gerr = [];
+  page.on('pageerror', (e) => gerr.push(String(e)));
+  await page.goto(BASE);
+  await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
+  await page.click('[data-testid="play-game"]');
+  await page.waitForURL(/game\/index\.html\?level=1$/, { timeout: 15000 }).catch(() => {});
+  check('Play Game opens the game at Level 1', /game\/index\.html\?level=1$/.test(page.url()), page.url());
+  const started = await page.waitForSelector('.hud:not(.hidden)', { timeout: 90000 }).then(() => true).catch(() => false);
+  check('the game starts Level 1 without its title menu', started && (await page.$eval('.overlay.menu', (m) => m.classList.contains('hidden')).catch(() => false)));
+  check('the start request was consumed by the game', (await page.evaluate(() => sessionStorage.getItem('timefold:autostart'))) === null);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SHOTS}/15-game-from-lobby.png` });
+  check('no page errors in the game', gerr.length === 0, gerr.join(' | '));
+  await ctx.close();
+
+  // ---------- Mobile ----------
+  console.log('Mobile (Pixel 7)');
+  const mctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const m = await mctx.newPage();
+  const merr = [];
+  m.on('pageerror', (e) => merr.push(String(e)));
+  m.on('console', (x) => { if (x.type() === 'error') merr.push(x.text()); });
+  await m.goto(BASE);
+  await m.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
+  await m.waitForFunction(() => [...document.images].every((i) => i.complete));
+  await m.waitForTimeout(2500);
+  await m.screenshot({ path: `${SHOTS}/16-mobile-lobby.png` });
+  check('mobile lobby: no horizontal overflow', (await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1);
+  const tb = await m.$$eval('.top .sound-toggle', (e) => e.map((x) => x.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right })));
+  const brandR = await m.$eval('.brand', (e) => e.getBoundingClientRect().right);
+  check('mobile lobby: logo clear of the full screen and sound buttons', tb.length === 2 && tb.every((b) => b.l >= brandR - 1), JSON.stringify({ tb, brandR }));
+  check('mobile lobby: 3 icon buttons visible in the rail', (await m.$$eval('[data-nav]', (e) => e.filter((x) => x.getBoundingClientRect().width > 0).length)) === 3);
+  const strip = await m.$eval('[data-testid="lobby-roster"]', (e) => e.getBoundingClientRect().bottom);
+  const playTop = await m.$eval('[data-testid="play-game"]', (e) => e.getBoundingClientRect().top);
+  check('mobile lobby: name strip sits above Play Game', strip <= playTop + 1, `${strip} vs ${playTop}`);
+  const plate = await m.$eval('[data-testid="hero-plate"]', (e) => e.getBoundingClientRect().bottom);
+  const stripTop = await m.$eval('[data-testid="lobby-roster"]', (e) => e.getBoundingClientRect().top);
+  check('mobile lobby: hero name plate clear of the strip', plate <= stripTop + 1, `plate bottom ${plate} vs strip top ${stripTop}`);
+  await m.tap('[data-testid="lobby-roster"] [data-char="nyra"]');
+  await m.waitForSelector('[data-testid="lobby-panel"][data-char="nyra"]');
+  const sheet = await m.$eval('[data-testid="lobby-panel"]', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, b: innerHeight - r.bottom }; });
+  check('mobile lobby: character panel is a bottom sheet', sheet.l <= 10 && sheet.r <= 10 && sheet.b <= 10, JSON.stringify(sheet));
+  await m.screenshot({ path: `${SHOTS}/17-mobile-lobby-panel.png` });
+  await m.tap('[data-testid="panel-close"]');
+  await m.goto(`${BASE}#/map`);
+  await m.waitForSelector('[data-level="50"]');
+  await m.waitForFunction(() => document.querySelector('.map-art')?.complete);
+  await m.waitForTimeout(600);
+  await m.screenshot({ path: `${SHOTS}/07-mobile-map.png` });
+  const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check('no horizontal page overflow on mobile', overflow <= 1, `overflow ${overflow}px`);
+  await m.goto(`${BASE}#/map`);
+  await m.waitForSelector('[data-level="50"]');
+  await m.tap('[data-region="sunken-ruins"]');
+  await m.waitForSelector('[data-panel="region"]');
+  await m.waitForTimeout(800);
+  check('tap region on mobile → panel', (await m.textContent('[data-panel="region"]')).includes('Sunken Ruins'));
+  await m.tap('[data-level="6"]');
+  await m.waitForSelector('[data-panel="level"]');
+  await m.waitForTimeout(800);
+  check('tap level on mobile → panel', (await m.textContent('[data-panel="level"]')).includes('Kael'));
+  await m.screenshot({ path: `${SHOTS}/08-mobile-level-6.png`, fullPage: true });
+  // Marker hit-size at default zoom
+  const minHit = await m.$$eval('[data-level]', (els) => Math.min(...els.map((e) => e.getBoundingClientRect().width)));
+  check('markers at least 22 px wide on mobile', minHit >= 22, `${minHit.toFixed(1)}px`);
+  // Characters on mobile
+  await m.goto(`${BASE}#/characters`);
+  await m.waitForSelector('[data-testid="details"]');
+  await m.waitForFunction(() => [...document.images].every((i) => i.complete));
+  const coverflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check('characters: no horizontal overflow on mobile', coverflow <= 1, `overflow ${coverflow}px`);
+  await m.screenshot({ path: `${SHOTS}/11-mobile-characters.png` });
+  await m.tap('[data-character="lyra"]');
+  await m.waitForTimeout(900);
+  check('tap Lyra on mobile → details + showcase scrolled into view', (await m.textContent('[data-testid="details"] h2')) === 'Lyra'
+    && (await m.evaluate(() => Math.abs(document.querySelector('[data-testid="showcase"]').getBoundingClientRect().top) < 60)));
+  await m.waitForFunction(() => document.querySelector('[data-testid="model-status"]')?.dataset.state !== 'loading', null, { timeout: 60000 });
+  check('Lyra 3D model loads on mobile', (await m.getAttribute('[data-testid="model-status"]', 'data-state')) === 'ready');
+  check('mobile mini-map visible', await m.isVisible('[data-testid="minimap"]'));
+  await m.waitForTimeout(800);
+  await m.screenshot({ path: `${SHOTS}/12-mobile-lyra.png` });
+  check('no console errors (mobile)', merr.length === 0, merr.join(' | '));
+  await mctx.close();
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

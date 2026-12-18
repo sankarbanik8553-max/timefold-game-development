@@ -1,0 +1,197 @@
+# Development Status
+
+## Cinematic loading screen (2026-12-18, user request with a loading-screen reference image)
+✅ The plain "Loading…" bar is replaced by a cinematic 16:9 loading screen, built as a working interface:
+- **Art** — a text-free painting (Aaron from behind: teal jacket, red scarf, cyan Time Core; floating islands,
+  ruins, waterfalls; the Chrono Engine portal on the right), generated with ElevenLabs `gpt-image-2` from a written
+  description of the reference (the reference file itself could not be handed to the generator from here).
+  1280 px WebP (133 KB) for desktop and 854 px (64 KB) for phones, picked by a media query. Live layers over it:
+  slow camera drift, a breathing glow on the portal, drifting mist, rising cyan/gold motes, a gold frame with
+  corner ornaments (all off with reduced motion).
+- **Logo + subtitle** — the TIMEFOLD wordmark image (the same file as the website) with "THE WORLD THAT CHANGES"
+  as real text.
+- **Tips** — five gameplay tips in a dark glass panel, keyboard or touch wording by device; they change every
+  7 s with a fade, pause while pointed at or focused, and the ‹ › arrows and the five dots really switch them.
+  Ruby crystals do not exist in the game yet, so that tip says "Coming soon" instead of promising them.
+- **Progress** — a glowing cyan bar, percentage, label and an animated hourglass. The percentage is the share of
+  real work finished (`src/core/LoadProgress.ts`): files weighted by their byte size (sizes read from `public/` at
+  build time by `vite.config.ts`, then the server's Content-Length), with byte-by-byte progress from the response
+  stream (`src/core/preload.ts`), plus the six setup steps of `Game.init` and a final "prepare" step. Everything
+  is registered before anything runs, so the total never changes; the bar eases toward the real value but never
+  passes it, and shows 100% only when all of it is done.
+- **What is loaded** — only the next scene: the level's two backdrop paintings, Aaron's sculpted model (with its
+  animations, in the same file; skipped in Classic style) and the 22 sounds + music + ambience. The downloaded
+  bytes are handed to their owners (GLTF parser, backdrop textures, audio decoder) instead of being fetched twice.
+  Companions' models still load when they are first shown.
+- **Order** — screen in the HTML (on screen before any script) → save, physics, renderer → level environment →
+  player → controls/interface, with the downloads running alongside → backdrops decoded and the model parsed →
+  first frame drawn under the screen → fade out to the title menu, or straight into the level the website or
+  another page asked for (existing autostart).
+- **Errors** — a file that fails or stalls for 20 s is skipped, counted as finished and reported under the bar
+  ("1 optional file could not be loaded — the game uses its built-in fallback"); the fallbacks (box model, synth
+  sound, unpainted sky) already existed. A setup error or a missing game script (30 s watchdog in the HTML)
+  shows a message with a working Reload button instead of an endless bar.
+- **No menu** on the screen: no World Map, Characters, Chapters, Skills, Abilities, Story or Settings; the only
+  buttons are the tip arrows and dots.
+- **Level changes** — levels are still separate page loads (existing architecture, unchanged). The screen now
+  covers the game the moment a level change is chosen ("Opening Level 3…", no percentage — the browser gives
+  none), and the next page opens on the same screen; files already downloaded come from the browser cache.
+
+Tests (all run here): unit **217/217** (12 new in `tests/loading.test.ts`) · new `npm run smoke:loading`
+**25/25** (desktop 1600×900 and Pixel 7 landscape, software WebGL; holds the music file back to inspect the
+screen mid-load, checks the percentage never goes backwards or ahead of the real value, tips by arrow, dot and
+timer, a 404 on the ambience is skipped and reported, autostarted level plays, level change shows the screen,
+blocked game script → Reload) · smoke 42/42 · touch 27/27 · sculpted 12/12 · trials 27/27 · campaign 27/27.
+Screenshots: `docs/screenshots/20-loading-desktop.png`, `21-loading-phone.png`. Not tested on a real phone.
+
+## Landscape only (2026-12-18, user request: "Make the game only playable in landscape")
+✅ In portrait a full-screen "Turn your device sideways" panel covers the game and takes every touch; play
+pauses when the screen turns upright (or a level starts upright) and the Pause menu waits for Resume once it is
+sideways again. Fullscreen still asks the browser to lock landscape. Tests: unit 205/205 · smoke 42/42 ·
+touch 27/27 (4 new portrait checks; emulated, no real device). No Android project exists here yet, so no
+native orientation lock is set — add `android:screenOrientation="sensorLandscape"` when it is generated.
+
+_Last updated: 2026-12-17 — Milestone 4: Chapter 1 (The Ancient Forest, Levels 1–4) playable from New Game to the chapter ending._
+
+## Milestone 1 (Section 27 First Execution Task)
+| Task | Status |
+|---|---|
+| Inspect workspace | ✅ (empty project dir; Roblox project untouched — not in this workspace) |
+| Study image → VISUAL_REFERENCE_GUIDE.md | ✅ |
+| Project structure | ✅ |
+| Three.js + Vite configured | ✅ |
+| First Ancient Forest environment | ✅ |
+| Aaron movement, side-view camera, mobile controls | ✅ |
+| Time Shift prototype + one test puzzle | ✅ Forest Gate (3 shifts) |
+| Run all tests, update status | ✅ 38/38 unit; E2E 19/19 at low |
+
+## Realism pass (user request: "more ultra realistic")
+✅ Procedural PBR textures · world-space UVs · image-based lighting (per era) · soft shadows · GTAO ·
+HDR bloom · cinematic grade · procedural sky with sun/clouds · smooth organic canopies & root-flared
+trunks · instanced fern fronds · wind-animated grass · ravine depth · Aaron PBR cloth/skin/leather ·
+adaptive quality step-down.
+Honest limit: geometry and characters are still procedural; photoreal faces/hair/foliage need
+authored or licensed assets.
+
+## Icons / portraits / touch fix (user report, 2026-12-17)
+✅ On-screen touch controls now reach gameplay (they were never connected) · SVG icons replace Unicode
+glyphs that Android fonts lack · painted SVG portraits for all four characters (HUD + character select)
+· tap latch for touch and keyboard · fixed Aaron getting stuck on the bridge-stub corner.
+Tests: 40/40 unit · smoke 20/20 · touch E2E 14/14 (emulated, not a real device).
+
+## Milestone 2 — Time Core (spec §23)
+| Deliverable | Status |
+|---|---|
+| Time Shift | ✅ (Milestone 1, unchanged) |
+| Past and Present states | ✅ blocks, decor, glyph stones and collectibles can be era-specific |
+| Echo Sight (§9.2) | ✅ timed reveal (8 s, 2.5 s recharge), Q / ✦ / Y, awakened at the Chronari mural |
+| — hidden objects / memory fragments | ✅ 3 echo-only memory fragments |
+| — ancient symbols / puzzle clues | ✅ glyphs with order marks (•, ••, •••) above the stones |
+| — previous events | ✅ the priestess's echo replays the stone order |
+| — invisible pathways | ✅ 3 hidden steps, solid only while Echo Sight is on (never inside Aaron) |
+| — clear visual feedback | ✅ world desaturates to violet (PostFX), DOM vignette/scan lines/pulse (all presets), HUD meter, touch button state, SFX |
+| Temporal objects | ✅ past-only giant tree, present-only fallen log, era-bound moon stone (intact/cracked) |
+| Visual effects | ✅ (above) plus door opening, stone lighting / wrong-order flash, pickup animations |
+| First complete puzzle | ✅ **Echo Gate**: mural → Echo Sight → Time Shift past the tree → Star → Sun → (Past) Moon → door |
+| Interactables (E), lore card, collectibles + HUD counter, save/continue of puzzle state | ✅ |
+| Time Resonance (§9.3), Temporal Rewind (§9.4) | ⏳ not started (late-game / optional per spec) |
+
+Tests: 63/63 unit · smoke 36/36 (low) · touch E2E 18/18 (emulated, not a real device).
+
+## Milestone 3 — Character System (spec §23)
+| Deliverable | Status |
+|---|---|
+| Four characters | ✅ Aaron, Aerin, Kael, Nyra — procedural PBR models (`characters/CharacterModel.ts`), portraits, HUD identity colours |
+| Unique abilities | ✅ Aaron: Time Shift + Echo Sight · Aerin: grow vine seeds into bridges/steps · Kael: temporal field (6 s, 9 m) holds unstable stones solid and slows lifts to 25 % · Nyra: repair generators that open mechanical gates |
+| Recruitment | ✅ rules (`CharacterRoster.recruit` / `recruitmentProblem`): Aerin L3, Kael L6, Nyra L10; recruit NPCs with lore cards; saved in `unlockedCharacters` |
+| Character selection | ✅ overlay (C / 👥 / LB): four cards, locked ones show "Joins in Level N", keys 1–4, click/tap |
+| Character switching | ✅ model, HUD, ability button and touch button swap; switch SFX + burst; Time Shift is Aaron-only (clear message) |
+| Checkpoint rules (§8) | ✅ only at an activated waystone · max 3 switches per level · returning to Aaron is free and always allowed · progress kept · locked characters shown |
+| Aaron always has a solution | ✅ every companion-gated obstacle in the Trials has an Aaron route (Past bridge, rift in the Past, lift ride, Echo steps over the gate) — proven by a continuous headless Aaron-only run |
+
+**Waystone Trials** (`?level=trials`, or "Waystone Trials" on the main menu) is a clearly labelled
+**preview**: companions are lent for the session only, nothing is saved and the Chapter 1 save is not
+touched. Real recruitment beats belong to campaign Levels 3 / 6 / 10 (Milestone 4+). The Forest Gate
+level stays Aaron-only.
+
+Tests: 94/94 unit (incl. 8 roster + 24 Trials) · Forest Gate smoke 36/36 · touch E2E 18/18 · Trials E2E 27/27
+(all headless SwiftShader at ~10 fps, emulated input — not a real device).
+
+## ForgeGUI visual pass (user request, 2026-12-17)
+✅ Painted far backdrop per era (misty ruined forest / golden-age Chronari colonnades with glowing runes),
+generated with ForgeGUI, crossfading with Time Shift, slow parallax, mist band where the ground meets it.
+The fogged 3D mid/far tree rings and the 46 m-deep boundary walls (flat grey slabs in front of it) were
+removed / shortened. Touch: the interact button and prompt use the hand icon instead of "E".
+**Not possible on the current ForgeGUI plan:** 3D models, sound effects and music all returned
+`paid_generation_required` (plan upgrade at forgegui.com/plans); nothing was generated or charged for them.
+Tests: 94/94 unit · smoke 36/36 · touch 20/20 · Trials 27/27.
+
+## ElevenLabs audio pass (user request, 2026-12-17)
+✅ All 22 sound effects, a looping misty-forest ambience and one 60 s instrumental exploration theme,
+generated with ElevenLabs (4,051 credits) and wired into `AudioSystem`. Files load after the first tap;
+until a file has decoded (or if it fails) the old synth version plays, so the game is never silent.
+Music and ambience loop with overlapping crossfades (no gap from MP3 padding). The same theme plays in
+both eras; in the Past it goes through a warm filter (low-pass ≈2.4 kHz + low-shelf +4 dB).
+The two Time Shift takes were risers peaking at the cut-off; they are reversed so the shift hits on the
+key press and decays. Takes were chosen by measurement (level, onset, clipping) — **not yet listened to**
+on real speakers or a phone. Build size +1.5 MB (dist/audio).
+Tests: 119/119 unit (+25 audio asset checks) · smoke 40/40 (+4 audio checks: files decode, bed plays
+from files, SFX from files, Past filter) · touch 20/20 · Trials 27/27.
+
+## Milestone 4 — Chapter 1: The Ancient Forest (spec §11, §23)
+| Deliverable | Status |
+|---|---|
+| Levels 1–4 | ✅ The Waking Grove · The Forest Gate (renumbered, extended) · The Thornwood · The Heartwood |
+| Time Core discovery | ✅ Level 1 altar; no Time Shift (and no Core on Aaron's wrist) before it; saved flag |
+| Learn Time Shift / Echo Sight | ✅ Level 1 (3 shifts, each one required) / Level 2 mural; later levels start with both |
+| Aerin's recruitment in Level 3 | ✅ campaign recruitment, saved in `unlockedCharacters`; she offers alternative routes in L3–L4 |
+| Puzzles | ✅ era-keyed key-stone door, plant mechanism (vine opens a door), three-root sequence across both eras, Fracture Rift |
+| Hidden areas & collectibles | ✅ one hidden place per level; memories, relics, data logs, Time Shards in every level of the chapter |
+| Major encounter | ✅ the Fracture Rift set piece in L4 (no boss — the first boss is Chapter 4, §12; no combat) |
+| Chapter ending | ✅ chapter-ending card on completing L4, badge "The Forest Remembers" |
+| Progression | ✅ unlocks, Continue across levels, Chapters screen (all 20 levels, unbuilt ones "In development"), Next Level |
+| Achievements | ✅ 6 badges from save data (no gallery screen yet) |
+| Aaron always has a solution | ✅ continuous headless Aaron-only run through every level |
+
+Fixed on the way: Aaron could ride a moving platform but not walk on it (Rapier controller vs kinematic
+body — movers are now fixed bodies moved each step); a 0.8 m crevice between two Past stairs in L4 trapped
+Aaron (stairs now adjacent); tall rockfalls drew as a floating chunk over an invisible wall (now a boulder pile).
+
+Tests: 179/179 unit (+13 Level 1, +16 Level 3, +13 Level 4, +18 progression/achievements, +2 Level 2) ·
+smoke (Level 2) · touch · Trials · new campaign E2E — results in `TESTING_CHECKLIST.md`.
+All headless SwiftShader at ~10 fps with emulated input — not a real device.
+
+## Pop-up art pass (user request, 2026-12-17)
+Hints, lore cards, the level-complete (score) screen and the Chapters screen now use generated art from
+`public/ui/`: an ornate slate frame (9-slice `border-image`), a Time Core completion seal and a Chapter 1
+forest banner. **ForgeGUI could not be used** — the account is out of credits (648 of the 1,600 each asset
+needs; nothing was charged). The art was generated with ElevenLabs instead (398 credits, see
+`ASSET_MANIFEST.md`). Reviewed in screenshots at 1280×720 and on a 844×390 landscape phone viewport.
+
+Then, also with ElevenLabs: **realistic painted portraits** of Aaron, Aerin, Kael and Nyra (HUD and
+Character Select; 676 credits) and **15 painted icons** (Time Shift, the four abilities, interact hand, jump,
+characters, lock, objective and the five finds; 294 credits) on the touch buttons, HUD, prompts, finds and
+level locks. The old SVG icons and portraits stay as a fallback. Touch controls now step aside while a panel
+is open. The in-game 3D models keep their original box style (a portrait-matched rebuild was tried and withdrawn at the
+user's request) — see DEVELOPMENT_LOG. The white glint beside Aaron's head (the spawn waystone's
+crystal standing right behind him) is fixed.
+
+## Milestone 5a — Chapter 2: The Sunken Ruins (spec §11, §23)
+- Level 5 · The Drowned Causeway and Level 6 · The Stillwater Vault are built and playable; Kael joins in Level 6.
+- New environment theme (flooded ruins, rising/draining water, ElevenLabs backdrops, Chapter 2 banner).
+- Sculpted characters are shown on every launch; Classic box is a Settings choice for the current session.
+- 6 of 20 levels built. Chapters 3–8 (Levels 7–20) are next, one chapter at a time.
+
+## Not done / not claimed
+- No APK or AAB has been built. Capacitor is not initialised; the Android SDK is not installed here.
+- No physical Android testing.
+- Not publish-ready: procedural placeholder art, AI audio not yet listening-checked, 6 of 20 levels built; no ruins-specific music or water ambience yet.
+- Chapters 1–2 have not been play-tested by a person; level timing and difficulty are untuned.
+- No achievements/badge gallery screen and no world map yet.
+
+## Next
+Per spec §23 the next milestone is the world beyond Chapter 1 (Sunken Ruins, Levels 5–6, Kael). Before that,
+worth doing: a person playing Chapter 1 end to end on a phone; a badge gallery / world map; the Capacitor
+Android project + debug APK on a machine with the Android SDK; bundle size (separate WASM).
+
+**Update:** Optional sculpted (Meshy) character models with idle/walk/run/jump animation, toggled in Settings → Characters (the box style stays the default). All characters are drawn 1.2× larger. Not tested on a phone; no APK or AAB built.

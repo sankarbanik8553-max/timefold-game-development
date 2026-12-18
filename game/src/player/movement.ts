@@ -1,0 +1,71 @@
+import { PLAYER_TUNING as T } from '../config/physics';
+
+/**
+ * Pure, engine-independent platformer movement. Physics collision is applied
+ * afterwards by the character controller; keeping this pure makes it testable.
+ */
+export interface MoveState {
+  vx: number;
+  vy: number;
+  grounded: boolean;
+  coyote: number;
+  jumpBuffer: number;
+  jumping: boolean;
+}
+
+export interface MoveInput {
+  x: number;
+  jumpPressed: boolean;
+  jumpHeld: boolean;
+}
+
+export function createMoveState(): MoveState {
+  return { vx: 0, vy: 0, grounded: false, coyote: 0, jumpBuffer: 0, jumping: false };
+}
+
+function approach(v: number, target: number, delta: number): number {
+  return v < target ? Math.min(v + delta, target) : Math.max(v - delta, target);
+}
+
+/** Advance velocity for one step. Returns true when a jump started this step. */
+export function stepMovement(s: MoveState, input: MoveInput, dt: number, tuning = T): boolean {
+  const target = input.x * tuning.runSpeed;
+  const accel = s.grounded
+    ? Math.abs(target) > 0.01 ? tuning.accelGround : tuning.decelGround
+    : tuning.accelAir;
+  s.vx = approach(s.vx, target, accel * dt);
+
+  s.coyote = s.grounded ? tuning.coyoteTime : Math.max(0, s.coyote - dt);
+  s.jumpBuffer = input.jumpPressed ? tuning.jumpBuffer : Math.max(0, s.jumpBuffer - dt);
+
+  let jumped = false;
+  if (s.jumpBuffer > 0 && s.coyote > 0) {
+    s.vy = tuning.jumpVelocity;
+    s.jumpBuffer = 0;
+    s.coyote = 0;
+    s.grounded = false;
+    s.jumping = true;
+    jumped = true;
+  }
+
+  if (s.jumping && !input.jumpHeld && s.vy > 0) {
+    s.vy *= tuning.jumpCutMultiplier;
+    s.jumping = false;
+  }
+  if (s.vy <= 0) s.jumping = false;
+
+  if (!s.grounded || jumped) {
+    const g = s.vy < 0 ? tuning.gravity * tuning.fallGravityMultiplier : tuning.gravity;
+    s.vy = Math.max(tuning.maxFallSpeed, s.vy + g * dt);
+  } else {
+    s.vy = -2; // small stick-to-ground force so slopes/steps stay grounded
+  }
+  return jumped;
+}
+
+/** Called after collision resolution. */
+export function resolveContacts(s: MoveState, grounded: boolean, hitCeiling: boolean): void {
+  s.grounded = grounded;
+  if (grounded && s.vy < 0) s.vy = 0;
+  if (hitCeiling && s.vy > 0) s.vy = 0;
+}

@@ -1,0 +1,105 @@
+import type { Level, Point } from './types';
+import { REGIONS, TOTAL_LEVELS } from './regions';
+
+/**
+ * Marker positions on the world-map art (1280 × 720), in level order, following the painted path.
+ * Level n is MARKER_POSITIONS[n - 1].
+ */
+export const MARKER_POSITIONS: readonly Point[] = [
+  // Ancient Forest 1–4
+  { x: 215, y: 515 }, { x: 290, y: 505 }, { x: 370, y: 500 }, { x: 445, y: 512 },
+  // Sunken Ruins 5–6
+  { x: 620, y: 578 }, { x: 760, y: 582 },
+  // Crystal Canyons 7–8
+  { x: 1000, y: 535 }, { x: 1120, y: 470 },
+  // Abandoned City 9–11
+  { x: 1090, y: 385 }, { x: 990, y: 345 }, { x: 935, y: 275 },
+  // Echo Caverns 12–19
+  { x: 745, y: 320 }, { x: 690, y: 352 }, { x: 630, y: 360 }, { x: 570, y: 366 },
+  { x: 515, y: 363 }, { x: 470, y: 345 }, { x: 445, y: 310 }, { x: 400, y: 318 },
+  // Temporal Peaks 20–27
+  { x: 345, y: 322 }, { x: 292, y: 306 }, { x: 262, y: 276 }, { x: 222, y: 252 },
+  { x: 206, y: 218 }, { x: 240, y: 196 }, { x: 290, y: 170 }, { x: 258, y: 145 },
+  // Time Lab 28–38
+  { x: 830, y: 142 }, { x: 878, y: 147 }, { x: 926, y: 142 }, { x: 968, y: 125 }, { x: 1010, y: 108 },
+  { x: 1055, y: 112 }, { x: 1100, y: 118 }, { x: 1142, y: 108 }, { x: 1120, y: 72 }, { x: 1060, y: 75 }, { x: 1000, y: 70 },
+  // Final Timeline 39–50
+  { x: 425, y: 95 }, { x: 385, y: 104 }, { x: 345, y: 110 }, { x: 305, y: 104 }, { x: 262, y: 100 }, { x: 222, y: 104 },
+  { x: 188, y: 75 }, { x: 222, y: 50 }, { x: 262, y: 62 }, { x: 352, y: 70 }, { x: 392, y: 62 }, { x: 312, y: 46 },
+];
+
+type LevelDetails = Pick<Level, 'name' | 'description' | 'objective' | 'puzzleCategory' | 'abilities' | 'collectibles' | 'rewards'>;
+
+/**
+ * Details of the levels already built in the game (game/, src/levels/data/).
+ * Descriptions never spell out puzzle solutions.
+ */
+const DEVELOPED: Record<number, LevelDetails> = {
+  1: {
+    name: 'The Waking Grove', objective: 'Find the light in the forest',
+    description: 'Aaron wakes in an ancient grove and finds the Time Core that lets him step between the Present and the Past.',
+    puzzleCategory: 'Time Shift introduction', abilities: ['Time Shift (Aaron)'],
+    collectibles: ['1 Time Shard', '1 Memory Fragment', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The Time Core (Time Shift)'],
+  },
+  2: {
+    name: 'The Forest Gate', objective: 'Open the old shrine door',
+    description: 'A sealed Chronari shrine guards the way deeper into the forest. Its marks only show to those who look through time.',
+    puzzleCategory: 'Echo Sight order puzzle', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Time Shard', '3 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: undefined,
+  },
+  3: {
+    name: 'The Thornwood', objective: 'Find the voice in the thorns',
+    description: 'A wood of living thorns where someone has been waiting a very long time.',
+    puzzleCategory: 'Time Shift traversal', abilities: ['Time Shift (Aaron)', 'Nature Manipulation (Aerin, optional routes)'],
+    collectibles: ['1 Time Shard', '1 Memory Fragment', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['Aerin joins the party'],
+  },
+  4: {
+    name: 'The Heartwood', objective: 'Wake the roots of the forest',
+    description: 'The heart of the forest, and the first sign of the Fracture. The chapter finale.',
+    puzzleCategory: 'Three-root sequence and the Fracture Rift', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional routes)'],
+    collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['Chapter ending', 'Achievement: The Forest Remembers'],
+  },
+  5: {
+    name: 'The Drowned Causeway', objective: 'Follow the causeway into the flood',
+    description: 'A broken causeway into a drowned Chronari city, where the water rises in the Present and drains in the Past.',
+    puzzleCategory: 'Tide seal and Time Shift traversal', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional routes)'],
+    collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: undefined,
+  },
+  6: {
+    name: 'The Stillwater Vault', objective: 'Free the man outside time',
+    description: 'A sealed vault beneath the still water holds someone who has been outside time since the Engine broke. The chapter finale.',
+    puzzleCategory: 'Echo ghost order, lift and three-seal court', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Temporal Control (Kael, optional routes)'],
+    collectibles: ['1 Time Shard', '1 Memory Fragment', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['Kael joins the party', 'Chapter ending'],
+  },
+};
+
+function buildLevels(): Level[] {
+  const levels: Level[] = [];
+  for (const region of REGIONS) {
+    for (let n = region.firstLevel; n <= region.lastLevel; n++) {
+      const d = DEVELOPED[n];
+      levels.push({
+        number: n,
+        regionId: region.id,
+        developed: d !== undefined,
+        name: d?.name, description: d?.description, objective: d?.objective, puzzleCategory: d?.puzzleCategory,
+        abilities: d?.abilities, collectibles: d?.collectibles, rewards: d?.rewards,
+        pos: MARKER_POSITIONS[n - 1],
+      });
+    }
+  }
+  return levels.sort((a, b) => a.number - b.number);
+}
+
+export const LEVELS: readonly Level[] = buildLevels();
+if (LEVELS.length !== TOTAL_LEVELS) throw new Error(`Level data has ${LEVELS.length} levels, expected ${TOTAL_LEVELS}`);
+
+export const levelByNumber = (n: number): Level | undefined => LEVELS.find((l) => l.number === n);
+export const levelsOfRegion = (regionId: string): Level[] => LEVELS.filter((l) => l.regionId === regionId);
+export const NOT_DESIGNED = 'Not designed yet';

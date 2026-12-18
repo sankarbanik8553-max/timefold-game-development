@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+import { defaultSave, sanitizeSave } from '../src/save/SaveData';
+import {
+  STORY_FLAGS, campaignProgress, collectibleKey, continueTarget, hasEchoSight, hasTimeCore,
+  isLevelUnlocked, levelProgress, nextBuiltLevel, secretKey,
+} from '../src/progression/Progression';
+import { BADGES, newlyEarned } from '../src/progression/achievements';
+import { CAMPAIGN_LEVELS, campaignLevel } from '../src/levels/campaign';
+import { WAKING_GROVE } from '../src/levels/data/wakingGrove';
+import { FOREST_GATE } from '../src/levels/data/forestGatePrototype';
+import { THORNWOOD } from '../src/levels/data/thornwood';
+import { HEARTWOOD } from '../src/levels/data/heartwood';
+import { DROWNED_CAUSEWAY } from '../src/levels/data/drownedCauseway';
+import { STILLWATER_VAULT } from '../src/levels/data/stillwaterVault';
+import { WAYSTONE_TRIALS } from '../src/levels/data/waystoneTrials';
+import { CHAPTERS, TOTAL_LEVELS } from '../src/config/levels';
+
+describe('Campaign registry (Milestones 4–5)', () => {
+  it('holds Chapter 1 (Levels 1–4) and Chapter 2 (Levels 5–6), each in its chapter', () => {
+    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const d of CAMPAIGN_LEVELS) {
+      expect(d.preview).toBeFalsy();
+      expect(CHAPTERS.find((c) => c.id === d.chapter)!.levels).toContain(d.number);
+    }
+    expect(new Set(CAMPAIGN_LEVELS.map((d) => d.id)).size).toBe(6);
+    expect(campaignLevel(3)).toBe(THORNWOOD);
+    expect(campaignLevel(6)).toBe(STILLWATER_VAULT);
+    expect(campaignLevel(7)).toBeUndefined();
+  });
+
+  it('Chapter 2 levels use the Sunken Ruins environment; Chapter 1 the Ancient Forest', () => {
+    for (const d of CAMPAIGN_LEVELS) expect(d.environment).toBe(d.chapter === 1 ? 'ancientForest' : 'sunkenRuins');
+  });
+
+  it('does not change the chapter structure (8 chapters, 20 levels)', () => {
+    expect(CHAPTERS.length).toBe(8);
+    expect(CHAPTERS.flatMap((c) => c.levels)).toEqual(Array.from({ length: TOTAL_LEVELS }, (_, i) => i + 1));
+    expect(CHAPTERS[0].levels).toEqual([1, 2, 3, 4]);
+  });
+
+  it('only Level 1 has the Time Core altar; Levels 4 and 6 end their chapters', () => {
+    const altars = CAMPAIGN_LEVELS.filter((d) => (d.interactables ?? []).some((i) => i.kind === 'timeCore'));
+    expect(altars).toEqual([WAKING_GROVE]);
+    expect(CAMPAIGN_LEVELS.filter((d) => d.chapterEnding)).toEqual([HEARTWOOD, STILLWATER_VAULT]);
+  });
+
+  it('every campaign level has hidden content of each kind somewhere in the chapter', () => {
+    const kinds = new Set(CAMPAIGN_LEVELS.flatMap((d) => (d.collectibles ?? []).map((c) => c.kind)));
+    expect([...kinds].sort()).toEqual(['log', 'memory', 'relic', 'shard']);
+    for (const d of CAMPAIGN_LEVELS) expect(d.triggers.some((t) => t.kind === 'secret')).toBe(true);
+  });
+});
+
+describe('Progression rules', () => {
+  it('Level 1 is always unlocked; Level n needs Level n-1', () => {
+    expect(isLevelUnlocked(1, [])).toBe(true);
+    expect(isLevelUnlocked(2, [])).toBe(false);
+    expect(isLevelUnlocked(2, [1])).toBe(true);
+    expect(isLevelUnlocked(4, [1, 2])).toBe(false);
+    expect(isLevelUnlocked(4, [1, 2, 3])).toBe(true);
+  });
+
+  it('keys collectibles and hidden rooms per level', () => {
+    expect(collectibleKey('ch1-thornwood', 'log-thorns')).toBe('ch1-thornwood:log-thorns');
+    expect(secretKey('ch1-thornwood', 'secret-nest')).toBe('ch1-thornwood:secret:secret-nest');
+  });
+
+  it('counts finds per kind and hidden rooms from the save only', () => {
+    const s = defaultSave();
+    s.collectibles[collectibleKey(THORNWOOD.id, 'log-thorns')] = true;
+    s.collectibles[secretKey(THORNWOOD.id, 'secret-nest')] = true;
+    s.collectibles[collectibleKey(HEARTWOOD.id, 'log-thorns')] = true; // another level's key is ignored
+    const p = levelProgress(THORNWOOD, s);
+    expect(p.found.log).toEqual([1, 1]);
+    expect(p.found.relic[0]).toBe(0);
+    expect(p.secrets).toEqual([1, 1]);
+    expect(p.unlocked).toBe(false);
+  });
+
+  it('lists all 20 levels; unbuilt ones are marked, never playable', () => {
+    const ch = campaignProgress(CAMPAIGN_LEVELS, defaultSave());
+    expect(ch.length).toBe(8);
+    expect(ch[0].built && ch[1].built).toBe(true);
+    expect(ch.slice(2).every((c) => !c.built && c.levels.every((l) => !l.built))).toBe(true);
+    expect(ch.flatMap((c) => c.levels).length).toBe(20);
+  });
+
+  it('Continue resumes a checkpoint, else the next unlocked level, else nothing', () => {
+    const s = defaultSave();
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toBeNull();
+    s.checkpoint = { level: THORNWOOD.id, id: 'cp-grove' };
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 3, resume: true });
+    s.checkpoint = null;
+    s.completedLevels = [1, 2];
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 3, resume: false });
+    s.completedLevels = [1, 2, 3, 4];
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 5, resume: false });
+    s.completedLevels = [1, 2, 3, 4, 5, 6];
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toBeNull();
+    // a checkpoint in a level that no longer exists is ignored
+    s.checkpoint = { level: 'gone', id: 'x' };
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toBeNull();
+  });
+
+  it('Next Level stops at the end of what is built', () => {
+    expect(nextBuiltLevel(CAMPAIGN_LEVELS, 1)).toBe(FOREST_GATE);
+    expect(nextBuiltLevel(CAMPAIGN_LEVELS, 4)).toBe(DROWNED_CAUSEWAY);
+    expect(nextBuiltLevel(CAMPAIGN_LEVELS, 6)).toBeUndefined();
+  });
+
+  it('the Time Core must be taken in Level 1; every other level has it', () => {
+    const s = defaultSave();
+    expect(hasTimeCore(WAKING_GROVE, s, false)).toBe(false);
+    expect(hasTimeCore(WAKING_GROVE, s, true)).toBe(true);
+    s.storyFlags[STORY_FLAGS.timeCore] = true;
+    expect(hasTimeCore(WAKING_GROVE, s, false)).toBe(true);
+    expect(hasTimeCore(FOREST_GATE, defaultSave(), false)).toBe(true);
+  });
+
+  it('Echo Sight is learned in Level 2 and carried into Levels 3–4', () => {
+    const s = defaultSave();
+    expect(hasEchoSight(WAKING_GROVE, s)).toBe(false);
+    expect(hasEchoSight(FOREST_GATE, s)).toBe(false);
+    expect(hasEchoSight(THORNWOOD, s)).toBe(true);
+    expect(hasEchoSight(HEARTWOOD, s)).toBe(true);
+    expect(hasEchoSight(WAYSTONE_TRIALS, s)).toBe(Boolean(WAYSTONE_TRIALS.startAbilities?.echoSight));
+    s.storyFlags[STORY_FLAGS.echoSight] = true;
+    expect(hasEchoSight(FOREST_GATE, s)).toBe(true);
+  });
+
+  it('a corrupted save still yields valid progression', () => {
+    const s = sanitizeSave({ completedLevels: [1, 'x', 99, 2, 2], collectibles: null, storyFlags: 7 });
+    expect(s.completedLevels).toEqual([1, 2]);
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 3, resume: false });
+  });
+});
+
+describe('Achievements (spec §13.6)', () => {
+  it('each badge has a unique id', () => {
+    expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
+  });
+
+  it('are earned from the save only, and only once', () => {
+    const s = defaultSave();
+    expect(newlyEarned(s, CAMPAIGN_LEVELS)).toEqual([]);
+    s.storyFlags[STORY_FLAGS.timeCore] = true;
+    expect(newlyEarned(s, CAMPAIGN_LEVELS).map((b) => b.id)).toEqual(['time-core']);
+    s.achievements.push('time-core');
+    expect(newlyEarned(s, CAMPAIGN_LEVELS)).toEqual([]);
+    s.unlockedCharacters.push('aerin');
+    s.completedLevels = [1, 2, 3, 4];
+    expect(newlyEarned(s, CAMPAIGN_LEVELS).map((b) => b.id).sort()).toEqual(['aerin', 'chapter-1']);
+  });
+
+  it('Pathfinder and Archivist need every hidden room / find in Chapter 1', () => {
+    const s = defaultSave();
+    for (const d of CAMPAIGN_LEVELS) {
+      for (const t of d.triggers.filter((t) => t.kind === 'secret')) s.collectibles[secretKey(d.id, t.id)] = true;
+    }
+    expect(newlyEarned(s, CAMPAIGN_LEVELS).map((b) => b.id)).toEqual(['ch1-secrets']);
+    for (const d of CAMPAIGN_LEVELS) for (const c of d.collectibles ?? []) s.collectibles[collectibleKey(d.id, c.id)] = true;
+    expect(newlyEarned(s, CAMPAIGN_LEVELS).map((b) => b.id)).toContain('ch1-collector');
+    // with a level missing (e.g. a partial build) the chapter badges cannot be earned
+    expect(newlyEarned(s, CAMPAIGN_LEVELS.slice(0, 3)).map((b) => b.id)).not.toContain('ch1-collector');
+  });
+});

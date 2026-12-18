@@ -1,0 +1,55 @@
+# Testing checklist
+
+Only results that were actually executed are recorded. Last run: 2026-12-18.
+
+## Automated
+| Check | Command | Result |
+|---|---|---|
+| Type-check + production build | `npm run build` | ✅ passed |
+| Unit tests (data, level state, router, characters, game save) | `npm test` | ✅ 46 / 46 |
+| End-to-end, desktop 1440×900 + Pixel 7 (with the game synced into `public/game`) | `npm run e2e` | ✅ 115 / 115 (lobby, settings, Play Game, full screen) |
+
+### What e2e covers
+Lobby (2026-12-18): full screen button enters and leaves full screen, Settings › Display › Full screen On/Off does the same, the phone logo stays clear of the two top-right buttons; home is the 3D lobby; menu is exactly Settings, Chapters, Characters as a thin
+icon-only rail; logo image loads; World Map tile top-left opens the map and Close map returns to the lobby;
+Rubies locked until Level 12; 9 names; Aaron in the centre; Play Game names Level 1; the scene animates;
+Kael's panel (not in party, no centre button), Skills/Story/Voice Lines tabs, Esc closes, Animations tab
+lists clips; Settings has all six groups; Graphics: Low is written into the game save (slot1, version 2) and
+survives reload; Chapters: only Level 1 playable for a new player; Level 1 panel has Play, Level 3 says
+locked; Play Game opens `game/index.html?level=1`, the game starts Level 1 without its title menu and
+consumes the start request, no page errors; map states for a new player (Level 1 current, 2–6 locked);
+mobile lobby: no overflow, 3 rail icons, name strip above Play Game, name plate above the strip, panel as
+bottom sheet.
+Earlier checks (map, characters, sounds) are unchanged except where the layout changed:
+8 region labels; exactly 50 markers; states (1–6 available, 7–11 coming soon, 12–50 planned,
+no completed/current/locked without progress); 6/50 counter; region panel + URL + map focus;
+level panel (built and unbuilt — unbuilt never claims to be playable); panel Back and browser Back;
+zoom buttons, drag, wheel; drag does not select; every nav route; Coming Soon pages for
+Progress, Lore, Archives; Chapters shows 8 cards and links to the map; sound off by default,
+saved, survives reload, nav toggle; all 7 audio files served; no console errors or failed requests;
+mobile: no horizontal overflow, 6 nav items, menu hidden until the menu button opens the drawer (Settings on top), choosing an item navigates and closes it, tap region, tap level, markers ≥ 22 px.
+Characters: 9 cards; defaults to Aaron (owned); filter counts 9/1/8/1/2/1/1/4; selecting updates
+URL, showcase and details; Solaris has exactly its two skills; Unlock disabled before Level 12 with the
+reason; Solaris 3D model loads (WebGL canvas, idle + talk) and is animating (frames differ);
+opening the profile shows his introduction subtitle, with the sound-off hint; Play Voice fetches a recorded
+line; Close-up view; Voice Lines lists 15 lines and a line's play button plays it with its subtitle;
+Aaron's model loads and his Play Voice is disabled (not recorded); 9 GLBs and 75 voice clips served;
+home is the Characters screen; menu is a vertical rail on the left with Settings on top and content to its right; no Map nav tab; corner mini-map opens the map and Close map returns;
+all four tabs; prev/next arrows; Darius Level 15; unknown id → Aaron; mobile: no overflow, tap
+a card → details and showcase scrolled into view; Lyra 3D model loads on mobile; mini-map visible.
+Unit (characters): registry contents vs. brief, files exist for every portrait and icon, ownership,
+wallet gating, no double purchase, no negative/fractional balance, unknown id, no mutation, filters,
+characters route; every character's GLB exists; 15 voiced lines per new character covering all 14
+categories with every audio file present; ability lines name the character's own skills; only the five
+recorded characters have dialogue.
+Screenshots: `docs/screenshots/01…14`.
+
+Game project (`../TIMEFOLD_MULTIPLATFORM`), after the landscape-only change: unit 205/205,
+smoke 42/42, touch 27/27 (adds: portrait covers the game, takes touches, pauses; landscape again shows Pause/Resume).
+
+## Not yet done (manual)
+- [ ] Real phones and tablets (only Chromium device emulation so far)
+- [ ] Safari and Firefox
+- [ ] Hearing the sounds on real speakers (files verified for presence and level only)
+- [ ] Screen reader pass (labels exist; not tested with NVDA/VoiceOver)
+- [ ] Keyboard-only pass
