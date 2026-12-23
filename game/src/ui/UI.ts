@@ -1,4 +1,5 @@
 import { goToLobby, openedFromLobby } from '../platform/native';
+import { wordingFor } from './device';
 import { CHARACTERS, CHARACTER_ORDER, type CharacterId } from '../config/characters';
 import { ABILITIES } from '../config/abilities';
 import type { Settings } from '../save/SaveData';
@@ -89,7 +90,8 @@ export class UI {
   private loreTimer = 0;
   /** On touch screens the hint and lore card share the top centre: hints wait for the card. */
   private pendingHint: { text: string; seconds: number } | null = null;
-  private readonly coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  /** The player is using touch: button names instead of keys (see device.ts). */
+  touch = false;
   // Overlays
   private menu: HTMLDivElement;
   private pause: HTMLDivElement;
@@ -178,7 +180,7 @@ export class UI {
           ${openedFromLobby() ? '<button data-m="lobby" class="btn">Back to Lobby</button>' : ''}
         </nav>
         <nav class="menu-alt"></nav>
-        <div class="menu-foot">Milestone 4 · Chapter 1: The Ancient Forest (Levels 1–4) · Chapters 2–8 in development</div>
+        <div class="menu-foot">Levels 1–6 playable · Chapters 3–8 in development</div>
       </div>`;
     this.root.appendChild(this.menu);
     this.menu.querySelector('[data-m="new"]')!.addEventListener('click', () => { this.menuH.onUiSound(); this.menuH.onNewGame(); });
@@ -223,9 +225,9 @@ export class UI {
         </label>
         <label class="row">Reduce Motion (accessibility) <input type="checkbox" data-s="reduceMotion"></label>
         <div class="controls-ref">
-          <b>Keyboard</b> A/D or ←/→ move · Space jump · T or Shift Time Shift · E interact · Q Echo Sight · C characters · Esc pause<br>
-          <b>Controller</b> Stick/D-pad move · A jump · RB/RT Time Shift · X interact · Y Echo Sight · LB characters · Start pause<br>
-          <b>Touch</b> left side move · ⤒ jump · ⟳ Time Shift · hand button interact · ✦ ability · 👥 characters
+          <b>Keyboard</b> A/D or ←/→ move · Space jump · T or Shift Time Shift · E interact · Q ability · F or J strike · C characters · Esc pause<br>
+          <b>Controller</b> Stick/D-pad move · A jump · RB/RT Time Shift · X interact · Y ability · B strike · LB characters · Start pause<br>
+          <b>Touch</b> left side move · ⤒ jump · ⟳ Time Shift · hand button interact · blade button strike · eye button ability · people button characters
         </div>
         <div class="note">Graphics changes apply when the level is next loaded.</div>
         <button class="btn btn-primary" data-s="close">Done</button>
@@ -303,12 +305,16 @@ export class UI {
     this.coreBox.classList.toggle('disabled', !enabled);
     this.eraLabel.textContent = past ? 'PAST' : 'PRESENT';
   }
-  showHint(text: string, seconds = 7): void {
-    if (this.coarse && !this.lore.classList.contains('hidden')) {
-      this.pendingHint = { text, seconds };
-      return;
+  /** A hint waits for an open story card; an `urgent` one (a fight) closes the card instead. */
+  showHint(text: string, seconds = 7, urgent = false): void {
+    if (!this.lore.classList.contains('hidden')) {
+      if (!urgent) {
+        this.pendingHint = { text, seconds };
+        return;
+      }
+      this.hideLore(false);
     }
-    this.hint.textContent = text;
+    this.hint.textContent = wordingFor(text, this.touch);
     this.hint.classList.remove('hidden');
     this.hintTimer = seconds;
   }
@@ -369,7 +375,7 @@ export class UI {
     this.lore.append(k, t, p, c);
     this.lore.classList.remove('hidden');
     this.loreTimer = seconds;
-    if (this.coarse) this.hint.classList.add('hidden');
+    this.hint.classList.add('hidden');
   }
   /** Close the lore card; `flush` shows any hint that was waiting for it. */
   hideLore(flush = true): void {
@@ -461,7 +467,7 @@ export class UI {
   showCharacterSelect(info: CharacterSelectInfo, onPick: (id: CharacterId) => string | null, onClose: () => void): void {
     const msg = info.atCheckpoint
       ? `Pick a character. Switches left in this level: ${info.switchesLeft} / ${info.maxSwitches}. Returning to Aaron is always free.`
-      : 'Switching is only possible at a waystone (checkpoint). Walk back to one and ' + (this.coarse ? 'tap the characters button again.' : 'press C again.');
+      : 'Switching is only possible at a waystone (checkpoint). Walk back to one and ' + (this.touch ? 'tap the characters button again.' : 'press C again.');
     this.charSelect.innerHTML = `
       <div class="panel modal wide ornate char-select">
         <h2>Characters</h2>

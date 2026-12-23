@@ -73,7 +73,7 @@ export const WAKING_GROVE: LevelDef = {
   ],
   triggers: [
     { id: 'cp-start', kind: 'checkpoint', x: 0, y: 1, w: 2, h: 3 },
-    { id: 'hint-move', kind: 'hint', x: 4, y: 1, w: 6, h: 3, text: 'Move with ←/→ or A/D · Jump with Space (touch: joystick + jump button)' },
+    { id: 'hint-move', kind: 'hint', x: 4, y: 1, w: 6, h: 3, text: 'Move with ←/→ or A/D · Jump with Space', touchText: 'Slide your left thumb to move · Tap the big button to jump' },
     { id: 'cp-altar', kind: 'checkpoint', x: 20, y: 1, w: 2, h: 3, objective: 1 },
     { id: 'hint-altar', kind: 'hint', x: 23.6, y: 1, w: 2, h: 3, text: 'A Chronari altar. Something glows inside it. Press E (touch: the hand button) to take it.' },
     { id: 'hint-passage', kind: 'hint', era: 'present', x: 29.2, y: 1, w: 1.8, h: 3, text: 'A rockfall seals the passage. Before it fell, an archway stood here…' },

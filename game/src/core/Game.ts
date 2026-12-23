@@ -47,6 +47,10 @@ import { ABILITIES, TEMPORAL_FIELD } from '../config/abilities';
 import type { AbilityPhase } from '../ui/UI';
 import { CombatManager, type CombatEvent, type CombatSnapshot } from '../combat/CombatManager';
 import { encountersForLevel } from '../levels/data/encounters';
+import { Device } from '../ui/device';
+import { guardianForLevel } from '../bosses/GuardianConfig';
+import { GuardianView } from '../bosses/GuardianView';
+import { TimeSpearView } from '../bosses/TimeSpearView';
 import { WARNING_TIME } from '../enemies/EnemySpawner';
 import { EnemyViews } from '../enemies/EnemyView';
 import { CombatEffects } from '../effects/CombatEffects';
@@ -54,6 +58,9 @@ import { CombatHUD } from '../ui/CombatHUD';
 
 /** Save flag for an encounter cleared at least once (its one-time reward is claimed). */
 const encounterFlag = (id: string): string => `encounter:${id}`;
+/** Set while a run of the level has its guardian defeated but the spear not yet taken. */
+const guardianFlag = (id: string): string => `guardian:${id}`;
+const SPEAR_CLAIM_TIME = 1.6;
 
 type GameState = 'menu' | 'playing' | 'paused' | 'complete';
 const PORTRAIT_QUERY = '(orientation: portrait)';
@@ -90,7 +97,7 @@ export interface DebugHandle {
   /** Start this level directly (E2E): 'new' resets progress, 'play' keeps it. */
   start: (mode: StartMode) => void;
   /** Combat state for E2E tests (enemies, vitality, encounters, HUD banner). */
-  combat: () => CombatSnapshot & { banner: string; views: number; attackButton: boolean };
+  combat: () => CombatSnapshot & { banner: string; guardianHud: string; views: number; attackButton: boolean };
 }
 
 /** Recharge for the instant, targeted abilities (Aerin, Nyra). */
@@ -128,6 +135,16 @@ export class Game {
   private quality: GraphicsQuality = 'medium';
   private checkpoint = { id: 'cp-start', x: 0, y: 1, era: 'present' as Era };
   private objectiveIndex = 0;
+  /** Touch or keys, and the interface size (follows the last input used). */
+  private device = new Device(() => {
+    if (this.ui) this.ui.touch = this.device.touch;
+    if (this.state === 'playing') this.touch?.setVisible(this.device.touch);
+  });
+  private guardianView: GuardianView | null = null;
+  private spearView: TimeSpearView | null = null;
+  /** Seconds left of the spear-taking moment (0: not running). */
+  private claiming = 0;
+  private lastBlockToast = -10;
   private fpsSmoothed = 60;
   private slowFrames = 0;
   private pixelRatio = 1;
@@ -250,7 +267,14 @@ export class Game {
     this.abilityFx = new AbilityEffects(this.scene, TEMPORAL_FIELD.radius);
     this.echoFx = new EchoSightEffect(this.container);
     // Combat (Enemy Milestone 1): only levels with encounters get attack, vitality and enemies
-    this.combat = new CombatManager(this.levelDef, this.preview ? [] : encountersForLevel(this.levelDef.id));
+    const guardian = this.preview ? null : guardianForLevel(this.levelDef.id);
+    this.combat = new CombatManager(this.levelDef, this.preview ? [] : encountersForLevel(this.levelDef.id), undefined, guardian);
+    if (guardian) {
+      this.guardianView = new GuardianView(this.scene);
+      this.spearView = new TimeSpearView(guardian.spear.x, guardian.spear.y);
+      this.scene.add(this.spearView.root);
+      this.level.hideGoalCore();
+    }
     this.enemyViews = new EnemyViews(this.scene);
     this.combatFx = new CombatEffects(this.scene);
     this.ui = new UI(this.container, s, {
@@ -264,6 +288,7 @@ export class Game {
       onRestartCheckpoint: () => { this.setPaused(false); this.respawn(); },
       onMainMenu: () => this.toMenu(),
     });
+    this.ui.touch = this.device.touch;
     this.ui.chapterLabel = `Ch.${this.levelDef.chapter}`;
     this.combatHud = new CombatHUD(this.container, this.combat.vitality.max);
     this.ui.setCharacter('aaron', this.preview);
@@ -505,9 +530,9 @@ export class Game {
   }
 
   private applyTouchVisibility(s: Settings): void {
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    const show = s.showTouchControls === 'on' || (s.showTouchControls === 'auto' && coarse);
-    this.touch?.setVisible(show);
+    this.device.set(s.showTouchControls);
+    if (this.ui) this.ui.touch = this.device.touch;
+    this.touch?.setVisible(this.device.touch);
   }
 
   // ------------------------------------------------------------------ loop
@@ -560,7 +585,13 @@ export class Game {
       this.tmpV.set(x, 1.2, 0);
       this.cam.update(dt, this.tmpV, 1, 0, true);
     } else {
-      this.cam.update(dt, this.player.renderPosition, this.player.facing, this.player.move.vx, this.player.move.grounded);
+      // a guardian fight is framed on both fighters, so neither hides behind the edge or the thumb buttons
+      const g = this.combat.guardian;
+      const duel = g !== null && (g.fighting || g.state === 'discover' || g.state === 'falling');
+      const p = this.player.renderPosition;
+      this.tmpV.copy(p);
+      if (duel) this.tmpV.x += Math.max(-4, Math.min(4, (g.x - p.x) / 2));
+      this.cam.update(dt, this.tmpV, duel ? 0 : this.player.facing, duel ? 0 : this.player.move.vx, this.player.move.grounded);
     }
     if (this.post) this.post.render(this.elapsed, this.save.data.settings.reduceMotion);
     else this.renderer.render(this.scene, this.cam.camera);
@@ -616,8 +647,12 @@ export class Game {
 
     // Interactables (E / touch hand button)
     const near = mech.nearest(p.x, p.y);
-    this.ui.showInteract(near ? this.interactLabel(near) : null);
-    if (near && inp.pressed('interact')) this.useInteractable(near);
+    const spear = this.combat.guardian?.canClaim(p.x, p.y) ?? false;
+    this.ui.showInteract(spear ? 'Take the Time Spear' : near ? this.interactLabel(near) : null);
+    if (inp.pressed('interact')) {
+      if (spear) this.claimSpear();
+      else if (near) this.useInteractable(near);
+    }
     this.handleMech(mech.checkPickups(p.x, p.y, this.time.era, this.echo.strength));
 
     const hit = this.level.query(p.x, p.y, this.time.era);
@@ -628,23 +663,30 @@ export class Game {
       this.combat.vitality.heal(); // waystones restore vitality
       if (hit.checkpoint.id !== 'cp-start') {
         this.audio.play('checkpoint');
-        this.ui.toast(this.roster.available.length > 1 ? 'Waystone reached · C to switch characters' : 'Checkpoint reached', 'success');
+        this.ui.toast(this.roster.available.length > 1 ? this.device.touch ? 'Waystone reached · people button to switch characters' : 'Waystone reached · C to switch characters' : 'Checkpoint reached', 'success');
       }
       if (hit.checkpoint.objective !== undefined) this.advanceObjective(hit.checkpoint.objective);
     }
     if (hit.objective?.objective !== undefined) this.advanceObjective(hit.objective.objective);
     if (hit.hint?.text) {
-      this.ui.showHint(hit.hint.text);
+      this.ui.showHint((this.device.touch && hit.hint.touchText) || hit.hint.text);
       if (hit.hint.shake && !this.save.data.settings.reduceMotion) this.cam.addShake(0.35);
     }
     if (hit.secret) this.discoverSecret(hit.secret);
-    if (hit.goal) this.completeLevel();
+    // where a Time Spear is the goal, taking it completes the level (claimSpear)
+    if (hit.goal && !this.combat.guardian) this.completeLevel();
+    if (this.claiming > 0) {
+      this.claiming -= dt;
+      if (this.claiming <= 0) this.completeLevel();
+    }
   }
 
   /** Objective to resume at: the checkpoint's, or later if the saved mechanism state is further along. */
   private objectiveFromState(base: number): number {
     const mech = this.level.mech;
     let o = base;
+    const g = this.combat.guardian;
+    if (g?.spear === 'free') o = Math.max(o, g.def.objectives.claim);
     for (const i of this.levelDef.interactables ?? []) if (i.objective !== undefined && mech.isUsed(i.id)) o = Math.max(o, i.objective);
     for (const pz of this.levelDef.puzzles ?? []) if (pz.objective !== undefined && mech.isSolved(pz.id)) o = Math.max(o, pz.objective);
     return o;
@@ -1018,7 +1060,11 @@ export class Game {
   private startCombat(resumed: boolean): void {
     const claimed = this.preview ? new Set<string>() : this.encounterFlags();
     this.combat.encounters.claimed = claimed;
-    this.combat.startLevel(resumed ? claimed : []);
+    const g = this.combat.guardian;
+    const freed = resumed && g !== null && this.save.data.storyFlags[guardianFlag(g.def.id)] === true;
+    this.combat.startLevel(resumed ? claimed : [], freed);
+    if (g && !resumed) delete this.save.data.storyFlags[guardianFlag(g.def.id)]; // a new run wakes it again
+    this.claiming = 0;
     this.combatFx.clearWarnings();
     this.combatHud.hideEncounter();
     this.combatHud.setVisible(this.combat.enabled);
@@ -1082,7 +1128,7 @@ export class Game {
           return true;
         case 'started':
           this.combatHud.showEncounter(e.def.name, e.def.objective, e.def.spawns.length);
-          if (e.def.hint) this.ui.showHint(matchMedia('(pointer: coarse)').matches ? e.def.hint.touch : e.def.hint.keyboard, 8);
+          if (e.def.hint) this.ui.showHint(this.device.touch ? e.def.hint.touch : e.def.hint.keyboard, 8, true);
           break;
         case 'cleared':
           this.audio.play('encounterClear');
@@ -1096,6 +1142,73 @@ export class Game {
           this.combatFx.clearWarnings();
           this.combatHud.hideEncounter();
           break;
+        // ---- the Time Spear and its guardian
+        case 'spearFound':
+          this.combatFx.clearWarnings();
+          this.combatHud.hideEncounter();
+          this.spearView?.pulse();
+          this.audio.play('awaken');
+          this.advanceObjective(this.combat.guardian!.def.objectives.fight);
+          this.ui.showHint('The Time Spear. Dark bands hold it — and the statue beside it is turning its head.', 4, true);
+          break;
+        case 'guardianWakes':
+          this.audio.play('guardianWake');
+          if (!calm) this.cam.addShake(0.22);
+          break;
+        case 'guardianPhase':
+          if (e.index > 0) this.audio.play('guardianPhase');
+          this.ui.showHint(this.device.touch ? e.phase.hint.touch : e.phase.hint.keyboard, 8, true);
+          break;
+        case 'guardianWindup':
+          this.audio.play('enemyTelegraph');
+          break;
+        case 'guardianSlam':
+          this.audio.play('guardianSlam');
+          if (!calm) this.cam.addShake(0.22);
+          break;
+        case 'guardianWave':
+          this.audio.play('guardianWave');
+          break;
+        case 'guardianOpens':
+          this.audio.play('guardianOpen');
+          break;
+        case 'guardianHit':
+          this.audio.play('enemyHit');
+          this.guardianView?.hit();
+          this.abilityFx.burst(e.x, e.y, 0xffd27a, 20, 3, 0.09, 0.6);
+          if (!calm) this.cam.addShake(0.08);
+          break;
+        case 'guardianBlocked':
+          this.audio.play('guardianBlock');
+          this.abilityFx.burst(e.x, e.y, 0x7e8ca8, 6, 1.6, 0.06, 0.3);
+          if (this.elapsed - this.lastBlockToast > 4) {
+            this.lastBlockToast = this.elapsed;
+            this.ui.toast(e.reason === 'ward' ? 'The ward turns your strike aside. Try the other age.' : 'Its core is closed. Wait for the slam.', 'warn');
+          }
+          break;
+        case 'wardCracks':
+          this.audio.play('guardianPhase');
+          this.ui.toast('The ward cracks! Strike when the core opens.', 'success');
+          break;
+        case 'guardianSleeps':
+          this.ui.toast('The guardian returns to its post.', 'info');
+          break;
+        case 'guardianFalls':
+          this.audio.play('guardianFall');
+          this.abilityFx.burst(e.x, 1.4, 0x7ee8ff, 48, 4, 0.12, 1.4);
+          if (!calm) this.cam.addShake(0.3);
+          break;
+        case 'spearFree': {
+          const g = this.combat.guardian!;
+          this.audio.play('spearFree');
+          this.spearView?.pulse();
+          this.combat.vitality.heal();
+          this.advanceObjective(g.def.objectives.claim);
+          this.combatHud.showCleared('The Time Spear is free');
+          this.save.data.storyFlags[guardianFlag(g.def.id)] = true;
+          void this.save.save();
+          break;
+        }
       }
     }
     return false;
@@ -1109,8 +1222,32 @@ export class Game {
     this.combatHud.update(dt);
     const v = this.combat.vitality;
     this.combatHud.setVitality(v.hp, v.invulnerable > 0);
+    const g = this.combat.guardian;
+    if (g && this.guardianView) {
+      const calm = this.save.data.settings.reduceMotion;
+      const warded = g.warded(this.time.era, this.field.active);
+      this.guardianView.era = this.time.era;
+      this.guardianView.update(g, dt, this.elapsed, calm, this.echo.strength);
+      this.spearView?.update(dt, this.elapsed, g.spear, calm);
+      this.combatHud.setGuardian(g.fighting && this.state !== 'complete' ? {
+        name: g.def.name, phase: g.phaseIndex, phaseName: g.phase.name, phases: g.def.phases.length, hp: g.hp, maxHp: g.maxHp,
+        status: g.state === 'windup' || g.state === 'strike' ? 'danger' : warded ? 'ward' : g.state === 'open' ? 'open' : '',
+      } : null);
+    }
     this.touch?.setAttackReady(this.combat.attack.readiness);
     this.player.model.root.visible = !(this.state === 'playing' && v.invulnerable > 0 && Math.floor(this.elapsed * 16) % 2 === 0);
+  }
+
+  /** The Time Spear is taken: it rises into light, then the level is complete. */
+  private claimSpear(): void {
+    const g = this.combat.guardian;
+    const p = this.player.position;
+    if (!g?.claim(p.x, p.y)) return;
+    this.claiming = SPEAR_CLAIM_TIME;
+    this.player.frozen = true;
+    this.audio.play('spearClaim');
+    this.ui.showInteract(null);
+    this.abilityFx.burst(g.def.spear.x, 1.8, 0xffd27a, 48, 3.4, 0.12, 1.3);
   }
 
   private completeLevel(): void {
@@ -1142,7 +1279,7 @@ export class Game {
       {
         echoUses: this.echo.usesThisLevel, ...c, switches: this.roster.switchesUsed, preview: this.preview,
         number: this.levelDef.number, chapter: ch?.name,
-        outro: this.levelDef.outro, chapterEnding: this.levelDef.chapterEnding,
+        outro: [this.combat.guardian?.def.lore.text, this.levelDef.outro].filter(Boolean).join(' '), chapterEnding: this.levelDef.chapterEnding,
         nextLabel: next ? `Next · Level ${next.number}: ${next.name}` : undefined,
         onNext: next ? () => this.goToLevel(next.number, 'play') : undefined,
       },
@@ -1266,6 +1403,7 @@ export class Game {
       combat: () => ({
         ...this.combat.snapshot(),
         banner: this.combatHud.bannerText,
+        guardianHud: this.combatHud.guardianText,
         views: this.enemyViews.count,
         attackButton: this.touch?.root.classList.contains('combat') ?? false,
       }),

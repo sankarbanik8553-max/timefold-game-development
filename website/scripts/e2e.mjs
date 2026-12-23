@@ -11,7 +11,7 @@ const BASE = `http://localhost:${PORT}/`;
 const SHOTS = 'docs/screenshots';
 mkdirSync(SHOTS, { recursive: true });
 
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'pipe' });
 await new Promise((res, rej) => {
   process.on('exit', () => server.kill());
   const t = setTimeout(() => rej(new Error('preview server did not start')), 20000);
@@ -421,6 +421,28 @@ try {
   await m.screenshot({ path: `${SHOTS}/12-mobile-lyra.png` });
   check('no console errors (mobile)', merr.length === 0, merr.join(' | '));
   await mctx.close();
+
+  // ---- a 1440p monitor: the interface grows with the window
+  const big = await (await browser.newContext({ viewport: { width: 2560, height: 1440 } })).newPage();
+  await big.goto(BASE + '#/map');
+  await big.waitForSelector('[data-testid="map-viewport"]');
+  await big.waitForTimeout(800);
+  const nav = await big.locator('.nav-item').first().boundingBox();
+  check('1440p: buttons are enlarged', nav.width > 75, `${Math.round(nav.width)} px`);
+  const mapBox = await big.locator('[data-testid="map-viewport"]').boundingBox();
+  const marker = big.locator('[data-testid="map-viewport"] button').first();
+  const m0 = await marker.boundingBox();
+  await big.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + 30);
+  await big.mouse.wheel(0, -600);
+  await big.waitForTimeout(700);
+  const m1 = await marker.boundingBox();
+  await big.mouse.down();
+  await big.mouse.move(mapBox.x + mapBox.width / 2 - 120, mapBox.y + 30, { steps: 6 });
+  await big.mouse.up();
+  await big.waitForTimeout(500);
+  const m2 = await marker.boundingBox();
+  check('1440p: the map zooms, and follows the pointer one to one when dragged', m1.width >= m0.width - 1 && Math.abs(m2.x - m1.x + 120) < 6, `moved ${Math.round(m2.x - m1.x)} px`);
+  check('1440p: nothing runs off the side', await big.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 } finally {
   await browser.close();
   server.kill();

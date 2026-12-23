@@ -78,7 +78,7 @@ export const FOREST_GATE: LevelDef = {
   ],
   triggers: [
     { id: 'cp-start', kind: 'checkpoint', x: 0, y: 1, w: 2, h: 3 },
-    { id: 'hint-move', kind: 'hint', x: 4, y: 1, w: 6, h: 3, text: 'Move with ←/→ or A/D · Jump with Space (touch: joystick + jump button)' },
+    { id: 'hint-move', kind: 'hint', x: 4, y: 1, w: 6, h: 3, text: 'Move with ←/→ or A/D · Jump with Space', touchText: 'Slide your left thumb to move · Tap the big button to jump' },
     { id: 'cp-chasm', kind: 'checkpoint', x: 18, y: 1, w: 2, h: 3, objective: 1 },
     { id: 'hint-chasm', kind: 'hint', era: 'present', x: 19.5, y: 1, w: 3, h: 3, text: 'The bridge has collapsed… The faint outline shows how it once stood. Press T (touch: the glowing cyan Time button) to Time Shift.' },
     { id: 'cp-clearing', kind: 'checkpoint', x: 33, y: 1, w: 2, h: 3, objective: 2 },

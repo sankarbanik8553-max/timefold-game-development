@@ -4,7 +4,21 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-23, Android app and new logo (all executed here)
+## Latest full run — 2026-12-23, Enemy Milestone 3, phones and desktops (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 21 files, 297 / 297 |
+| New: `smoke:guardian` (the whole fight with real key presses, the spear, the save, touch) | ✅ 16/16 |
+| New: `smoke:screens` (6 window sizes, every panel, a touch laptop) | ✅ 16/16 |
+| Other browser suites | ✅ smoke 42/42 · touch 27/27 · loading 25/25 · trials 27/27 · campaign 27/27 · sculpted 12/12 · combat 25/25 · combat2 14/14. Trials and campaign failed checks (4 and 1) while three suites shared the machine, and passed in full when run again with only each other |
+| After the last change (no optional fight once the guardian falls) | ✅ unit tests, guardian, combat and combat2 repeated; the other suites were not |
+| Website | ✅ 48 / 48 unit, 118 / 118 end-to-end (3 new checks at 2560×1440) |
+| `./gradlew assembleDebug` | ✅ debug APK built, signature verified |
+| Real Android phone | ❌ not done |
+| Difficulty of the guardian for a person | ❌ not play-tested; only simulated players |
+
+## Earlier full run — 2026-12-23, Android app and new logo (all executed here)
 
 | Check | Result |
 |---|---|

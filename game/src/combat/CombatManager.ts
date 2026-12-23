@@ -11,6 +11,13 @@ import { AttackSystem } from './AttackSystem';
 import { PlayerVitality, playerBox } from './DamageSystem';
 import { EncounterManager, type EncounterEvent } from './EncounterManager';
 import { weaponFor, type WeaponConfig } from './WeaponManager';
+import { Guardian, type GuardianEvent } from '../bosses/Guardian';
+import type { GuardianDef } from '../bosses/GuardianConfig';
+
+/** Swings remember what they hit by uid; enemies count up from 1. */
+const GUARDIAN_UID = -1;
+/** Kael's field slows a guardian less than a small creature. */
+const GUARDIAN_FIELD_SCALE = 0.6;
 
 export interface CombatInput {
   attackPressed: boolean;
@@ -30,7 +37,8 @@ export type CombatEvent =
   | { type: 'despawned'; enemy: Enemy }
   | { type: 'playerHurt'; dealt: number; hp: number; fromX: number }
   | { type: 'playerDown' }
-  | EncounterEvent;
+  | EncounterEvent
+  | GuardianEvent;
 
 export interface CombatSnapshot {
   enabled: boolean;
@@ -43,6 +51,10 @@ export interface CombatSnapshot {
   encounters: { id: string; state: string; remaining: number }[];
   pending: number;
   pooled: number;
+  guardian: {
+    id: string; state: string; x: number; phase: number; hp: number; maxHp: number; telegraph: number; attack: string;
+    warded: boolean; wardEra: Era; waves: { x: number; era: Era }[]; spear: string; falls: number;
+  } | null;
 }
 
 /**
@@ -60,17 +72,25 @@ export class CombatManager {
   readonly vitality = new PlayerVitality(5);
   readonly attack = new AttackSystem();
   readonly enabled: boolean;
+  /** The keeper of this level's Time Spear, if it has one. */
+  readonly guardian: Guardian | null;
+  private lastEra: Era = 'present';
 
-  constructor(level: LevelDef, defs: readonly EncounterDef[], claimed: Set<string> = new Set()) {
+  constructor(level: LevelDef, defs: readonly EncounterDef[], claimed: Set<string> = new Set(), guardian: GuardianDef | null = null) {
     const ground = groundProbeForLevel(level, 'present');
     this.enemies = new EnemyManager(ground, MAX_ACTIVE_ENEMIES);
     this.spawner = new EnemySpawner(ground);
     this.encounters = new EncounterManager(defs, claimed);
-    this.enabled = defs.length > 0;
+    this.guardian = guardian ? new Guardian(guardian) : null;
+    this.enabled = defs.length > 0 || guardian !== null;
   }
 
-  /** A fresh run of the level. Encounters in `cleared` (resumed run) stay cleared. */
-  startLevel(cleared: Iterable<string> = []): void {
+  /** A fresh run of the level. Encounters in `cleared` (resumed run) stay cleared; `spearFree`: the guardian already fell in this run. */
+  startLevel(cleared: Iterable<string> = [], spearFree = false): void {
+    if (this.guardian) {
+      this.guardian.falls = 0;
+      this.guardian.reset(spearFree);
+    }
     this.enemies.despawnAll();
     this.spawner.clear();
     this.encounters.reset(cleared);
@@ -83,6 +103,7 @@ export class CombatManager {
     const gone = this.enemies.despawnAll();
     this.spawner.clear();
     this.encounters.rearm();
+    this.guardian?.respawn();
     this.vitality.reset();
     this.attack.reset();
     return gone;
@@ -100,8 +121,25 @@ export class CombatManager {
       if (this.attack.start(w.basic, p.facing)) ev.push({ type: 'swing', weapon: w, x: p.x, y: p.y, facing: this.attack.facing });
     }
 
+    // the Time Spear's guardian: once it wakes no other encounter runs,
+    // not even after it falls: nothing should interrupt taking the spear
+    const g = this.guardian;
+    this.lastEra = p.era;
+    const inField = g ? fieldTimeScale(inp.field, g.x, g.y + 1) < 1 : false;
+    if (g) {
+      for (const e of g.update(dt, { player: { x: p.x, y: p.y, alive: this.vitality.alive, era: p.era }, timeScale: inField ? GUARDIAN_FIELD_SCALE : 1, inField })) {
+        ev.push(e);
+        if (e.type === 'spearFound') {
+          this.spawner.clear();
+          this.encounters.rearm();
+          for (const gone of this.enemies.despawnAll()) ev.push({ type: 'despawned', enemy: gone });
+        }
+      }
+    }
+    const spearStarted = g !== null && g.state !== 'asleep';
+
     // encounters → spawn queue
-    for (const e of this.encounters.update(p.x, p.y, p.era)) {
+    for (const e of spearStarted ? [] : this.encounters.update(p.x, p.y, p.era)) {
       ev.push(e);
       if (e.type === 'started') {
         for (const s of e.def.spawns) {
@@ -157,8 +195,20 @@ export class CombatManager {
       }
     }
 
+    if (hb && g && !this.attack.hitThisSwing.has(GUARDIAN_UID) && overlaps(hb, g.hurtbox())) {
+      const hits = g.hit(this.attack.damage, p.era, inField);
+      if (hits.length) this.attack.hitThisSwing.add(GUARDIAN_UID);
+      ev.push(...hits);
+    }
+
     // enemy attacks
     if (alive) {
+      const s = this.vitality.invulnerable > 0 ? null : g?.strikeAt(playerBox(p.x, p.y), p.era);
+      const got = s ? this.vitality.hurt(s.damage) : 0;
+      if (s && got > 0) {
+        ev.push({ type: 'playerHurt', dealt: got, hp: this.vitality.hp, fromX: s.fromX });
+        if (!this.vitality.alive) ev.push({ type: 'playerDown' });
+      }
       for (const h of resolveEnemyAttacks(this.enemies.active, playerBox(p.x, p.y))) {
         const dealt = this.vitality.hurt(h.damage);
         if (dealt <= 0) continue;
@@ -185,6 +235,12 @@ export class CombatManager {
       encounters: this.encounters.defs.map((d) => ({ id: d.id, state: this.encounters.stateOf(d.id) ?? '', remaining: this.encounters.remaining(d.id) })),
       pending: this.spawner.pending,
       pooled: this.enemies.pooled(),
+      guardian: this.guardian && {
+        id: this.guardian.def.id, state: this.guardian.state, x: +this.guardian.x.toFixed(2), phase: this.guardian.phaseIndex,
+        hp: this.guardian.hp, maxHp: this.guardian.maxHp, telegraph: +this.guardian.telegraph.toFixed(2), attack: this.guardian.attack,
+        warded: this.guardian.warded(this.lastEra, false), wardEra: this.guardian.wardEra,
+        waves: this.guardian.waves.map((w) => ({ x: +w.x.toFixed(2), era: w.era })), spear: this.guardian.spear, falls: this.guardian.falls,
+      },
     };
   }
 }

@@ -4,8 +4,8 @@
  *  - an encounter banner while a fight runs (name, goal, enemies left),
  *  - a red edge flash when hurt.
  * Enemy health bars are drawn in the world above each enemy (EnemyView); the
- * current ability and its cooldown stay in the existing HUD. A boss phase readout
- * is added with the first boss (Combat Milestone 4).
+ * current ability and its cooldown stay in the existing HUD. A Time Spear guardian
+ * gets one slim readout: name, phase, a bar per phase, and whether it is open.
  */
 export class CombatHUD {
   private root: HTMLDivElement;
@@ -18,6 +18,7 @@ export class CombatHUD {
   private flash: HTMLDivElement;
   private bannerTimer = 0;
   private shownHp = -1;
+  private guardianKey = '';
 
   constructor(parent: HTMLElement, max = 5) {
     this.root = document.createElement('div');
@@ -28,6 +29,10 @@ export class CombatHUD {
       </div>
       <div class="hud-encounter panel hidden" aria-live="polite">
         <span class="enc-name"></span><span class="enc-goal"></span><span class="enc-left"></span>
+      </div>
+      <div class="hud-guardian panel hidden">
+        <div class="gd-row"><span class="gd-name"></span><span class="gd-phase"></span><span class="gd-state"></span></div>
+        <div class="gd-bars" role="meter" aria-label="Guardian" aria-valuemin="0"></div>
       </div>
       <div class="hurt-flash"></div>`;
     parent.appendChild(this.root);
@@ -64,6 +69,34 @@ export class CombatHUD {
     this.flash.classList.remove('on');
     void this.flash.offsetWidth; // restart the animation
     this.flash.classList.add('on');
+  }
+
+  /** Guardian readout; null hides it. Cheap to call every frame: only changes touch the page. */
+  setGuardian(g: { name: string; phase: number; phaseName: string; phases: number; hp: number; maxHp: number; status: 'open' | 'ward' | 'danger' | '' } | null): void {
+    const key = g ? JSON.stringify(g) : '';
+    if (key === this.guardianKey) return;
+    this.guardianKey = key;
+    const box = this.root.querySelector<HTMLDivElement>('.hud-guardian')!;
+    box.classList.toggle('hidden', !g);
+    if (!g) return;
+    const q = (c: string) => box.querySelector<HTMLElement>(c)!;
+    q('.gd-name').textContent = g.name;
+    q('.gd-phase').textContent = `Phase ${g.phase + 1}/${g.phases} · ${g.phaseName}`;
+    q('.gd-state').textContent = { open: 'STRIKE', ward: 'WARDED', danger: 'DODGE', '': '' }[g.status];
+    box.dataset.status = g.status;
+    const bars = q('.gd-bars');
+    while (bars.children.length < g.phases) bars.appendChild(document.createElement('i'));
+    [...bars.children].forEach((b, i) => {
+      const left = i < g.phase ? 0 : i > g.phase ? 1 : g.hp / g.maxHp;
+      (b as HTMLElement).style.setProperty('--left', String(left));
+    });
+    bars.setAttribute('aria-valuemax', String(g.phases * g.maxHp));
+    bars.setAttribute('aria-valuenow', String((g.phases - g.phase - 1) * g.maxHp + g.hp));
+  }
+
+  get guardianText(): string {
+    const b = this.root.querySelector('.hud-guardian')!;
+    return b.classList.contains('hidden') ? '' : [...b.querySelectorAll('span')].map((x) => x.textContent).filter(Boolean).join(' | ');
   }
 
   showEncounter(name: string, goal: string, left: number): void {

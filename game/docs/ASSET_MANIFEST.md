@@ -92,7 +92,7 @@ three (MIT), @dimforge/rapier3d-compat (Apache-2.0), vite/vitest/typescript (MIT
 Generated with the user's paid Meshy account (140 credits). Usage is governed by Meshy's terms of service for paid-plan outputs.
 Check those terms before commercial release.
 
-## Combat (Enemy Milestones 1–2) — all procedural, no files
+## Combat (Enemy Milestones 1–3) — all procedural, no files
 
 | Asset | Made with | Status |
 |---|---|---|
@@ -104,11 +104,16 @@ Check those terms before commercial release.
 | Attack button icon | inline SVG `ICONS.attack` (`src/ui/icons.ts`); no painted PNG like the other buttons | placeholder |
 | Combat sounds: swing, enemyHit, enemyDefeat, enemyWarn, enemyTelegraph, enemyLunge, playerHurt, encounterClear, thornBurst, wispFade, wispReturn | WebAudio synth (`playSynth` in `AudioSystem.ts`); no audio files are fetched | **placeholder**: no recorded or generated files |
 
+| Stillwater Guardian (statue, fists, halo, core, ward, waves) | procedural three.js (`src/bosses/GuardianView.ts`) | **placeholder**: no model file exists |
+| Time Spear (shaft, blade, clock ring, bands, beam) | procedural three.js (`src/bosses/TimeSpearView.ts`) | **placeholder**: no model file exists |
+| Guardian sounds: guardianWake, Slam, Wave, Open, Block, Phase, Fall, spearFree, spearClaim | WebAudio synth | **placeholder**: no recorded or generated files |
+
 **Still missing:**
+- Stillwater Guardian 3D model (idle, wake, wind-up, slam, open, fall) and Time Spear model;
 - Shadowling, Thorn Crawler and Echo Wisp 3D models, with idle, move, wind-up, attack and dissolve animations;
 - 4 weapon models;
 - attack animations for the 4 sculpted characters (the Meshy rigs have only idle, walk, run and jump);
-- 11 combat sound files;
+- 20 combat sound files (11 for enemies, 9 for the guardian and spear);
 - a painted attack icon.
 
 No combat asset has been generated. None is claimed.

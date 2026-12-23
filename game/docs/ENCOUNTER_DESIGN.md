@@ -73,7 +73,19 @@ the fight in Chromium with real key presses.
 - **Difficulty**: standard. This is the first mixed group: two behaviours at once, still one attacker at a time.
   Kael's field slows both. **Reward**: none. **Optional**.
 
-All three are checked by `tests/combatM2.test.ts`:
+## Level 6 — finale: *The Stillwater Guardian* (`stillwater-guardian`, Milestone 3)
+
+- **Where**: the last hall (arena x 85–99.2). The Time Spear stands at x 95, where the level's goal was.
+- **Trigger**: x 90.5–99.5, either era.
+- **Sequence**: reach the hall → the Time Spear is found, bound in dark bands → the statue beside it wakes →
+  phase 1 teaches the pattern → phase 2 asks for Time Shift → phase 3 combines both → it falls → take the spear → level complete.
+- **Required**, unlike the encounters above, because it is the level's ending. It can always be won (see ENEMY_BIBLE).
+- **Reward**: the level's completion and one page of lore. No Rubies.
+- **Which levels get one**: not every level needs a guardian. Levels 1–5 keep their normal goal.
+
+Checked by `tests/guardian.test.ts` (simulated players beat it as Aaron, Kael and Aerin, with and without abilities) and `npm run smoke:guardian`.
+
+All three optional encounters are checked by `tests/combatM2.test.ts`:
 
 - validation;
 - no puzzle mechanisms inside any arena;
@@ -87,4 +99,4 @@ All three are checked by `tests/combatM2.test.ts`:
 |---|---|---|
 | 7 | Mixed basic groups | Level 7 is not built yet |
 | 8+ | Advanced enemies | Milestone 4 |
-| Chapter 4 | First guardian; Time Spear completion | Milestone 3 |
+| Later levels | More guardians and Time Spears | The levels, and the owner's choice of which get one |

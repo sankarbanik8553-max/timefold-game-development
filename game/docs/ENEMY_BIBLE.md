@@ -88,6 +88,28 @@ hunt; it holds its ground.*
 - **What it teaches**: keep track of a target that moves around you (the "minor distraction"),
   and use an ability, Echo Sight, in combat.
 
+## Stillwater Guardian — implemented (Milestone 3)
+
+*A statue of the Chronari that never put its burden down. It stands watch over the vault's Time Spear.*
+
+- **Role**: the keeper of Level 6's Time Spear. It is neither a regular enemy nor one of the four story bosses. Data: `src/bosses/GuardianConfig.ts`.
+- **Look** (procedural): stone and bronze, floating fists, a halo, and a core behind shutters.
+- **Rule**: its core can be struck only while it is open (gold), after each attack.
+- **Attacks**, in a fixed order that can be learned. Each costs 1 vitality:
+  - *Slam*: both fists, 2.4 m reach. Step back, or leap.
+  - *Wave*: runs along the ground. Leap it, or be in the other age.
+  - *Tidebreak*: a slam that sends a wave both ways.
+- **Phases** (3 strikes each):
+
+| Phase | Attacks | Wind-up | Core open | New idea |
+|---|---|---|---|---|
+| 1 Rising Tide | slam | 1.1 s | 2 s | Wait for the opening |
+| 2 The Ward | wave, slam | 1 s | 2.4 s | The ward exists in one age: Time Shift past it |
+| 3 Breaking Point | tidebreak, slam | 0.95 s | 1.8 s | Two dangers at once |
+
+- **Never a wall**: the ward cracks by itself after 3 attacks, so characters without Time Shift can win. After 3 falls
+  it needs fewer strikes and stays open longer. Kael's field slows it and thins the ward; Echo Sight shows the reach of the coming attack.
+
 ## Advanced enemies (reserved — not designed, cannot spawn)
 
 Crystal Stalker, Chronari Drone, Rift Hound and Memory Phantom are listed in

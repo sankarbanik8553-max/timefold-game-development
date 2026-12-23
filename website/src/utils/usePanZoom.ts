@@ -1,3 +1,4 @@
+import { currentScale } from '../services/display/scale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Rect } from '../data/types';
 
@@ -84,7 +85,8 @@ export function usePanZoom(W: number, H: number) {
     const pts = new Map<number, { x: number; y: number }>();
     let start: { x: number; y: number; vx: number; vy: number } | null = null;
     let pinch: { d: number; s: number; cx: number; cy: number } | null = null;
-    const local = (e: PointerEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // Screen pixels to the map's own pixels (the page is enlarged on big monitors).
+    const local = (e: MouseEvent) => { const r = el.getBoundingClientRect(), z = currentScale(); return { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z }; };
 
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -125,8 +127,8 @@ export function usePanZoom(W: number, H: number) {
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      const r = el.getBoundingClientRect();
-      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+      const p = local(e);
+      zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
     };
     // A drag must not also count as a tap on whatever is under the pointer.
     const click = (e: MouseEvent) => { if (dragged.current) { e.stopPropagation(); e.preventDefault(); dragged.current = false; } };

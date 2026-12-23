@@ -203,3 +203,8 @@
 .native-app .app.is-lobby .top { right: calc(12px + env(safe-area-inset-right)); }
 .native-app .lobby-tools { right: calc(14px + env(safe-area-inset-right)); }
 .native-app .lobby-actions { right: calc(16px + env(safe-area-inset-right)); }
+
+/* ---------- big monitors: everything grows with the window except the 3D scene, which already fills it ---------- */
+.app:not(.is-lobby) { zoom: var(--z, 1); min-height: calc(100vh / var(--z, 1)); }
+.app.is-lobby .side-nav, .app.is-lobby .brand, .app.is-lobby .sound-toggle,
+.lobby > :not(.lobby-scene, .lobby-vignette, .lobby-labels), .lobby-chip { zoom: var(--z, 1); }

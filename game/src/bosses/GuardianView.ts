@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import type { Guardian, Wave } from './Guardian';
+
+/**
+ * The Stillwater Guardian (procedural: no sculpted model exists, see ASSET_MANIFEST.md).
+ * A tall Chronari statue of drowned stone and bronze: helm with a slit of light, a
+ * tapering robe instead of legs, two free-floating stone fists, a halo ring at its
+ * back and, behind two shutters on its chest, the core.
+ *
+ * It speaks the same telegraph language as every enemy: magenta glow + changing shape
+ * + a strip on the ground showing the reach. New here: gold = open, strike now.
+ */
+const GLOW = new THREE.Color('#7ee8ff');
+const HOT = new THREE.Color('#ff4fd8');
+const GOLD = new THREE.Color('#ffd27a');
+const WARD = { present: new THREE.Color('#4fd6ff'), past: new THREE.Color('#ffb45c') };
+const lerp = THREE.MathUtils.lerp;
+
+interface WaveMesh { group: THREE.Group; mat: THREE.MeshBasicMaterial; foam: THREE.MeshBasicMaterial }
+
+export class GuardianView {
+  readonly root = new THREE.Group();
+  private body = new THREE.Group();
+  private fists: THREE.Group[] = [];
+  private shutters: THREE.Mesh[] = [];
+  private halo: THREE.Mesh;
+  private core: THREE.Mesh;
+  private ward: THREE.Mesh;
+  private light = new THREE.PointLight('#7ee8ff', 0, 7, 2);
+  private stone = new THREE.MeshStandardMaterial({ color: '#3d545f', roughness: 0.85, flatShading: true, transparent: true, emissive: '#0b1c26' });
+  private bronze = new THREE.MeshStandardMaterial({ color: '#b08a3e', metalness: 0.65, roughness: 0.4, transparent: true, emissive: '#2a1a00' });
+  private glow = new THREE.MeshBasicMaterial({ color: GLOW, transparent: true });
+  private coreMat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true });
+  private wardMat = new THREE.MeshBasicMaterial({ color: WARD.present, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  private wardLine = new THREE.LineBasicMaterial({ color: WARD.present, transparent: true, opacity: 0 });
+  private reachMat = new THREE.MeshBasicMaterial({ color: HOT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  private reach: THREE.Mesh;
+  private laneMat = this.reachMat.clone(); // the path of a wave
+  private lanes: THREE.Mesh[] = [];
+  private shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.45, depthWrite: false });
+  private waves: WaveMesh[] = [];
+  private waveGeo = (() => {
+    const s = new THREE.Shape(); // a curling crest, 0.75 high, running toward +x
+    s.moveTo(-0.9, 0);
+    s.quadraticCurveTo(-0.3, 0.12, -0.12, 0.55);
+    s.quadraticCurveTo(0.0, 0.86, 0.36, 0.7);
+    s.quadraticCurveTo(0.12, 0.62, 0.16, 0.4);
+    s.quadraticCurveTo(0.2, 0.12, 0.42, 0);
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: 1.8, bevelEnabled: false }).translate(0, 0, -0.9);
+  })();
+  private tint = new THREE.Color();
+  private hitT = 0;
+  private wake = 0;
+  private openK = 0;
+
+  constructor(private scene: THREE.Scene) {
+    const add = (parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(x, y, z);
+      o.castShadow = true;
+      parent.add(o);
+      return o;
+    };
+    const b = this.body;
+    // robe of drowned stone, belt, chest, shoulders
+    add(b, new THREE.CylinderGeometry(0.36, 0.7, 1.05, 8), this.stone, 0, 0.62);
+    add(b, new THREE.TorusGeometry(0.38, 0.05, 6, 20), this.bronze, 0, 1.13).rotation.x = Math.PI / 2;
+    add(b, new THREE.CylinderGeometry(0.62, 0.36, 0.78, 8), this.stone, 0, 1.53);
+    for (const s of [-1, 1]) {
+      const sh = add(b, new THREE.SphereGeometry(0.34, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), this.stone, s * 0.66, 1.76);
+      sh.scale.set(1, 0.85, 1.1);
+      sh.rotation.z = -s * 0.35;
+      add(b, new THREE.TorusGeometry(0.33, 0.04, 6, 18), this.bronze, s * 0.66, 1.77).rotation.set(Math.PI / 2, -s * 0.35, 0);
+    }
+    // helm: a tall mask with a crest and a slit of light
+    add(b, new THREE.CylinderGeometry(0.2, 0.26, 0.42, 6), this.stone, 0, 2.18);
+    add(b, new THREE.ConeGeometry(0.22, 0.3, 6), this.bronze, 0, 2.53);
+    add(b, new THREE.BoxGeometry(0.05, 0.34, 0.05), this.bronze, 0, 2.12, 0.25);
+    for (const s of [-1, 1]) add(b, new THREE.BoxGeometry(0.13, 0.045, 0.05), this.glow, s * 0.1, 2.23, 0.24).rotation.z = s * 0.25;
+    // halo ring with eight hour marks
+    this.halo = add(b, new THREE.TorusGeometry(0.85, 0.045, 8, 48), this.bronze, 0, 2.05, -0.4);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      add(this.halo, new THREE.OctahedronGeometry(i % 2 ? 0.05 : 0.09), i % 2 ? this.bronze : this.glow, Math.sin(a) * 0.85, Math.cos(a) * 0.85);
+    }
+    // the core behind two shutters
+    this.core = add(b, new THREE.IcosahedronGeometry(0.2, 1), this.coreMat, 0, 1.52, 0.52);
+    this.core.name = 'guardian-core';
+    for (const s of [-1, 1]) this.shutters.push(add(b, new THREE.BoxGeometry(0.24, 0.5, 0.08), this.bronze, s * 0.12, 1.52, 0.66));
+    // water runes on the robe
+    for (const x of [-0.24, 0, 0.24]) add(b, new THREE.BoxGeometry(0.035, 0.34, 0.03), this.glow, x, 0.7, 0.55).rotation.x = -0.3;
+    for (let i = 0; i < 2; i++) {
+      const f = new THREE.Group();
+      add(f, new THREE.DodecahedronGeometry(0.33), this.stone, 0, 0).scale.set(1, 1.05, 0.9);
+      add(f, new THREE.TorusGeometry(0.29, 0.055, 6, 18), this.bronze, 0, 0.24).rotation.x = Math.PI / 2;
+      add(f, new THREE.BoxGeometry(0.34, 0.06, 0.06), this.glow, 0, -0.05, 0.28);
+      this.fists.push(f);
+      b.add(f);
+    }
+    const wardGeo = new THREE.IcosahedronGeometry(1.65, 1);
+    this.ward = new THREE.Mesh(wardGeo, this.wardMat);
+    this.ward.name = 'guardian-ward';
+    this.ward.add(new THREE.LineSegments(new THREE.EdgesGeometry(wardGeo), this.wardLine));
+    this.ward.position.y = 1.35;
+    this.reach = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.6), this.reachMat);
+    this.reach.name = 'guardian-reach';
+    this.reach.rotation.x = -Math.PI / 2;
+    this.reach.position.set(0, 0.34, 0.75);
+    for (const s of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.22), this.laneMat);
+      l.rotation.x = -Math.PI / 2;
+      l.position.set(s * 4.9, 0.33, 0.75);
+      this.lanes.push(l);
+    }
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.95, 28), this.shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.y = 0.5;
+    shadow.position.y = 0.215;
+    this.light.position.set(0, 1.5, 1.4);
+    this.root.add(b, this.ward, this.reach, ...this.lanes, shadow, this.light);
+    this.root.name = 'guardian';
+    scene.add(this.root);
+  }
+
+  hit(): void { this.hitT = 0.22; }
+
+  /** `echo`: Echo Sight strength; shows the reach of the attack that is still to come. */
+  update(g: Guardian, dt: number, elapsed: number, still: boolean, echo: number): void {
+    const s = g.state;
+    const t = still ? 0 : elapsed;
+    this.hitT = Math.max(0, this.hitT - dt);
+    const awake = s === 'asleep' || s === 'discover' ? 0 : 1;
+    this.wake += (awake - this.wake) * Math.min(1, dt * 2.6);
+    this.openK += ((s === 'open' ? 1 : 0) - this.openK) * Math.min(1, dt * 10);
+    const w = this.wake;
+    const heat = s === 'strike' ? 1 : g.telegraph;
+
+    this.root.visible = s !== 'fallen';
+    // asleep it stands back beside the shrine; awake it steps onto the path
+    this.root.position.set(g.x, g.y, lerp(-1.25, 0, w));
+    const fall = s === 'falling' ? Math.min(1, g.t / 1.6) : 0;
+    const quake = s === 'shift' && !still ? Math.sin(elapsed * 50) * 0.05 : 0;
+    this.body.position.set(quake, w * (0.16 + Math.sin(t * 1.5) * 0.05) - fall * 0.7 - this.openK * 0.1, 0);
+    this.body.rotation.set(this.openK * 0.12, g.facing * 0.38 * w, fall * 0.35 * -g.facing);
+
+    // fists: at rest beside it; raised and swelling in the wind-up; down on the ground after
+    this.fists.forEach((f, i) => {
+      const side = i ? 1 : -1;
+      let x = side * lerp(0.72, 0.95, w);
+      let y = lerp(0.9, 1.2, w) + Math.sin(t * 1.8 + i * 2) * 0.05 * w;
+      const slam = g.attack !== 'wave';
+      if (s === 'windup') {
+        const k = Math.min(1, g.telegraph * 1.6);
+        x = slam ? side * lerp(0.95, 0.7, k) : lerp(x, g.facing * (0.5 + i * 0.35), k);
+        y = lerp(y, slam ? 2.75 : 1.9, k);
+      } else if (s === 'strike') {
+        x = slam ? side * 1.25 : g.facing * (0.9 + i * 0.4);
+        y = 0.34;
+      } else if (s === 'open') y = lerp(y, 0.45, this.openK);
+      f.position.x += (x - f.position.x) * Math.min(1, dt * (s === 'strike' ? 40 : 9));
+      f.position.y += (y - f.position.y) * Math.min(1, dt * (s === 'strike' ? 40 : 9));
+      f.scale.setScalar(1 + 0.25 * heat);
+    });
+    this.halo.rotation.z = t * (0.15 + heat * 3) * w;
+    this.shutters.forEach((m, i) => { m.position.x = (i ? 1 : -1) * lerp(0.12, 0.36, this.openK); });
+    this.core.scale.setScalar(1 + this.openK * (0.35 + 0.12 * Math.sin(elapsed * 9)));
+
+    const lit = (0.12 + 0.88 * w) * (1 - fall);
+    this.tint.copy(GLOW).lerp(HOT, heat);
+    if (s === 'open') this.tint.lerp(GOLD, this.openK * 0.7);
+    this.glow.color.copy(this.tint).multiplyScalar(lit);
+    this.coreMat.color.copy(this.hitT > 0 ? new THREE.Color('#ffffff') : GOLD);
+    this.coreMat.opacity = this.openK * (1 - fall);
+    this.stone.emissive.set(this.hitT > 0 ? '#4c8ba0' : '#0b1c26').lerp(HOT, heat * 0.1);
+    this.light.color.copy(this.tint);
+    this.light.intensity = (2.5 + 5 * heat + 5 * this.openK) * lit;
+    for (const m of [this.stone, this.bronze, this.glow]) m.opacity = 1 - fall * fall;
+    this.shadowMat.opacity = 0.45 * (1 - fall);
+
+    // the ward: a sphere in the colour of the age it exists in
+    const up = g.phase.ward && g.fighting && !g.wardCracked && s !== 'shift';
+    const c = WARD[g.wardEra];
+    this.wardMat.color.copy(c);
+    this.wardLine.color.copy(c);
+    const here = up && g.warded(this.era, false);
+    this.wardMat.opacity += ((here ? 0.16 : up ? 0.02 : 0) - this.wardMat.opacity) * Math.min(1, dt * 8);
+    this.wardLine.opacity += ((here ? 0.75 : up ? 0.12 : 0) - this.wardLine.opacity) * Math.min(1, dt * 8);
+    this.ward.visible = this.wardLine.opacity > 0.01;
+    this.ward.rotation.y = t * 0.5;
+
+    // reach on the ground: the coming attack, or (Echo Sight) the one after it
+    const foreseen = s === 'approach' && echo > 0.3;
+    const a = foreseen ? g.nextAttack : g.attack;
+    const strength = s === 'windup' ? 0.3 + 0.6 * g.telegraph : s === 'strike' ? 0.95 : foreseen ? 0.22 * echo : 0;
+    this.reachMat.opacity = a === 'wave' ? 0 : strength;
+    this.reach.scale.x = g.def.slam.reach * 2;
+    this.laneMat.opacity = a === 'slam' ? 0 : strength * 0.8;
+    this.lanes.forEach((l, i) => { l.visible = a === 'tidebreak' || (i ? 1 : -1) === g.facing; });
+    this.syncWaves(g.waves, t);
+  }
+
+  /** The age the player is in, so waves and ward of the other age are only a shimmer. */
+  era: 'present' | 'past' = 'present';
+
+  private syncWaves(waves: readonly Wave[], t: number): void {
+    while (this.waves.length < waves.length) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#49c8ea', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+      const foam = new THREE.MeshBasicMaterial({ color: '#ff8fe6', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const group = new THREE.Group();
+      group.name = 'guardian-wave';
+      const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), foam);
+      crest.rotation.x = Math.PI / 2;
+      crest.position.set(0.33, 0.7, 0);
+      group.add(new THREE.Mesh(this.waveGeo, mat), crest);
+      this.scene.add(group);
+      this.waves.push({ group, mat, foam });
+    }
+    this.waves.forEach((m, i) => {
+      const w = waves[i];
+      m.group.visible = Boolean(w);
+      if (!w) return;
+      m.group.position.set(w.x, 0, 0.1);
+      m.group.scale.set(w.dir, 1 + 0.06 * Math.sin(t * 20), 1);
+      const here = w.era === this.era;
+      m.mat.opacity = here ? 0.7 : 0.12;
+      m.foam.opacity = here ? 0.95 : 0.12;
+    });
+  }
+}

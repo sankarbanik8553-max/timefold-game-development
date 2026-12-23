@@ -9,6 +9,7 @@
  * Quality levels: low (phones that struggle) = no shadows, pixel ratio 1, locked characters shown as
  * light pillars only; medium = hero shadow, no post-processing; high = shadows, mirror floor and bloom.
  */
+import { currentScale } from '../services/display/scale';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
@@ -808,6 +809,7 @@ export class LobbyStage {
   private placeLabels(): void {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     const strip = this.aspect < 1.05;
+    const z = currentScale(); // the names are enlarged on big monitors; the scene is not
     for (const a of this.actors.values()) {
       const isHero = a.c.id === this.heroId;
       if (strip && a.label) { a.label.style.transform = ''; a.label.style.visibility = ''; }
@@ -828,10 +830,10 @@ export class LobbyStage {
           : this.host.closest('[data-testid="lobby"]')?.querySelector('.lobby-actions');
         if (stripEl) {
           const top = stripEl.getBoundingClientRect().top - this.host.getBoundingClientRect().top;
-          y = Math.min(y, top - el.offsetHeight - 6);
+          y = Math.min(y, top - el.getBoundingClientRect().height - 6 * z);
         }
       }
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
+      el.style.transform = `translate(${(x / z).toFixed(1)}px, ${(y / z).toFixed(1)}px) translate(-50%, 0)`;
     }
   }
 

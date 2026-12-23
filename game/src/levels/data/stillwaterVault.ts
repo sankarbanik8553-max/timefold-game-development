@@ -20,7 +20,9 @@ import type { LevelDef } from '../LevelData';
  * Optional: Kael's old cell, a hidden alcove up Echo Sight steps past the vault
  * door (relic), a data log on the lift ledge, a Time Shard over the rift in the
  * Past, an Echo Sight memory of the Fracture.
- * No boss: the first boss (the Warden) belongs to Chapter 4 (spec §12).
+ * Finale: the Stillwater Guardian keeps the Time Spear on the shrine (x 95, see
+ * src/bosses/GuardianConfig.ts). It is a level guardian, not one of the four named
+ * bosses: the first of those (the Warden) belongs to Chapter 4 (spec §12).
  * Ground top surface is y = 0.
  */
 export const STILLWATER_VAULT: LevelDef = {
@@ -50,6 +52,8 @@ export const STILLWATER_VAULT: LevelDef = {
     'Cross the Rift',
     'Wake the tide seal',
     'Leave the vault',
+    'Face the Stillwater Guardian',
+    'Take the Time Spear',
   ],
   blocks: [
     // --- Antechamber (ground A: -5 → 24)

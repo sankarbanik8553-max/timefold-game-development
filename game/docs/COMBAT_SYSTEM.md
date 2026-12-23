@@ -1,6 +1,6 @@
 # Combat System
 
-Milestones 1–2 of the Enemy, Combat & Boss system. Combat is **light and optional**: TIMEFOLD stays a
+Milestones 1–3 of the Enemy, Combat & Boss system. Combat is **light and optional**: TIMEFOLD stays a
 puzzle-platformer, and fights add tension without becoming the main activity.
 
 ## Modules
@@ -23,6 +23,9 @@ puzzle-platformer, and fights add tension without becoming the main activity.
 | `src/combat/AbilityCombat.ts` | How Time Shift and Kael's field affect enemies |
 | `src/combat/EncounterManager.ts` | Encounter lifecycle and `validateEncounter` rules |
 | `src/combat/BossManager.ts` | Boss list (data only) |
+| `src/bosses/GuardianConfig.ts` | Guardian data: phases, attacks, arena, spear position, hints, lore |
+| `src/bosses/Guardian.ts` | Guardian and spear state machine (pure logic); `validateGuardian` rules |
+| `src/bosses/GuardianView.ts`, `TimeSpearView.ts` | Procedural statue, waves, ward and spear |
 | `src/effects/CombatEffects.ts` | Swing arc, spawn-warning light columns (pooled) |
 | `src/ui/CombatHUD.ts` | Vitality pips, encounter banner, hurt flash |
 | `src/levels/data/encounters.ts` | Encounter definitions with their start hints (Levels 3, 4, 5 and 6) |
@@ -51,6 +54,17 @@ puzzle-platformer, and fights add tension without becoming the main activity.
   - At 0 pips, the Time Core pulls the player back to the last waystone with full vitality. The fight's
     enemies vanish and the encounter re-arms. Nothing is lost and progress is not reset.
 - Combat is **off** in Levels 1–2: there is no attack, no vitality panel, no button, and F does nothing.
+
+## Guardian and Time Spear
+
+`asleep → discover → reveal → approach → windup → strike → open → (shift between phases) → falling → fallen`;
+the spear goes `sealed → free → claimed`.
+
+- Reaching the spear discovers it: the camera frames both fighters, and the optional enemies withdraw. None start again until a new run.
+- Walking out of the arena (past x 80) or falling resets the fight. The way back is never closed.
+- When it falls, the dark bands leave the spear. Interacting with the spear completes the level (the normal goal is unused there).
+- The win is saved in the run as the flag `guardian:<id>`, so Continue resumes with the spear free.
+- It gives no Rubies and no farmable reward.
 
 ## Time Shift and abilities
 

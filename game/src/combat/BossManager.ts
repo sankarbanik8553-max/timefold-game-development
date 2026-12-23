@@ -2,7 +2,8 @@
  * Bosses (Combat Milestone 4 — not built yet). The four story bosses are reserved
  * here so chapters, docs and tests agree on where they belong. Nothing spawns them:
  * `implemented` is false for all of them, and the HUD's boss-phase readout only
- * appears once a boss exists.
+ * appears for a boss that exists. (The keepers of the Time Spears are not bosses in
+ * this sense: see src/bosses.)
  */
 export interface BossEntry {
   id: string;

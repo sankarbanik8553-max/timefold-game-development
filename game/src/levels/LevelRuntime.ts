@@ -116,6 +116,12 @@ export class LevelRuntime {
     }
   }
 
+  /** A level whose goal is a Time Spear shows the spear there, not the shrine's core. */
+  hideGoalCore(): void {
+    this.goalCore.visible = false;
+    this.goalRing.visible = false;
+  }
+
   setEra(era: Era, instant = false): void {
     for (const t of this.temporal) t.setEra(era, instant);
     this.mech.setEra(era, instant);

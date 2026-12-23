@@ -18,6 +18,8 @@
     "smoke:loading": "node scripts/loading-test.mjs",
     "smoke:combat": "node scripts/combat-test.mjs",
     "smoke:combat2": "node scripts/combat2-test.mjs",
+    "smoke:guardian": "node scripts/guardian-test.mjs",
+    "smoke:screens": "node scripts/screens-test.mjs",
     "package:itch": "npm run build && node scripts/package-itch.mjs",
     "logo": "python3 scripts/make-logo.py",
     "android:sync": "npm run build && npm --prefix ../website run build:app && cap sync android",

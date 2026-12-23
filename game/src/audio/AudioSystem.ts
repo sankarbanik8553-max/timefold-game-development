@@ -24,8 +24,10 @@ export type Sfx =
  * are never fetched: they always play the synthesised placeholder below. Listed as
  * missing assets in ASSET_MANIFEST.md.
  */
-export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear' | 'wispFade' | 'wispReturn' | 'thornBurst';
-export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear', 'wispFade', 'wispReturn', 'thornBurst'];
+export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear' | 'wispFade' | 'wispReturn' | 'thornBurst'
+  | 'guardianWake' | 'guardianSlam' | 'guardianWave' | 'guardianOpen' | 'guardianBlock' | 'guardianPhase' | 'guardianFall' | 'spearFree' | 'spearClaim';
+export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear', 'wispFade', 'wispReturn', 'thornBurst',
+  'guardianWake', 'guardianSlam', 'guardianWave', 'guardianOpen', 'guardianBlock', 'guardianPhase', 'guardianFall', 'spearFree', 'spearClaim'];
 
 export const SFX_NAMES: readonly Sfx[] = [
   'jump', 'land', 'shiftPast', 'shiftPresent', 'deny', 'checkpoint', 'solve', 'ui',
@@ -388,6 +390,15 @@ export class AudioSystem {
       case 'encounterClear': [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.4, 0.18, i * 0.12)); break;
       case 'wispFade': tone('sine', 880, 440, 0.35, 0.07); tone('triangle', 1320, 660, 0.3, 0.04, 0.05); break;
       case 'wispReturn': tone('sine', 440, 990, 0.25, 0.07); break;
+      case 'guardianWake': tone('sine', 55, 82, 1.7, 0.36); tone('triangle', 110, 165, 1.5, 0.1, 0.2); [330, 392, 494].forEach((f, i) => tone('sine', f, f, 0.9, 0.07, 0.7 + i * 0.18)); break;
+      case 'guardianSlam': tone('sine', 120, 38, 0.5, 0.42); tone('square', 90, 45, 0.22, 0.08); break;
+      case 'guardianWave': tone('sine', 260, 90, 0.7, 0.14); tone('triangle', 520, 180, 0.6, 0.06, 0.05); break;
+      case 'guardianOpen': tone('sine', 784, 1175, 0.28, 0.13); tone('triangle', 1175, 1568, 0.3, 0.06, 0.08); break;
+      case 'guardianBlock': tone('square', 240, 200, 0.07, 0.08); tone('triangle', 1500, 1300, 0.12, 0.08); break;
+      case 'guardianPhase': tone('sine', 98, 49, 0.9, 0.3); [440, 554, 659].forEach((f, i) => tone('triangle', f, f * 0.5, 0.5, 0.09, i * 0.1)); break;
+      case 'guardianFall': tone('sine', 110, 36, 1.5, 0.36); [659, 554, 440, 330].forEach((f, i) => tone('sine', f, f * 0.9, 0.6, 0.09, i * 0.2)); break;
+      case 'spearFree': [523, 784, 1046, 1568].forEach((f, i) => tone('sine', f, f, 1.1, 0.12, i * 0.12)); break;
+      case 'spearClaim': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone('sine', f, f * 1.003, 1.2, 0.13, i * 0.1)); tone('sine', 98, 196, 1.4, 0.2); break;
       case 'thornBurst': tone('sawtooth', 220, 70, 0.22, 0.09); tone('square', 520, 160, 0.12, 0.05); break;
     }
   }

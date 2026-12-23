@@ -29,6 +29,8 @@ export interface TriggerDef {
   kind: 'checkpoint' | 'goal' | 'hint' | 'objective' | 'secret';
   x: number; y: number; w: number; h: number;
   text?: string;
+  /** Wording for touch where swapping key names is not enough (see wordingFor in ui/device.ts). */
+  touchText?: string;
   /** Objective index to advance to when entered (checkpoints / objective regions). */
   objective?: number;
   /** Hints only show in this era (optional). */

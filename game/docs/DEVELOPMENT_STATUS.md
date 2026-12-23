@@ -1,5 +1,19 @@
 # Development Status
 
+## Phones and desktop computers (2026-12-23, user request)
+✅ One build suits both:
+- **Size**: the interface keeps its size on phones and grows with the window on tablets and monitors (`src/ui/device.ts`). The lobby and its pages do the same (`website/src/services/display/scale.ts`).
+- **Controls**: with Touch Controls on Auto, the on-screen buttons appear when a finger is used and go away when a key is pressed. Hints then say "tap" or name the key.
+- **Panels**: Close, Back and Done stay in view while a long panel scrolls. Phone menu buttons are larger.
+- **Checked** at 667×375, 863×360, 1180×820, 1366×768, 1920×1080 and 3440×1440 by `npm run smoke:screens`.
+- Not done: a test on a real phone.
+
+## Enemy, Combat & Boss system: Milestone 3 (2026-12-23)
+✅ The first guardian, the **Stillwater Guardian**, and the **Time Spear** as Level 6's ending.
+- Three phases, taught one idea at a time; see `ENEMY_BIBLE.md` and `ENCOUNTER_DESIGN.md`.
+- Levels 1–5 and all puzzles are unchanged, and older saves still load.
+- Not done: sculpted models and recorded sounds (see `ASSET_MANIFEST.md`), difficulty tuning by a person.
+
 ## Android app and permanent logo (2026-12-23, user request)
 ✅ The game builds as an Android app with Capacitor 8 (`android/`, app id `com.timefold.game`, Android 7.0+).
 Build it with `npm run android:apk`; see `PUBLISHING_GUIDE.md`.
