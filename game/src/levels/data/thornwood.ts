@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -20,7 +22,7 @@ import type { LevelDef } from '../LevelData';
  * log), a Time Shard on the Past stairs, an Echo Sight memory in the grove.
  * Ground top surface is y = 0.
  */
-export const THORNWOOD: LevelDef = {
+export const THORNWOOD: LevelDef = layRoad({
   id: 'ch1-thornwood',
   number: 3,
   chapter: 1,
@@ -135,6 +137,8 @@ export const THORNWOOD: LevelDef = {
   ],
   puzzles: [{ id: 'grove-gate', order: ['keystone'], opens: 'grove-gate', objective: 2 }],
   doors: [
+    sealDoor('l3-root-yard', 79.7, 0),
+   
     { id: 'grove-gate', x: 26, y: 2.2, w: 1.2, h: 4.4 },
     { id: 'root-door', x: 62, y: 2.2, w: 1.2, h: 4.4 },
   ],
@@ -162,4 +166,4 @@ export const THORNWOOD: LevelDef = {
       lore: { title: 'Data Log · Field Survey 12', text: '"Bramble growth near the Heartwood is accelerating. Samples are stuck between seasons — budding and rotting at once. Engine resonance confirmed. Recommend shutting down the next test." Someone has crossed out "recommend" and written "demand".' },
     },
   ],
-};
+}, ROADS.l3);

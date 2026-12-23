@@ -402,6 +402,7 @@ export class Mechanisms {
       r.anim = r.joined ? 1 : 0;
     }
     for (const d of this.doors.values()) {
+      if (d.def.style === 'seal') continue; // the fights decide (setSeal)
       const opener = this.def.puzzles?.find((p) => p.opens === d.def.id);
       const gen = [...this.generators.values()].find((g) => g.def.opens === d.def.id);
       const vine = [...this.vines.values()].find((v) => v.def.opens === d.def.id);
@@ -603,6 +604,10 @@ export class Mechanisms {
 
   private buildDoor(d: DoorDef): void {
     const collider = this.physics.addStaticBox({ x: d.x, y: d.y, w: d.w, h: d.h, d: 4 });
+    if (d.style === 'seal') {
+      this.buildSeal(d, collider);
+      return;
+    }
     if (d.style === 'mechanical') {
       this.buildMechanicalDoor(d, collider);
       return;
@@ -671,7 +676,52 @@ export class Mechanisms {
     this.doors.set(d.id, door);
   }
 
+  /** A fight's wall of light: two thorn-dark posts and a magenta curtain that thins out upward. Open until a fight closes it. */
+  private buildSeal(d: DoorDef, collider: RAPIER.Collider): void {
+    const group = new THREE.Group();
+    const foot = -d.h / 2;
+    const light = (opacity: number) => new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    for (const [h, o] of [[2, 0.3], [3.4, 0.22], [5, 0.14]] as const) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, 3.4), light(o));
+      m.position.y = foot + h / 2;
+      group.add(m);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.05, 6, 28), light(0.9));
+    ring.position.set(-0.12, foot + 1.7, 0);
+    ring.rotation.y = 1.1;
+    group.add(ring);
+    for (const z of [-1.75, 1.75]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, z < 0 ? 4.4 : 0.7, 6), this.M.ruinPast);
+      post.position.set(d.x, d.y + foot + (z < 0 ? 2.2 : 0.35), z);
+      this.root.add(post);
+    }
+    this.root.add(group);
+    collider.setEnabled(false);
+    const door: Door = { def: d, group, collider, open: true, anim: 1, lamp: null };
+    this.placeDoor(door);
+    this.doors.set(d.id, door);
+  }
+
+  /** Close or open a fight's seal. Returns true if it changed. */
+  setSeal(id: string, closed: boolean): boolean {
+    const d = this.doors.get(id);
+    if (!d || d.def.style !== 'seal' || d.open === !closed) return false;
+    d.open = !closed;
+    d.collider.setEnabled(closed);
+    if (closed) {
+      d.anim = 0;
+      this.placeDoor(d);
+    }
+    return true;
+  }
+
   private placeDoor(d: Door): void {
+    if (d.def.style === 'seal') {
+      d.group.position.set(d.def.x, d.def.y, 0);
+      d.group.scale.set(1, 1, Math.max(0.001, 1 - d.anim));
+      d.group.visible = d.anim < 1;
+      return;
+    }
     const e = d.anim * d.anim * (3 - 2 * d.anim);
     d.group.position.set(d.def.x, d.def.y - e * (d.def.h - 0.05), 0);
     d.group.visible = d.anim < 1;

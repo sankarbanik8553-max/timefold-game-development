@@ -1,6 +1,6 @@
 # Combat System
 
-Milestones 1–3 of the Enemy, Combat & Boss system. Combat is **light and optional**: TIMEFOLD stays a
+Milestones 1–3 of the Enemy, Combat & Boss system. Combat is **light, and from Level 3 it holds the road** (seals, below): TIMEFOLD stays a
 puzzle-platformer, and fights add tension without becoming the main activity.
 
 ## Modules
@@ -82,6 +82,28 @@ the spear goes `sealed → free → claimed`.
 - **Sounds** (synthesised, no files): `thornBurst` for a burst, `wispFade` / `wispReturn` for the
   wisp's phasing, in addition to the Milestone 1 combat sounds.
 
+## Weapons and combat skills (Milestone 5)
+
+| Character | Weapon | Skill (R / spark button) | Guard (G / shield button) | Held strike (hold F / blade button) |
+|---|---|---|---|---|
+| Aaron | Chrono Blade | Time Pulse, L4 | Temporal Guard, L5 | Time Strike, L7 |
+| Aerin | Living Vine Staff | Vine Snare, L4 | Nature Shield, L5 | Thorn Burst, L7 |
+| Kael | Temporal Twin Blades | Slow Field, L6 | Temporal Counter, L7 | Time Slash, L8 |
+| Nyra | Energy Gauntlets | Shock Pulse, L10 | Energy Barrier, L11 | Turret Module, L12 |
+
+- Data: `CombatSkills.ts`, `WeaponManager.ts`; behaviour: `SkillSystem.ts`; looks: `characters/WeaponModel.ts`, `effects/SkillEffects.ts`.
+- Each is taught once, by one short hint, when the story reaches its level. Signature abilities (Q) are unchanged.
+- Skills are paced by a cooldown; none costs energy. Nyra's cannot be used yet: she joins in Level 10, which is not built.
+- **Upgrades** (`CombatUpgrades.ts`): seven, one from the first win of each level's teaching fight. They help every weapon,
+  cost nothing, cannot be farmed and are never needed.
+- The weapon models are built in code and their swings are driven by code, not by recorded animation.
+
+## Seals
+
+A required fight closes a wall of magenta light just past its arena (`DoorDef` style `seal`, id `seal:<encounter>`), in both ages.
+Winning opens it. `Game.syncSeals` keeps the seals equal to the state of the fights, also after a reload. In the Past, where some
+enemies do not exist, a hint at the seal says to shift back to the Present.
+
 ## Rules enforced in code (`validateEncounter`, tested)
 
 - No encounters in Levels 1–2.
@@ -91,8 +113,9 @@ the spear goes `sealed → free → claimed`.
 - Rubies are never a reward before Level 12, and never for a mandatory encounter.
 - One-time rewards are saved as `storyFlags["encounter:<id>"]`, so they cannot be farmed.
 - An encounter can never block progress:
-  - enemies have no colliders;
-  - every encounter so far is optional;
+  - every seal opens for good when its fight is won, and a won fight stays won in the save;
+  - every required fight is won in `tests/roads.test.ts` with strikes, steps and jumps only (no skills, no upgrades);
+  - three falls make a fight gentler;
   - moving more than 8 m past the arena ends the fight, which re-arms later.
 
 ## Performance

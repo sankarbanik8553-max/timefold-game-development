@@ -1,4 +1,9 @@
 import type { BoxDef } from '../levels/LevelData';
+import { ROADS } from '../levels/data/roads';
+import { roadLength } from '../levels/road';
+
+/** The guardian waits at the end of the level's road. */
+const FAR = roadLength(ROADS.l6);
 
 /**
  * Data for a Time Spear guardian (ENCOUNTER_DESIGN.md · Guardians). A guardian is
@@ -62,10 +67,10 @@ export const STILLWATER_GUARDIAN: GuardianDef = {
   level: 6,
   levelId: 'ch2-stillwater-vault',
   name: 'Stillwater Guardian',
-  trigger: { x: 95, y: 1.5, w: 9, h: 4 },
-  arena: { minX: 85, maxX: 99.2, groundY: 0 },
-  home: 97.6,
-  spear: { x: 95, y: 0.2 },
+  trigger: { x: 95 + FAR, y: 1.5, w: 9, h: 4 },
+  arena: { minX: 85 + FAR, maxX: 99.2 + FAR, groundY: 0 },
+  home: 97.6 + FAR,
+  spear: { x: 95 + FAR, y: 0.2 },
   leaveDistance: 5,
   halfWidth: 0.8,
   height: 2.5,

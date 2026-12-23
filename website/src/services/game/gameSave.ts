@@ -95,14 +95,15 @@ export function sanitizeSettings(raw: unknown, fromV1 = false): GameSettings {
 }
 
 function sanitizeRecords(v: unknown): Record<string, LevelRecord> {
-  const all = (v && typeof v === 'object' ? v : {}) as Record<string, { best?: unknown; stars?: unknown } | null>;
+  const all = (v && typeof v === 'object' ? v : {}) as Record<string, { best?: unknown; stars?: unknown; route?: unknown } | null>;
   const out: Record<string, LevelRecord> = {};
   for (const { id } of BUILT_GAME_LEVELS) {
     const r = all[id];
     if (!r || typeof r !== 'object') continue;
     const stars = Array.isArray(r.stars) ? r.stars : [];
     out[id] = {
-      best: typeof r.best === 'number' && Number.isFinite(r.best) && r.best > 0 ? r.best : null,
+      // times from before the roads grew longer (no `route`, see ROUTE in the game's SaveData) are not shown
+      best: r.route === 2 && typeof r.best === 'number' && Number.isFinite(r.best) && r.best > 0 ? r.best : null,
       stars: MISSIONS.map((m) => m.id).filter((s) => stars.includes(s)),
     };
   }

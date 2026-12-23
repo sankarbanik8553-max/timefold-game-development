@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -18,13 +20,13 @@ import type { LevelDef } from '../LevelData';
  * Optional: Echo Sight steps to the Sealed Office (secret, relic), a Time Shard above the
  * span in the Past, two memories, a data log on the gallery ledge.
  *
-   5. The loading hall (x 106–141): open floor to the goal. Two optional fights introduce the
+   5. The loading hall (x 106–141): open floor. Two fights that seal the way introduce the
  *      advanced enemies one at a time: a Crystal Stalker, then a Chronari Drone (encounters.ts).
  *
  * No boss: the first named one, the Warden, is Chapter 4.
  * Ground top surface is y = 0.
  */
-export const STILLPOINT: LevelDef = {
+export const STILLPOINT: LevelDef = layRoad({
   id: 'ch3-stillpoint',
   number: 8,
   chapter: 3,
@@ -143,6 +145,9 @@ export const STILLPOINT: LevelDef = {
     { id: 'beam-present', x: 78, y: 8.4, dir: 'down', worksIn: 'present', route: ['p-present'], receiver: { x: 74.8, y: 1.5 }, opens: 'last-door' },
   ],
   doors: [
+    sealDoor('l8-loading-hall', 121.9, 0),
+    sealDoor('l8-loading-dock', 138.95, 0),
+   
     { id: 'gallery-door', x: 46, y: 2.2, w: 1.2, h: 4.4 },
     { id: 'last-door', x: 90, y: 2.2, w: 1.2, h: 4.4 },
   ],
@@ -181,4 +186,4 @@ export const STILLPOINT: LevelDef = {
       lore: { title: 'Chronari Relic · The Patient Cup', text: 'A plain clay cup. Turn it over and the last drop of tea takes a full minute to fall.' },
     },
   ],
-};
+}, ROADS.l8);

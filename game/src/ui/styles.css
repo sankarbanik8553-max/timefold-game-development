@@ -158,7 +158,7 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
   animation: fadeLeft 0.3s ease-out; transition: opacity 0.4s, transform 0.4s; }
 .toast.success { border-left-color: var(--gold); }
 .toast.warn { border-left-color: var(--danger); }
-.toast.out { opacity: 0; transform: translateX(20px); }
+.toast.out { opacity: 0; transform: translateX(10px); }
 .interact-prompt { position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%); background: var(--panel); padding: 6px 12px; border-radius: 8px; border: 1px solid var(--gold-soft); }
 @keyframes fadeUp { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes fadeLeft { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
@@ -552,3 +552,22 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 .complete .best { margin: 0 0 8px; font-size: 13px; color: var(--gold); }
 @media (max-height: 460px) { .complete .stars img { width: 32px; height: 32px; } .complete .stars li span { display: none; }
   .complete .stars ~ .best { margin-bottom: 4px; } .complete:has(.stars) .complete-seal, .complete:has(.stars) .complete-chapter { display: none; } }
+
+/* ---------- Combat skills (Enemy Milestone 5): two more glass buttons once learned, a small key row on desktop */
+.tbtn-skill, .tbtn-guard { display: none; overflow: hidden; color: #fff; border-color: color-mix(in srgb, var(--ab, #7ee8ff) 75%, transparent); }
+.touch-controls.combat .tbtn-skill:not([hidden]), .touch-controls.combat .tbtn-guard:not([hidden]) { display: flex; }
+.tbtn-skill { width: 56px; height: 56px; right: 166px; bottom: 14px; }
+.tbtn-guard { width: 46px; height: 46px; right: 114px; bottom: 145px; }
+.tbtn-skill .ico, .tbtn-guard .ico { width: 54%; height: 54%; }
+.tbtn-skill .tbtn-cd, .tbtn-guard .tbtn-cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(transparent calc(var(--ready, 1) * 360deg), rgba(4, 10, 24, 0.55) 0); }
+.tbtn-attack.charged { border-color: var(--ab, #7ee8ff); box-shadow: 0 0 10px color-mix(in srgb, var(--ab, #7ee8ff) 60%, transparent); }
+.tbtn-attack::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, var(--ab, #7ee8ff) 0, transparent 70%); opacity: calc(var(--held, 0) * 0.9); }
+.hud-skills { display: flex; gap: 10px; }
+.hud-skills:empty { display: none; }
+.hud-skills .sk { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; color: #dffaff; }
+.hud-skills .sk kbd { font-size: 10px; padding: 0 5px; }
+.hud-skills .sk.wait { opacity: calc(0.3 + 0.4 * var(--ready, 0)); }
+.char-weapon { font-size: 11px; line-height: 1.35; color: var(--c); }
+.char-weapon span { display: block; color: var(--muted); }

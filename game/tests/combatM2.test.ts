@@ -11,6 +11,7 @@ import { DROWNED_CAUSEWAY } from '../src/levels/data/drownedCauseway';
 import { PRISM_ROAD } from '../src/levels/data/prismRoad';
 import { STILLWATER_VAULT } from '../src/levels/data/stillwaterVault';
 import { FIXED_DT } from '../src/config/physics';
+import { sealId } from '../src/levels/road';
 import type { LevelDef } from '../src/levels/LevelData';
 import { Sim } from './helpers/sim';
 
@@ -181,15 +182,17 @@ describe('Levels 4–6 encounters', () => {
 
   it('every encounter is valid for its level; basic enemies only, introduced in order', () => {
     for (const e of ENCOUNTERS) expect(validateEncounter(e, campaignLevel(e.level)!), e.id).toEqual([]);
-    expect(encountersForLevel(HEARTWOOD.id).flatMap((e) => e.spawns.map((s) => s.enemy))).toEqual(['thornCrawler', 'thornCrawler']);
-    expect(encountersForLevel(DROWNED_CAUSEWAY.id).flatMap((e) => e.spawns.map((s) => s.enemy))).toEqual(['echoWisp', 'echoWisp']);
-    expect(encountersForLevel(STILLWATER_VAULT.id).flatMap((e) => e.spawns.map((s) => s.enemy)).sort()).toEqual(['echoWisp', 'thornCrawler']);
+    // each level's first fight is the one that teaches its new enemy
+    const first = (l: LevelDef) => encountersForLevel(l.id)[0].spawns.map((s) => s.enemy).sort();
+    expect(first(HEARTWOOD)).toEqual(['thornCrawler', 'thornCrawler']);
+    expect(first(DROWNED_CAUSEWAY)).toEqual(['echoWisp', 'echoWisp']);
+    expect(first(STILLWATER_VAULT)).toEqual(['echoWisp', 'thornCrawler']);
   });
 
-  it('all are optional, give no Rubies, and teach their enemy with a hint', () => {
+  it('all hold the road, give no Rubies, and teach their enemy with a hint', () => {
     for (const e of [HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT]) {
-      expect(e.required).toBe(false);
-      expect(e.reward.kind).toBe('none');
+      expect(e.required).toBe(true);
+      expect(e.reward.kind).toBe('upgrade');
       expect(e.hint?.keyboard.length).toBeGreaterThan(20);
       expect(e.hint?.touch.length).toBeGreaterThan(20);
     }
@@ -206,10 +209,10 @@ describe('Levels 4–6 encounters', () => {
 
   /**
    * The real level and the real player physics with the combat manager stepped
-   * together: the player runs from before the arena straight through the active fight
-   * to the goal without attacking. Nothing blocks the route.
+   * together: the player runs and jumps at the active fight without attacking, and must
+   * not get past it (roads.test.ts wins the same fights and walks on).
    */
-  async function runThrough(level: LevelDef, def: EncounterDef, startX: number, autoJump: boolean) {
+  async function runAt(level: LevelDef, def: EncounterDef, startX: number, autoJump: boolean) {
     const s = await Sim.create(level);
     s.level.mech.restore(null);
     const cm = new CombatManager(level, encountersForLevel(level.id));
@@ -218,7 +221,10 @@ describe('Levels 4–6 encounters', () => {
     const orig = s.step.bind(s);
     s.step = (n = 1) => {
       for (let i = 0; i < n; i++) {
+        s.player.bodies = cm.bodies();
         orig(1);
+        for (const d of cm.encounters.defs) s.level.mech.setSeal(sealId(d.id), cm.encounters.sealed(d.id));
+        cm.vitality.heal();
         const p = s.pos;
         log.push(...cm.update(FIXED_DT, {
           attackPressed: false,
@@ -234,25 +240,22 @@ describe('Levels 4–6 encounters', () => {
     s.run(1, (p) => p.x >= enter, 3);
     s.step(Math.round(4 / FIXED_DT));
     const spawned = log.filter((e) => e.type === 'spawned').length;
-    const reached = s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 20, autoJump);
-    return { log, spawned, reached };
+    const past = s.run(1, (p) => p.x > def.arena.maxX + 1, 12, autoJump);
+    return { log, spawned, past };
   }
 
-  it('Level 4: the Thorn Crawlers appear, and the player walks past them to the goal', async () => {
-    const r = await runThrough(HEARTWOOD, HEARTWOOD_FOREST_EDGE, 99.5, true);
+  it('Level 4: the Thorn Crawlers appear, and hold the road', async () => {
+    const r = await runAt(HEARTWOOD, HEARTWOOD_FOREST_EDGE, 99.5, true);
     expect(r.log.some((e) => e.type === 'started')).toBe(true);
     expect(r.spawned).toBe(2);
-    expect(r.reached).toBe(true);
-    expect(r.log.some((e) => e.type === 'playerDown')).toBe(false);
+    expect(r.past).toBe(false);
   });
 
-  it('Level 5: the Echo Wisps appear, and the player climbs on to the goal', async () => {
-    const r = await runThrough(DROWNED_CAUSEWAY, CAUSEWAY_COURT, 64.5, true);
+  it('Level 5: the Echo Wisps appear, and hold the road', async () => {
+    const r = await runAt(DROWNED_CAUSEWAY, CAUSEWAY_COURT, 64.5, true);
     expect(r.log.some((e) => e.type === 'started')).toBe(true);
     expect(r.spawned).toBe(2);
-    expect(r.reached).toBe(true);
-    expect(r.log.some((e) => e.type === 'playerDown')).toBe(false);
-    expect(r.log.some((e) => e.type === 'abandoned')).toBe(true); // left behind past the colonnade
+    expect(r.past).toBe(false);
   });
 
   it('Level 7: never more than two at once; the third comes when one falls', () => {
@@ -277,19 +280,17 @@ describe('Levels 4–6 encounters', () => {
     expect(most).toBe(2);
   });
 
-  it('Level 7: the player runs on to the goal', async () => {
-    const r = await runThrough(PRISM_ROAD, PRISM_ROAD_CROSSING, 72, true);
+  it('Level 7: the crossing holds the road', async () => {
+    const r = await runAt(PRISM_ROAD, PRISM_ROAD_CROSSING, 72, true);
     expect(r.log.some((e) => e.type === 'started')).toBe(true);
     expect(r.spawned).toBe(2); // two at a time; the third waits for a free place
-    expect(r.reached).toBe(true);
-    expect(r.log.some((e) => e.type === 'playerDown')).toBe(false);
+    expect(r.past).toBe(false);
   });
 
-  it('Level 6: the mixed group appears, and the player runs on to the goal', async () => {
-    const r = await runThrough(STILLWATER_VAULT, VAULT_EXIT, 79.6, true);
+  it('Level 6: the mixed group appears, and holds the road', async () => {
+    const r = await runAt(STILLWATER_VAULT, VAULT_EXIT, 79.6, true);
     expect(r.log.some((e) => e.type === 'started')).toBe(true);
     expect(r.spawned).toBe(2);
-    expect(r.reached).toBe(true);
-    expect(r.log.some((e) => e.type === 'playerDown')).toBe(false);
+    expect(r.past).toBe(false);
   });
 });

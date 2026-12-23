@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROADS } from '../src/levels/data/roads';
 import { Sim } from './helpers/sim';
 import { DROWNED_CAUSEWAY } from '../src/levels/data/drownedCauseway';
 import { STILLWATER_VAULT } from '../src/levels/data/stillwaterVault';
@@ -129,6 +130,7 @@ describe('Level 5 · The Drowned Causeway', () => {
   it('the temple steps reach the goal', async () => {
     const s = await sim(L);
     place(s, 92);
+    expect(s.travelRoad(ROADS.l5)).toBe('crossed');
     expect(s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 4)).toBe(true);
   });
 });
@@ -274,6 +276,7 @@ describe('Level 6 · The Stillwater Vault (chapter finale)', () => {
   it('reaches the goal', async () => {
     const s = await sim(L);
     place(s, 88);
+    expect(s.travelRoad(ROADS.l6)).toBe('crossed');
     expect(s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 4)).toBe(true);
   });
 });

@@ -1,6 +1,9 @@
 import { MISSIONS, type MissionOutcome } from '../progression/missions';
 import { goToLobby, openedFromLobby } from '../platform/native';
 import { wordingFor } from './device';
+import { skillsOf } from '../combat/CombatSkills';
+import { UPGRADES, type UpgradeId } from '../combat/CombatUpgrades';
+import { WEAPONS } from '../combat/WeaponManager';
 import { CHARACTERS, CHARACTER_ORDER, type CharacterId } from '../config/characters';
 import { ABILITIES } from '../config/abilities';
 import type { Settings } from '../save/SaveData';
@@ -37,6 +40,8 @@ const ABILITY_HUD: Record<CharacterId, { ready: string; active: string; color: s
   nyra: { ready: 'SPARK', active: 'SPARK', color: '#ffa53a', name: 'Technology Manipulation' },
 };
 
+const learnedSkills = (id: CharacterId, reached: number): string => skillsOf(id).filter((k) => k.unlockLevel <= reached).map((k) => k.name).join(' · ');
+
 export interface CharacterSelectInfo {
   unlocked: CharacterId[];
   /** Companions lent for a preview session (shown with a "Trial" tag). */
@@ -45,6 +50,8 @@ export interface CharacterSelectInfo {
   atCheckpoint: boolean;
   switchesLeft: number;
   maxSwitches: number;
+  /** Weapons, learned skills and upgrades (levels with fights only). */
+  combat?: { reached: number; upgrades: UpgradeId[] };
 }
 
 export interface MenuMode {
@@ -230,9 +237,9 @@ export class UI {
         <label class="row">Past Self (the echo of your best run) <input type="checkbox" data-s="pastSelf"></label>
         <label class="row">Reduce Motion (accessibility) <input type="checkbox" data-s="reduceMotion"></label>
         <div class="controls-ref">
-          <b>Keyboard</b> A/D or ←/→ move · Space jump · T or Shift Time Shift · E interact · Q ability · F or J strike · C characters · Esc pause<br>
-          <b>Controller</b> Stick/D-pad move · A jump · RB/RT Time Shift · X interact · Y ability · B strike · LB characters · Start pause<br>
-          <b>Touch</b> left side move · ⤒ jump · ⟳ Time Shift · hand button interact · blade button strike · eye button ability · people button characters
+          <b>Keyboard</b> A/D or ←/→ move · Space jump · T or Shift Time Shift · E interact · Q ability · F or J strike (hold: heavy skill) · R or K combat skill · G or L guard · C characters · Esc pause<br>
+          <b>Controller</b> Stick/D-pad move · A jump · RB/RT Time Shift · X interact · Y ability · B strike (hold: heavy skill) · D-pad up combat skill · LT guard · LB characters · Start pause<br>
+          <b>Touch</b> left side move · ⤒ jump · ⟳ Time Shift · hand button interact · blade button strike (hold: heavy skill) · spark button combat skill · shield button guard · eye button ability · people button characters
         </div>
         <div class="note">Graphics changes apply when the level is next loaded.</div>
         <button class="btn btn-primary" data-s="close">Done</button>
@@ -322,6 +329,14 @@ export class UI {
     this.hint.textContent = wordingFor(text, this.touch);
     this.hint.classList.remove('hidden');
     this.hintTimer = seconds;
+  }
+  /** The hint on screen right now ('' when none, or when a story card has the place). */
+  get hintText(): string {
+    return this.hint.classList.contains('hidden') ? '' : this.hint.textContent ?? '';
+  }
+  /** Nothing is being read: a new hint would not push another away. */
+  get quiet(): boolean {
+    return this.hint.classList.contains('hidden') && this.lore.classList.contains('hidden');
   }
   /** Show the interact prompt with a context label, or hide it with null. */
   showInteract(label: string | null): void {
@@ -488,10 +503,12 @@ export class UI {
               <div class="char-name">${c.name}</div>
               <div class="char-title">${c.title}</div>
               <div class="char-ab">${c.abilities.map((a) => ABILITIES[a].name).join(' · ')}</div>
+              ${info.combat ? `<div class="char-weapon">${WEAPONS[id].name}<span>${learnedSkills(id, info.combat.reached) || 'No combat skills yet'}</span></div>` : ''}
               <div class="char-unlock">${state}</div>
             </button>`;
           }).join('')}
         </div>
+        ${info.combat?.upgrades.length ? `<p class="muted char-upgrades">Upgrades for every weapon: ${info.combat.upgrades.map((u) => UPGRADES[u].name).join(' · ')}</p>` : ''}
         <p class="muted char-msg" role="status">${msg}</p>
         <button class="btn btn-primary" data-x="close">Close</button>
       </div>`;

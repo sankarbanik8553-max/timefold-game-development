@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -20,7 +22,7 @@ import type { LevelDef } from '../LevelData';
  * relic, data log, Time Shard on the Past bridge, two Echo Sight memories.
  * Ground top surface is y = 0. Water fills the chasms in the Present.
  */
-export const DROWNED_CAUSEWAY: LevelDef = {
+export const DROWNED_CAUSEWAY: LevelDef = layRoad({
   id: 'ch2-drowned-causeway',
   number: 5,
   chapter: 2,
@@ -124,7 +126,9 @@ export const DROWNED_CAUSEWAY: LevelDef = {
     },
   ],
   puzzles: [{ id: 'tide-seal', order: ['tide-sun', 'tide-moon'], opens: 'tide-door', objective: 3 }],
-  doors: [{ id: 'tide-door', x: 46, y: 2.2, w: 1.2, h: 4.4 }],
+  doors: [
+    sealDoor('l5-flooded-court', 79.75, 0),
+   { id: 'tide-door', x: 46, y: 2.2, w: 1.2, h: 4.4 }],
   unstables: [
     // the temporal chamber floor: three anomaly stones over the flood (52 → 61)
     { id: 'chamber-1', x: 53.5, y: -0.2, w: 3.0, h: 0.4, stableIn: 'past', offset: 0 },
@@ -160,4 +164,4 @@ export const DROWNED_CAUSEWAY: LevelDef = {
       lore: { title: 'Data Log · Containment Note', text: '"Subject K remains inside the stasis field after the cascade. He is alive. He is not aging. We cannot reach him and we cannot switch it off. The Director has ordered the temple sealed."' },
     },
   ],
-};
+}, ROADS.l5);

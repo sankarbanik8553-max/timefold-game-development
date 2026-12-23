@@ -282,3 +282,12 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
 - From Free Fire: missions, ranks and a clear results screen. Left out on purpose: battle royale, currencies, crates and paid rolls.
 - The echo was first drawn with added light and went pale green over grass; it is plain translucent cyan (gold in the Past) now.
 - On an 800×360 phone the results hid the time behind the buttons; the seal and chapter line give way to the stars there.
+
+## 2026-12-23 — Milestone 5, new music, longer roads and enemies that hold them
+- Weapons and skills: first swings pointed the blade backwards; the weapon is now aimed along the swing. The guard button covered
+  first the hint, then the toasts on small phones; it now sits above the blade button, below the toasts.
+- Roads are laid by cutting each level open on flat ground (`layRoad`), so no puzzle coordinate had to be edited.
+- The robot player in `tests/roads.test.ts` first won every fight without a scratch: strikes cancelled every attack. From Level 4 a
+  begun attack can no longer be cancelled, and enemies recover sooner.
+- A scaled Chronari Drone locked its aim too close to the shot; its wind-up now always leaves the full lock time to dodge.
+- Tests that asserted "fights are optional" were rewritten to assert the new rule: the fight cannot be run past, and can be won.

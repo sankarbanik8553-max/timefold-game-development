@@ -20,7 +20,6 @@ export interface TriggerHits {
 interface CheckpointVisual {
   trigger: TriggerDef;
   crystal: THREE.Mesh;
-  light: THREE.PointLight;
   active: boolean;
 }
 
@@ -33,6 +32,8 @@ export class LevelRuntime {
   readonly echoRoot = new THREE.Group();
   readonly temporal: TemporalObject[] = [];
   private checkpoints: CheckpointVisual[] = [];
+  /** Every light costs time on every pixel, so all waystones share two: the ones nearest the player glow. */
+  private glow: THREE.PointLight[] = [];
   private goalGroup = new THREE.Group();
   private goalRing: THREE.Mesh;
   private goalCore: THREE.Mesh;
@@ -94,11 +95,11 @@ export class LevelRuntime {
       stone.castShadow = true;
       const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this.crystalOff);
       crystal.position.set(sx, groundY + 1.4, -1.2);
-      const light = new THREE.PointLight(0x22d3ee, 0, 4, 2);
-      light.position.copy(crystal.position);
-      this.root.add(stone, crystal, light);
-      this.checkpoints.push({ trigger: t, crystal, light, active: false });
+      this.root.add(stone, crystal);
+      this.checkpoints.push({ trigger: t, crystal, active: false });
     }
+    this.glow = this.checkpoints.slice(0, 2).map(() => new THREE.PointLight(0x22d3ee, 0, 4, 2));
+    if (this.glow.length) this.root.add(...this.glow);
 
     // --- Goal: Time Shrine — floating rings around a core of light
     const goal = def.triggers.find((t) => t.kind === 'goal');
@@ -155,7 +156,6 @@ export class LevelRuntime {
         if (cp && !cp.active) {
           cp.active = true;
           cp.crystal.material = this.crystalOn;
-          cp.light.intensity = 3;
           out.checkpoint = t;
         }
       } else if (t.kind === 'goal') {
@@ -184,7 +184,6 @@ export class LevelRuntime {
     for (const c of this.checkpoints) {
       c.active = false;
       c.crystal.material = this.crystalOff;
-      c.light.intensity = 0;
     }
   }
 
@@ -203,7 +202,6 @@ export class LevelRuntime {
       if (c.trigger.id === upTo) {
         c.active = true;
         c.crystal.material = this.crystalOn;
-        c.light.intensity = 3;
       }
     }
   }
@@ -212,7 +210,24 @@ export class LevelRuntime {
     return this.def.triggers.find((t) => t.id === id);
   }
 
-  update(dt: number, time: number): void {
+  private placeGlow(x: number): void {
+    if (!this.glow.length) return;
+    const [a, b] = this.glow;
+    let n1: CheckpointVisual | null = null, n2: CheckpointVisual | null = null;
+    const far = (c: CheckpointVisual | null) => (c ? Math.abs(c.trigger.x - x) : Infinity);
+    for (const c of this.checkpoints) {
+      if (far(c) < far(n1)) { n2 = n1; n1 = c; } else if (far(c) < far(n2)) n2 = c;
+    }
+    for (const [light, c] of [[a, n1], [b, n2]] as const) {
+      if (!light || !c) continue;
+      light.position.copy(c.crystal.position);
+      light.intensity = c.active ? 3 : 0;
+    }
+  }
+
+  /** `x`: where the player is. */
+  update(dt: number, time: number, x = 0): void {
+    this.placeGlow(x);
     for (const t of this.temporal) t.update(dt);
     this.mech.update(dt, time);
     this.goalRing.rotation.x = time * 0.6;

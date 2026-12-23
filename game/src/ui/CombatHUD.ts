@@ -1,3 +1,5 @@
+import { ICONS } from './icons';
+
 /**
  * Combat HUD — only what a fight needs (COMBAT_SYSTEM.md · UI):
  *  - the player's vitality (pips), shown only in levels with encounters,
@@ -26,6 +28,7 @@ export class CombatHUD {
     this.root.innerHTML = `
       <div class="hud-vitality panel" role="meter" aria-label="Vitality" aria-valuemin="0" aria-valuemax="${max}">
         <span class="vit-label">VITALITY</span><span class="vit-pips"></span>
+        <span class="hud-skills"></span>
       </div>
       <div class="hud-encounter panel hidden" aria-live="polite">
         <span class="enc-name"></span><span class="enc-goal"></span><span class="enc-left"></span>
@@ -92,6 +95,25 @@ export class CombatHUD {
     });
     bars.setAttribute('aria-valuemax', String(g.phases * g.maxHp));
     bars.setAttribute('aria-valuenow', String((g.phases - g.phase - 1) * g.maxHp + g.hp));
+  }
+
+  /** Keyboard and controller: the learned skills with their keys, dimmed while they recharge. On touch the buttons show this. */
+  setSkills(skills: readonly { slot: 'skill' | 'guard' | 'power'; name: string; ready: number }[], touch: boolean): void {
+    const box = this.root.querySelector<HTMLElement>('.hud-skills')!;
+    const key = touch ? '' : skills.map((k) => k.name).join('|');
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      const label = { skill: ['R', ICONS.skill], guard: ['G', ICONS.guard], power: ['hold F', ICONS.attack] };
+      box.innerHTML = touch ? '' : skills.map((k) => `<span class="sk" title="${k.name}">${label[k.slot][1]}<kbd>${label[k.slot][0]}</kbd></span>`).join('');
+    }
+    if (!touch) skills.forEach((k, i) => {
+      const el = box.children[i] as HTMLElement;
+      const v = k.ready.toFixed(2);
+      if (el.dataset.v === v) return;
+      el.dataset.v = v;
+      el.style.setProperty('--ready', v);
+      el.classList.toggle('wait', k.ready < 1);
+    });
   }
 
   get guardianText(): string {

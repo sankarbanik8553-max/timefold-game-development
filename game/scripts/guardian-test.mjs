@@ -24,6 +24,8 @@ await new Promise((res, rej) => {
   const t = setTimeout(() => rej(new Error('preview server did not start')), 60000);
   server.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) { clearTimeout(t); res(); } });
 });
+/** The guardian stands at the end of the level's road. */
+let FAR = 0;
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok });
@@ -86,7 +88,7 @@ const startBot = () => page.evaluate(() => {
     const wave = g.waves.some((w) => w.era === era && Math.abs(w.x - p.x) < 2.4);
     let go = 0, hit = false, shift = false;
     if (g.state === 'asleep') go = 1;
-    else if (g.state === 'windup' && g.attack !== 'wave' && Math.abs(d) < 3.4) go = p.x < 86.5 ? 1 : p.x > 98.4 ? -1 : -Math.sign(d);
+    else if (g.state === 'windup' && g.attack !== 'wave' && Math.abs(d) < 3.4) go = p.x < 86.5 + T.roadLength() ? 1 : p.x > 98.4 + T.roadLength() ? -1 : -Math.sign(d);
     else if (g.state === 'open' && !wave) {
       if (g.warded) shift = tick % 2 === 0;
       else if (Math.abs(d) > 1.3) go = Math.sign(d);
@@ -103,17 +105,18 @@ const startBot = () => page.evaluate(() => {
 try {
   // ------------------------------------------------------------- desktop, keyboard
   await open();
+  FAR = await tf('roadLength()');
   let g = await G();
   check('Level 6 has a sleeping guardian and a sealed Time Spear', g?.state === 'asleep' && g.spear === 'sealed', JSON.stringify(g));
-  await tf('teleport(82.4, 1)'); // waystone
+  await tf(`teleport(${83.6 + FAR}, 1)`); // waystone
   await sleep(900);
-  await tf('teleport(91.2, 1)');
+  await tf(`teleport(${91.2 + FAR}, 1)`);
   const woke = await until(async () => { const s = (await G()).state; return s !== 'asleep' ? s : null; }, 20000);
   check('Reaching the shrine finds the spear', Boolean(woke), woke);
   await shot('guardian-01-spear-found');
   const p1 = await until(async () => { const s = await tf('combat()'); return s.guardianHud && s.guardian.state === 'approach' ? s : null; }, 40000);
   check('The guardian wakes; the readout names it and its phase', /Stillwater Guardian/.test(p1?.guardianHud ?? '') && /Phase 1\/3/.test(p1.guardianHud), p1?.guardianHud);
-  await tf('teleport(95, 1.1)');
+  await tf(`teleport(${95 + FAR}, 1.1)`);
   await sleep(700);
   check('Standing at the goal does not complete the level while the spear is sealed', (await tf('state()')) === 'playing' && !(await page.locator('.interact-prompt').isVisible()));
   await startBot();
@@ -130,7 +133,7 @@ try {
   check('All three phases are fought and shown', Object.keys(bot.seen).length === 3, Object.values(bot.seen).join(' / '));
   check('Real key presses defeat the guardian; the Time Spear is free', c.guardian.spear === 'free', `falls ${c.guardian.falls}, swings ${c.swings}, shifts ${bot.shifts}, hp ${c.hp}, ${Math.round((Date.now() - start) / 1000)} s`);
   check('The readout is gone after the fight', (await tf('combat()')).guardianHud === '');
-  await tf('teleport(82.4, 1)');
+  await tf(`teleport(${83.6 + FAR}, 1)`);
   await sleep(600);
   check('The level is still open: the win alone does not finish it', (await tf('state()')) === 'playing');
 
@@ -138,7 +141,7 @@ try {
   await open('resume');
   g = await G();
   check('Resuming after the win keeps the spear free', g.spear === 'free' && g.state === 'fallen', JSON.stringify(await tf('progress()')));
-  await tf('teleport(94.6, 1.1)');
+  await tf(`teleport(${94.6 + FAR}, 1.1)`);
   const prompt = await until(async () => { const l = page.locator('.interact-prompt'); return (await l.isVisible()) ? l.innerText() : null; }, 20000);
   check('The prompt offers the spear', /Take the Time Spear/.test(prompt ?? ''), prompt);
   await sleep(1200);
@@ -158,7 +161,7 @@ try {
   page = await ctx.newPage();
   watch(page);
   await open();
-  await tf('teleport(91.4, 1)');
+  await tf(`teleport(${91.4 + FAR}, 1)`);
   const hud = await until(async () => ((await tf('combat()')).guardianHud ? page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); const b = e?.getBoundingClientRect(); return b && b.width ? { l: b.left, r: b.right, t: b.top, b: b.bottom } : null; };
     return { w: innerWidth, h: innerHeight, gd: r('.hud-guardian'), vit: r('.hud-vitality'), core: r('.hud-core'), hint: r('.hint:not(.hidden)'), hintText: document.querySelector('.hint')?.textContent };

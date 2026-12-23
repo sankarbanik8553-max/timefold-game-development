@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -29,7 +31,7 @@ import type { LevelDef } from '../LevelData';
  * two Echo Sight memories.
  * Ground top surface is y = 0.
  */
-export const HEARTWOOD: LevelDef = {
+export const HEARTWOOD: LevelDef = layRoad({
   id: 'ch1-heartwood',
   number: 4,
   chapter: 1,
@@ -167,6 +169,8 @@ export const HEARTWOOD: LevelDef = {
   ],
   puzzles: [{ id: 'heart-seal', order: ['root-sun', 'root-moon', 'root-star'], opens: 'heart-door', objective: 4 }],
   doors: [
+    sealDoor('l4-forest-edge', 115.1, 0),
+   
     { id: 'star-door', x: 50, y: 2.2, w: 1.2, h: 4.4 },
     { id: 'heart-door', x: 60, y: 2.2, w: 1.2, h: 4.4 },
   ],
@@ -201,4 +205,4 @@ export const HEARTWOOD: LevelDef = {
       lore: { title: 'Time Shard', text: 'Torn loose by the Fracture and caught at the rift\'s edge, humming in two eras at once.' },
     },
   ],
-};
+}, ROADS.l4);

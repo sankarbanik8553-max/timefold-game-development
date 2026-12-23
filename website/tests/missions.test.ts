@@ -15,11 +15,12 @@ describe('missions', () => {
   });
   it('reads records from the save and drops anything malformed', () => {
     const v = sanitizeView({ version: 2, records: {
-      'ch1-waking-grove': { best: 61.25, stars: ['racer', 'explorer', 'explorer', 'gold'] },
-      'proto-forest-gate': { best: -3, stars: 'all' }, 'ch1-thornwood': null, 'not-a-level': { best: 1, stars: ['racer'] },
+      'ch1-waking-grove': { best: 61.25, route: 2, stars: ['racer', 'explorer', 'explorer', 'gold'] },
+      'proto-forest-gate': { best: -3, stars: 'all' }, 'ch1-thornwood': null, 'ch1-heartwood': { best: 40, stars: ['unbroken'] }, 'not-a-level': { best: 1, stars: ['racer'] },
     } });
-    expect(v.records).toEqual({ 'ch1-waking-grove': { best: 61.25, stars: ['explorer', 'racer'] }, 'proto-forest-gate': { best: null, stars: [] } });
-    expect(starCount(v.records)).toBe(2);
+    expect(v.records).toEqual({ 'ch1-waking-grove': { best: 61.25, stars: ['explorer', 'racer'] }, 'proto-forest-gate': { best: null, stars: [] },
+      'ch1-heartwood': { best: null, stars: ['unbroken'] } });
+    expect(starCount(v.records)).toBe(3);
     expect(sanitizeView({ version: 2 }).records).toEqual({});
   });
   it('keeps the Past Self setting', () => {

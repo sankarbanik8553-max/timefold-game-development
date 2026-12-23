@@ -19,6 +19,23 @@ Source of truth in code: `src/enemies/EnemyConfig.ts` (stats), `src/enemies/Enem
 Bosses (data only, `src/combat/BossManager.ts`; none can be spawned yet): Warden (Ch 4),
 Echo Guardian (Ch 5), Collapsed Core (Ch 7), The Keeper (Ch 8).
 
+An earlier tier may appear beside the current one (Level 8 mixes basic and advanced enemies), never a later one.
+
+## Threat: how the same enemy grows (`src/enemies/threat.ts`)
+
+| Per level after Level 3 | Effect |
+|---|---|
+| Speed | 20 % faster chase than the creature's base in Level 3, then 5 % more per level; never faster than the player |
+| Attack pace | half the base wait between attacks in Level 3, shorter in every later level |
+| Wind-up | about 15 % shorter, but never under 0.5 s, so every attack can be read |
+| Health | +1 on the first level after an enemy's debut, then +1 every second level |
+| From Level 4 | a strike no longer cancels an attack that has begun |
+| From Level 5 | two may attack at the same moment |
+| From Level 7 | Thorn Crawler and Crystal Stalker hit for 2 |
+
+After three falls in the same fight, its enemies come back in their plain form, so nobody is stuck behind a seal.
+The numbers were tuned with a simulated player, not a person.
+
 ## Shadowling — implemented (Milestone 1)
 
 *A knot of the Fracture's shadow that only exists in the Present. In the Past it is an empty
@@ -41,9 +58,9 @@ outline: the shadow has not happened yet.*
 - **States**: Idle → Patrol → Detect (a gold diamond spins above it) → Chase → PrepareAttack
   (telegraph) → Attack → Recover → Chase…; Stagger and Defeated can be reached from any living state.
 - **Fair play**:
-  - only one enemy attacks at a time (attack token);
+  - only one enemy attacks at a time in Levels 3–4, two from Level 5 (attack tokens);
   - it never walks off ledges or through walls and doors (ground probe from the level's own blocks);
-  - it has no collider, so it never blocks the route;
+  - its body stops the player's stride, but never pushes: it can be jumped, and walking away always works;
   - Kael's slow field slows it to 35 %.
 
 ## Thorn Crawler — implemented (Milestone 2)

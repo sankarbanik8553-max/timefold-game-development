@@ -98,7 +98,7 @@ async function size(S) {
     }
     await page.evaluate(() => window.__timefold.start('play'));
     await look('play');
-    await page.evaluate(() => window.__timefold.teleport(91.3, 1));
+    await page.evaluate(() => window.__timefold.teleport(91.3 + window.__timefold.roadLength(), 1));
     await page.waitForFunction(() => /core opens gold/.test(document.querySelector('.hint')?.textContent ?? ''), null, { timeout: 90000 });
     await look('guardian');
     if (S.touch) await page.locator('[data-action="pause"]').tap(); else await page.keyboard.press('Escape');

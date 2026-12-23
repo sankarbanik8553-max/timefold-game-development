@@ -25,7 +25,7 @@ Earlier checks (map, characters, sounds) are unchanged except where the layout c
 no completed/current/locked without progress); 6/50 counter; region panel + URL + map focus;
 level panel (built and unbuilt — unbuilt never claims to be playable); panel Back and browser Back;
 zoom buttons, drag, wheel; drag does not select; every nav route; Coming Soon pages for
-Progress, Lore, Archives; Chapters shows 8 cards and links to the map; sound off by default,
+Progress, Lore, Archives; Chapters shows 8 cards and links to the map; sound on by default,
 saved, survives reload, nav toggle; all 7 audio files served; no console errors or failed requests;
 mobile: no horizontal overflow, 6 nav items, menu hidden until the menu button opens the drawer (Settings on top), choosing an item navigates and closes it, tap region, tap level, markers ≥ 22 px.
 Characters: 9 cards; defaults to Aaron (owned); filter counts 9/1/8/1/2/1/1/4; selecting updates

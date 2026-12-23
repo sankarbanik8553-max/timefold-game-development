@@ -49,7 +49,7 @@ const walk = async (seconds) => {
   await page.keyboard.up('KeyD');
 };
 const finish = async () => {
-  await tf('teleport(88.6, 4.6)');
+  await tf(`teleport(${(await tf('goal()')) - 1.4}, 4.6)`);
   await page.keyboard.down('KeyD');
   const ok = await until("window.__timefold.state() === 'complete'");
   await page.keyboard.up('KeyD');

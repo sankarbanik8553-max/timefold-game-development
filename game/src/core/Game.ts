@@ -50,8 +50,15 @@ import { chapterForLevel } from '../config/levels';
 import type { CollectibleKind } from '../levels/LevelData';
 import { ABILITIES, TEMPORAL_FIELD } from '../config/abilities';
 import type { AbilityPhase } from '../ui/UI';
+import { lessonFlag, lessonText, pendingLessons, storyReached, type SkillId } from '../combat/CombatSkills';
+import { earnedUpgrades, UPGRADES } from '../combat/CombatUpgrades';
+import { weaponFor } from '../combat/WeaponManager';
+import { roadLength, sealId } from '../levels/road';
+import { ROADS } from '../levels/data/roads';
+import { HOLD_TIME } from '../combat/SkillSystem';
+import { SkillEffects } from '../effects/SkillEffects';
 import { CombatManager, type CombatEvent, type CombatSnapshot } from '../combat/CombatManager';
-import { encountersForLevel } from '../levels/data/encounters';
+import { encountersForLevel, encounterUpgrade } from '../levels/data/encounters';
 import { Device } from '../ui/device';
 import { guardianForLevel } from '../bosses/GuardianConfig';
 import { GuardianView } from '../bosses/GuardianView';
@@ -75,6 +82,11 @@ const PORTRAIT_QUERY = '(orientation: portrait)';
 type StartMode = AutoStart['mode'];
 
 export interface DebugHandle {
+  /** Tests that watch one enemy for a long time keep the player standing with this. */
+  heal(): void;
+  /** Where the goal is, and how long the level's road is. */
+  goal(): number;
+  roadLength(): number;
   /** Dev inspection only: the live scene. */
   scene: () => THREE.Scene;
   camera: () => THREE.Camera;
@@ -183,6 +195,10 @@ export class Game {
   private enemyViews!: EnemyViews;
   private combatFx!: CombatEffects;
   private combatHud!: CombatHUD;
+  private skillFx!: SkillEffects;
+  /** The skill lesson on screen, and seconds until the next may come. */
+  private lesson: { id: SkillId; text: string; shown: number } | null = null;
+  private lessonWait = 0;
   /** ?noadapt disables adaptive quality (for reproducible screenshots in software rendering). */
   private readonly noAdapt = new URLSearchParams(location.search).has('noadapt');
 
@@ -297,6 +313,7 @@ export class Game {
     this.postViews = this.combat.posts.map((d) => new ControlPostView(d));
     for (const v of this.postViews) this.scene.add(v.root);
     this.combatFx = new CombatEffects(this.scene);
+    this.skillFx = new SkillEffects(this.scene);
     this.ui = new UI(this.container, s, {
       onNewGame: () => void this.newGame(),
       onContinue: () => this.continueGame(),
@@ -588,7 +605,7 @@ export class Game {
     this.player.render(this.state === 'playing' ? dt : 0, alpha);
     this.time.update(this.state === 'playing' ? dt : 0);
     this.updateEraVisuals();
-    this.level.update(this.state === 'paused' ? 0 : dt, this.elapsed);
+    this.level.update(this.state === 'paused' ? 0 : dt, this.elapsed, this.player.renderPosition.x);
     this.env.update(this.elapsed, this.player.renderPosition, this.cam.camera.position);
     this.ui.update(dt);
     const who = this.roster.active;
@@ -638,6 +655,7 @@ export class Game {
     // moving / unstable platforms first, so a rider moves with the platform
     const p0 = this.player.position;
     const carry = this.level.mech.stepPlatforms(dt, p0.x, p0.y, this.player.move.vy);
+    this.player.bodies = this.combat.enabled ? this.combat.bodies() : [];
     this.player.fixedUpdate(dt, inp, carry);
     this.physics.step();
     this.levelTime += dt;
@@ -656,11 +674,16 @@ export class Game {
     if (this.combat.enabled) {
       const events = this.combat.update(dt, {
         attackPressed: inp.pressed('attack'),
+        attackHeld: inp.held('attack'),
+        skillPressed: inp.pressed('skill'),
+        guardPressed: inp.pressed('guard'),
         player: { x: p.x, y: p.y, facing: this.player.facing, character: this.roster.active, era: this.time.era },
         field: this.field.active ? { active: true, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius } : null,
         echoSight: this.echo.active,
       });
       if (this.handleCombat(events)) return;
+      this.syncSeals();
+      this.teachSkills(dt);
     }
 
     // Echo Sight: tick, then let mechanisms reveal/solidify (never inside Aaron)
@@ -1135,10 +1158,53 @@ export class Game {
     this.combat.startLevel(resumed ? claimed : [], freed);
     if (g && !resumed) delete this.save.data.storyFlags[guardianFlag(g.def.id)]; // a new run wakes it again
     this.claiming = 0;
+    this.syncSeals();
+    this.combat.reached = storyReached(this.levelDef.number, this.save.data.completedLevels);
+    this.refreshUpgrades();
+    this.player.setArmed(this.combat.enabled);
+    this.lesson = null;
+    this.lessonWait = 3;
     this.combatFx.clearWarnings();
     this.combatHud.hideEncounter();
     this.combatHud.setVisible(this.combat.enabled);
     this.touch?.setCombat(this.combat.enabled);
+  }
+
+  /** The seals follow the fights: closed until the fight before them is won. */
+  private syncSeals(): void {
+    for (const d of this.combat.encounters.defs) this.level.mech.setSeal(sealId(d.id), this.combat.encounters.sealed(d.id));
+  }
+
+  /** Upgrades follow from the optional fights recorded in the save, in any level. */
+  private refreshUpgrades(): void {
+    const won = Object.keys(this.save.data.storyFlags).filter((k) => k.startsWith('encounter:') && this.save.data.storyFlags[k]).map((k) => k.slice('encounter:'.length));
+    this.combat.setUpgrades(earnedUpgrades(new Set(won)));
+  }
+
+  /**
+   * A newly learned skill is explained once, in a calm moment: never over another hint, never in
+   * a fight, one at a time. It counts as shown after 4 seconds, so a hint cut short comes back.
+   */
+  private teachSkills(dt: number): void {
+    if (this.preview) return;
+    const l = this.lesson;
+    if (l) {
+      if (this.ui.hintText !== l.text) this.lesson = null;
+      else if ((l.shown += dt) >= 4) {
+        this.save.data.storyFlags[lessonFlag(l.id)] = true;
+        void this.save.save();
+        this.lesson = null;
+        this.lessonWait = 15;
+      }
+      return;
+    }
+    this.lessonWait -= dt;
+    const g = this.combat.guardian;
+    if (this.lessonWait > 0 || !this.ui.quiet || this.combat.enemies.active.length > 0 || this.combat.spawner.pending > 0 || (g !== null && g.state !== 'asleep')) return;
+    const next = pendingLessons(this.roster.active, this.combat.reached, this.save.data.storyFlags)[0];
+    if (!next) return;
+    this.ui.showHint(lessonText(next, this.device.touch), 8);
+    this.lesson = { id: next.id, text: this.ui.hintText, shown: 0 };
   }
 
   private resetCombatForRespawn(): void {
@@ -1156,6 +1222,31 @@ export class Game {
         case 'swing':
           this.audio.play('swing');
           this.combatFx.swing(e.x, e.y, e.facing, e.weapon.basic.range, e.weapon.color);
+          this.player.model.swing();
+          break;
+        case 'skill': {
+          const k = e.skill;
+          this.audio.play(k.slot === 'guard' ? 'skillGuard' : k.slot === 'power' ? 'skillHeavy' : k.id === 'vineSnare' ? 'skillVine' : k.id === 'slowField' ? 'skillField' : 'skillPulse');
+          this.skillFx.cast(k, e.x, e.y, e.facing, e.range, weaponFor(k.character).color);
+          if (k.slot !== 'guard') this.player.model.swing(1.25);
+          if (k.id === 'thornBurst') this.abilityFx.burst(e.x, e.y - 0.4, AERIN_COLOR, 30, 4.2, 0.1, 0.6);
+          if (k.slot === 'power' && !calm) this.cam.addShake(0.12);
+          break;
+        }
+        case 'skillNotReady':
+          this.audio.play('deny');
+          break;
+        case 'snared':
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + 0.3, AERIN_COLOR, 18, 2, 0.09, 0.7);
+          break;
+        case 'guarded':
+          this.audio.play('guardStop');
+          this.skillFx.flare();
+          this.abilityFx.burst(e.x, e.y + 0.2, new THREE.Color(weaponFor(e.skill.character).color).getHex(), 14, 2.6, 0.08, 0.5);
+          break;
+        case 'turretShot':
+          this.audio.play('turretShot');
+          this.skillFx.shot(e.x, e.y, e.tx, e.ty);
           break;
         case 'warning':
           this.audio.play('enemyWarn');
@@ -1231,6 +1322,9 @@ export class Game {
           if (e.firstTime && !this.preview) {
             this.save.data.storyFlags[encounterFlag(e.def.id)] = true;
             void this.save.save();
+            this.refreshUpgrades();
+            const up = encounterUpgrade(e.def);
+            if (up) this.ui.toast(`Upgrade: ${UPGRADES[up].name} · ${UPGRADES[up].text}`, 'success');
           }
           break;
         case 'abandoned':
@@ -1317,6 +1411,13 @@ export class Game {
     for (const v of this.postViews) v.update(this.elapsed, this.combat.postReady(v.def.id), this.save.data.settings.reduceMotion);
     this.combatFx.update(dt, this.elapsed);
     this.combatHud.update(dt);
+    const who = this.roster.active;
+    const color = weaponFor(who).color;
+    const sk = this.combat.skills;
+    this.skillFx.update(dt, this.elapsed, sk, this.player.renderPosition, color, this.combat.enemies.active, this.save.data.settings.reduceMotion);
+    const learned = sk.hud(who, this.combat.reached, this.combat.stats);
+    this.combatHud.setSkills(learned, this.device.touch);
+    this.touch?.setSkills(learned, sk.held > 0.15 ? sk.held / HOLD_TIME : 0, color);
     const v = this.combat.vitality;
     this.combatHud.setVitality(v.hp, v.invulnerable > 0);
     const g = this.combat.guardian;
@@ -1404,6 +1505,7 @@ export class Game {
         atCheckpoint: atWaystone,
         switchesLeft: this.roster.switchesLeft,
         maxSwitches: SWITCH_RULES.maxSwitchesPerLevel,
+        ...(this.combat.enabled ? { combat: { reached: this.combat.reached, upgrades: this.combat.upgrades } } : {}),
       },
       (id) => {
         const res = this.roster.switchTo(id, atWaystone);
@@ -1473,6 +1575,9 @@ export class Game {
 
   private exposeDebug(): void {
     const handle: DebugHandle = {
+      heal: () => this.combat.vitality.heal(),
+      goal: () => this.levelDef.triggers.find((g) => g.kind === 'goal')?.x ?? 0,
+      roadLength: () => { const r = Object.values(ROADS).find((o) => o.levelId === this.levelDef.id); return r ? roadLength(r) : 0; },
       scene: () => this.scene,
       camera: () => this.cam.camera,
       state: () => this.state,

@@ -10,20 +10,25 @@ import { CAMPAIGN_LEVELS, campaignLevel } from '../src/levels/campaign';
 import { encountersForLevel } from '../src/levels/data/encounters';
 import { STILLWATER_VAULT as L } from '../src/levels/data/stillwaterVault';
 import type { Era } from '../src/time/TimeState';
+import { ROADS } from '../src/levels/data/roads';
+import { roadLength } from '../src/levels/road';
 import { Sim } from './helpers/sim';
+
+/** The guardian stands at the end of the level's road. */
+const FAR = roadLength(ROADS.l6);
 
 /** Enemy Milestone 3: the Time Spear and its guardian at the end of Level 6. */
 const DT = 1 / 60;
 const at = (x: number, o: { y?: number; era?: Era; inField?: boolean; scale?: number; alive?: boolean } = {}) => ({
   player: { x, y: o.y ?? 0.82, alive: o.alive ?? true, era: o.era ?? ('present' as Era) }, timeScale: o.scale ?? 1, inField: o.inField ?? false,
 });
-function until(g: Guardian, ok: () => boolean, c = at(93), max = 30): GuardianEvent[] {
+function until(g: Guardian, ok: () => boolean, c = at(FAR + 93), max = 30): GuardianEvent[] {
   const ev: GuardianEvent[] = [];
   for (let i = 0; i < max / DT && !ok(); i++) ev.push(...g.update(DT, c));
   expect(ok(), `timed out in state ${g.state}`).toBe(true);
   return ev;
 }
-const opened = (g: Guardian, c = at(93)) => until(g, () => g.state === 'open', c);
+const opened = (g: Guardian, c = at(FAR + 93)) => until(g, () => g.state === 'open', c);
 /** Bring a fresh guardian to the start of phase `i`. */
 function toPhase(i: number): Guardian {
   const g = new Guardian(DEF);
@@ -60,25 +65,25 @@ describe('The encounter sequence', () => {
   it('spear found → guardian wakes → fights → falls → spear free → claimed once', () => {
     const g = new Guardian(DEF);
     expect(until(g, () => g.state === 'approach').map((e) => e.type)).toEqual(['spearFound', 'guardianWakes', 'guardianPhase']);
-    expect(g.claim(95, 1)).toBe(false); // sealed while it stands
+    expect(g.claim(FAR + 95, 1)).toBe(false); // sealed while it stands
     const g3 = toPhase(2);
     opened(g3);
     let ev: GuardianEvent[] = [];
     while (g3.state === 'open') ev = g3.hit(1, 'present', false);
     expect(ev.map((e) => e.type)).toContain('guardianFalls');
-    expect(g3.claim(95, 1)).toBe(false);
+    expect(g3.claim(FAR + 95, 1)).toBe(false);
     expect(until(g3, () => g3.spear === 'free').map((e) => e.type)).toContain('spearFree');
-    expect(g3.claim(80, 1)).toBe(false); // out of reach
-    expect(g3.claim(95, 1)).toBe(true);
-    expect(g3.claim(95, 1)).toBe(false);
+    expect(g3.claim(FAR + 80, 1)).toBe(false); // out of reach
+    expect(g3.claim(FAR + 95, 1)).toBe(true);
+    expect(g3.claim(FAR + 95, 1)).toBe(false);
   });
   it('sleeps until the player comes close, and does no harm while it wakes', () => {
     const g = new Guardian(DEF);
-    for (let i = 0; i < 300; i++) g.update(DT, at(88));
+    for (let i = 0; i < 300; i++) g.update(DT, at(FAR + 88));
     expect(g.state).toBe('asleep');
     for (let i = 0; i < 3 / DT && g.state !== 'approach'; i++) {
-      g.update(DT, at(97));
-      expect(g.strikeAt(playerBox(97, 0.82), 'present')).toBeNull();
+      g.update(DT, at(FAR + 97));
+      expect(g.strikeAt(playerBox(FAR + 97, 0.82), 'present')).toBeNull();
     }
   });
 });
@@ -131,7 +136,7 @@ describe('Phase 2 · the ward', () => {
   });
   it('a wave runs along the ground: leap it, or be in the other age', () => {
     const g = toPhase(1);
-    until(g, () => g.waves.length > 0, at(90));
+    until(g, () => g.waves.length > 0, at(FAR + 90));
     const w = g.waves[0];
     expect(w.dir).toBe(-1);
     expect(g.strikeAt(playerBox(w.x, 0.82), 'past')).toBeNull();
@@ -151,7 +156,7 @@ describe('Phase 3 and safety', () => {
     const g = toPhase(2);
     let opens = 0;
     for (let i = 0; i < 90 / DT; i++) {
-      const x = 92 + 11 * Math.sin(i / 200);
+      const x = FAR + 92 + 11 * Math.sin(i / 200);
       for (const e of g.update(DT, at(x))) if (e.type === 'guardianOpens') opens++;
       expect(g.x).toBeGreaterThanOrEqual(DEF.arena.minX);
       expect(g.x).toBeLessThanOrEqual(DEF.arena.maxX);
@@ -160,7 +165,7 @@ describe('Phase 3 and safety', () => {
   });
   it('goes back to sleep when left, and starts over whole', () => {
     const g = toPhase(1);
-    expect(g.update(DT, at(75)).map((e) => e.type)).toEqual(['guardianSleeps']);
+    expect(g.update(DT, at(FAR + 75)).map((e) => e.type)).toEqual(['guardianSleeps']);
     expect([g.state, g.phaseIndex, g.hp, g.spear]).toEqual(['asleep', 0, 3, 'sealed']);
   });
   it('grows gentler after repeated falls', () => {
@@ -188,7 +193,7 @@ describe('Level 6 played to the Time Spear', () => {
     cm.startLevel();
     const g = cm.guardian!;
     const log: CombatEvent[] = [];
-    s.player.teleport(83.2, 0.82);
+    s.player.teleport(FAR + 82, 0.82);
     s.step(20);
     let jump = 0;
     for (let i = 0; i < 240 / FIXED_DT && g.spear !== 'free'; i++) {
@@ -199,7 +204,7 @@ describe('Level 6 played to the Time Spear', () => {
       let attack = false;
       const wave = g.waves.some((w) => w.era === s.time.era && Math.sign(p.x - w.x) === w.dir && Math.abs(p.x - w.x) < 1.7);
       if (g.state === 'asleep') x = 1;
-      else if (g.state === 'windup' && g.attack !== 'wave' && Math.abs(dx) < 3.2) x = p.x < DEF.arena.minX + 1 ? 1 : p.x > 98.5 ? -1 : -toward;
+      else if (g.state === 'windup' && g.attack !== 'wave' && Math.abs(dx) < 3.2) x = p.x < DEF.arena.minX + 1 ? 1 : p.x > FAR + 98.5 ? -1 : -toward;
       else if (g.state === 'open' && !wave) {
         const warded = g.warded(s.time.era, false);
         if (warded && style === 'shift') s.shift();
@@ -245,9 +250,9 @@ describe('Level 6 played to the Time Spear', () => {
     };
     step(81, 200);
     expect(cm.enemies.active.length).toBeGreaterThan(0);
-    expect(step(91.5, 2).map((e) => e.type)).toEqual(expect.arrayContaining(['spearFound', 'despawned']));
+    expect(step(FAR + 91.5, 2).map((e) => e.type)).toEqual(expect.arrayContaining(['spearFound', 'despawned']));
     expect(cm.enemies.active).toHaveLength(0);
-    step(91.5, 300);
+    step(FAR + 91.5, 300);
     expect(cm.enemies.active).toHaveLength(0);
   });
 

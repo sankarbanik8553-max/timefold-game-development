@@ -1,6 +1,6 @@
 import type { CharacterId } from '../config/characters';
 import type { Era } from '../time/TimeState';
-import { overlaps, type Enemy } from '../enemies/EnemyAI';
+import { overlaps, type Box2, type Enemy } from '../enemies/EnemyAI';
 import { resolveEnemyAttacks } from '../enemies/EnemyCombat';
 import { EnemyManager, MAX_ACTIVE_ENEMIES } from '../enemies/EnemyManager';
 import { EnemySpawner, groundProbeForLevel } from '../enemies/EnemySpawner';
@@ -13,6 +13,9 @@ import type { ControlPostDef } from '../levels/data/encounters';
 import { PlayerVitality, playerBox } from './DamageSystem';
 import { EncounterManager, type EncounterEvent } from './EncounterManager';
 import { weaponFor, type WeaponConfig } from './WeaponManager';
+import { SKILLS, type CombatSkill, type SkillId, type SkillSlot } from './CombatSkills';
+import { statsFor, type UpgradeId } from './CombatUpgrades';
+import { SkillSystem } from './SkillSystem';
 import { Guardian, type GuardianEvent } from '../bosses/Guardian';
 import type { GuardianDef } from '../bosses/GuardianConfig';
 
@@ -20,9 +23,19 @@ import type { GuardianDef } from '../bosses/GuardianConfig';
 const GUARDIAN_UID = -1;
 /** Kael's field slows a guardian less than a small creature. */
 const GUARDIAN_FIELD_SCALE = 0.6;
+/** A blocked attacker is slowed this much, for this long (Temporal Guard). */
+const GUARD_SLOW = { scale: 0.5, seconds: 2 };
+const PULSE_PUSH = 7;
+/** Seconds between a turret's shots. */
+const TURRET_EVERY = 1.2;
+const CUT_SPEED = 11;
 
 export interface CombatInput {
   attackPressed: boolean;
+  /** Strike button still down (holding it charges the power skill). */
+  attackHeld?: boolean;
+  skillPressed?: boolean;
+  guardPressed?: boolean;
   player: { x: number; y: number; facing: number; character: CharacterId; era: Era };
   field: FieldState | null;
   /** Aaron's Echo Sight is on (faded Echo Wisps can be seen and struck). */
@@ -34,6 +47,12 @@ export type CombatEvent =
   | { type: 'warning'; enemy: string; x: number; y: number }
   | { type: 'spawned'; enemy: Enemy }
   | { type: 'detected' | 'telegraph' | 'enemyAttack' | 'fade' | 'reappear' | 'shieldUp' | 'shieldDown' | 'enemyBlocked' | 'disabled' | 'rebooted'; enemy: Enemy }
+  | { type: 'skill'; skill: CombatSkill; x: number; y: number; facing: 1 | -1; range: number; missed: boolean }
+  | { type: 'skillNotReady'; skill: CombatSkill }
+  | { type: 'snared'; enemy: Enemy }
+  /** A guard stopped a hit. */
+  | { type: 'guarded'; skill: CombatSkill; x: number; y: number }
+  | { type: 'turretShot'; x: number; y: number; tx: number; ty: number }
   | { type: 'boltEnded'; x: number; y: number }
   | { type: 'enemyHit'; enemy: Enemy; dealt: number }
   | { type: 'enemyDefeated'; enemy: Enemy }
@@ -50,12 +69,16 @@ export interface CombatSnapshot {
   invulnerable: boolean;
   swing: string;
   swings: number;
-  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; phased: boolean; blinkTo: number | null; encounter: string; shielded: boolean; disabled: boolean; hover: number }[];
+  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; phased: boolean; blinkTo: number | null; encounter: string; shielded: boolean; disabled: boolean; snared: boolean; slowed: boolean; hover: number }[];
   bolts: { x: number; y: number }[];
   posts: { id: string; x: number; ready: boolean }[];
   encounters: { id: string; state: string; remaining: number }[];
   pending: number;
   pooled: number;
+  skills: { slot: SkillSlot; id: SkillId; name: string; ready: number }[];
+  /** What skills have standing in the world. */
+  casts: { guard: string | null; held: number; field: number | null; cut: number | null; turret: number | null; barrier: number | null };
+  upgrades: string[];
   guardian: {
     id: string; state: string; x: number; phase: number; hp: number; maxHp: number; telegraph: number; attack: string;
     warded: boolean; wardEra: Era; waves: { x: number; era: Era }[]; spear: string; falls: number;
@@ -81,6 +104,15 @@ export class CombatManager {
   readonly guardian: Guardian | null;
   private lastEra: Era = 'present';
   readonly bolts = new Bolts();
+  readonly skills = new SkillSystem();
+  /** How far the story has come: decides which skills are learned (CombatSkills.storyReached). */
+  reached: number;
+  /** Campaign level: how strong its enemies are. */
+  private readonly threat: number;
+  private owned: ReadonlySet<UpgradeId> = new Set();
+  /** What the upgrades add up to. */
+  stats = statsFor(this.owned);
+  private character: CharacterId = 'aaron';
   /** Control posts still recharging: seconds left, by id. */
   private postCd = new Map<string, number>();
 
@@ -91,6 +123,17 @@ export class CombatManager {
     this.encounters = new EncounterManager(defs, claimed);
     this.guardian = guardian ? new Guardian(guardian) : null;
     this.enabled = defs.length > 0 || guardian !== null;
+    this.reached = level.number ?? 0;
+    this.threat = level.number ?? 0;
+  }
+
+  get upgrades(): UpgradeId[] {
+    return [...this.owned];
+  }
+
+  setUpgrades(owned: ReadonlySet<UpgradeId>): void {
+    this.owned = owned;
+    this.stats = statsFor(owned);
   }
 
   /** A fresh run of the level. Encounters in `cleared` (resumed run) stay cleared; `spearFree`: the guardian already fell in this run. */
@@ -106,6 +149,7 @@ export class CombatManager {
     this.encounters.reset(cleared);
     this.vitality.reset();
     this.attack.reset();
+    this.skills.clear();
   }
 
   /** The Time Core pulled the player back: enemies vanish, unfinished encounters re-arm. */
@@ -114,11 +158,17 @@ export class CombatManager {
     this.bolts.clear();
     this.postCd.clear();
     this.spawner.clear();
-    this.encounters.rearm();
+    this.encounters.rearm(true);
     this.guardian?.respawn();
     this.vitality.reset();
     this.attack.reset();
+    this.skills.clear();
     return gone;
+  }
+
+  /** Bodies in the player's way: enemies on the ground can't be walked through (they can be jumped). */
+  bodies(): Box2[] {
+    return this.enemies.active.filter((e) => e.alive && !e.dormant && !e.phased && e.hover < 0.6).map((e) => e.hurtbox());
   }
 
   get posts(): ControlPostDef[] {
@@ -143,8 +193,8 @@ export class CombatManager {
     const post = this.nearPost(px, py);
     const def = this.encounters.defs.find((d) => d.post === post);
     if (!post || !def || !this.postReady(post.id)) return [];
-    const off = this.enemies.alive(def.id).filter((e) => e.disable(post.duration));
-    if (off.length) this.postCd.set(post.id, post.duration + post.recharge);
+    const off = this.enemies.alive(def.id).filter((e) => e.disable(post.duration * this.stats.post));
+    if (off.length) this.postCd.set(post.id, post.duration * this.stats.post + post.recharge);
     return off.map((enemy) => ({ type: 'disabled', enemy }));
   }
 
@@ -158,8 +208,30 @@ export class CombatManager {
 
     if (inp.attackPressed && this.vitality.alive) {
       const w = weaponFor(p.character);
-      if (this.attack.start(w.basic, p.facing)) ev.push({ type: 'swing', weapon: w, x: p.x, y: p.y, facing: this.attack.facing });
+      const basic = { ...w.basic, recover: w.basic.recover * this.stats.recover, range: w.basic.range * this.stats.range };
+      if (this.attack.start(basic, p.facing)) ev.push({ type: 'swing', weapon: w, x: p.x, y: p.y, facing: this.attack.facing });
     }
+
+    // skills: tick what is running, then see what was pressed
+    const sk = this.skills;
+    sk.tick(dt);
+    if (p.character !== this.character) {
+      this.character = p.character;
+      sk.guard = null;
+      sk.held = 0;
+    }
+    if (this.vitality.alive) {
+      const learned = (slot: SkillSlot) => SkillSystem.unlocked(p.character, slot, this.reached);
+      const power = learned('power');
+      if (sk.hold(dt, Boolean(inp.attackHeld), inp.attackPressed, power !== null && sk.ready(power.id))) this.cast(power!, inp, ev);
+      for (const [slot, pressed] of [['skill', inp.skillPressed], ['guard', inp.guardPressed]] as const) {
+        const k = pressed ? learned(slot) : null;
+        if (!k) continue;
+        if (sk.ready(k.id)) this.cast(k, inp, ev);
+        else ev.push({ type: 'skillNotReady', skill: k });
+      }
+    }
+    const slowAt = (x: number, y: number) => Math.min(fieldTimeScale(inp.field, x, y), fieldTimeScale(sk.field, x, y));
 
     // the Time Spear's guardian: once it wakes no other encounter runs,
     // not even after it falls: nothing should interrupt taking the spear
@@ -167,7 +239,7 @@ export class CombatManager {
     this.lastEra = p.era;
     const inField = g ? fieldTimeScale(inp.field, g.x, g.y + 1) < 1 : false;
     if (g) {
-      for (const e of g.update(dt, { player: { x: p.x, y: p.y, alive: this.vitality.alive, era: p.era }, timeScale: inField ? GUARDIAN_FIELD_SCALE : 1, inField })) {
+      for (const e of g.update(dt, { player: { x: p.x, y: p.y, alive: this.vitality.alive, era: p.era }, timeScale: slowAt(g.x, g.y + 1) < 1 ? GUARDIAN_FIELD_SCALE : 1, inField })) {
         ev.push(e);
         if (e.type === 'spearFound') {
           this.spawner.clear();
@@ -201,6 +273,7 @@ export class CombatManager {
         continue;
       }
       const def = this.encounters.defs.find((d) => d.id === s.req.encounter);
+      this.enemies.level = this.encounters.gentle(s.req.encounter) ? 0 : this.threat;
       const enemy = this.enemies.spawn(s.req.enemy, s.x, s.y, s.req.arena, s.facing, s.req.encounter);
       if (enemy) {
         this.encounters.noteSpawned(s.req.encounter);
@@ -215,7 +288,7 @@ export class CombatManager {
     const alive = this.vitality.alive;
     for (const m of this.enemies.update(dt, {
       player: { x: p.x, y: p.y, alive },
-      timeScaleFor: (e) => fieldTimeScale(inp.field, e.x, e.y + e.hover + e.cfg.height / 2),
+      timeScaleFor: (e) => slowAt(e.x, e.y + e.hover + e.cfg.height / 2),
       dormantFor: (e) => !enemyExistsIn(e.cfg, p.era),
       echoSight: inp.echoSight,
       era: p.era,
@@ -228,21 +301,15 @@ export class CombatManager {
     // the player's swing
     const hb = this.attack.hitbox(p.x, p.y);
     if (hb) {
+      const fx = weaponFor(p.character).specialEffect;
       for (const e of this.enemies.active) {
         if (!e.vulnerable || this.attack.hitThisSwing.has(e.uid) || !overlaps(hb, e.hurtbox())) continue;
         this.attack.hitThisSwing.add(e.uid);
-        if (e.shielded) {
-          ev.push({ type: 'enemyBlocked', enemy: e });
-          continue;
-        }
-        const dealt = e.hit(this.attack.damage, p.x);
-        if (dealt <= 0) continue;
-        ev.push({ type: 'enemyHit', enemy: e, dealt });
-        if (!e.alive) {
-          ev.push({ type: 'enemyDefeated', enemy: e });
-          const done = this.encounters.noteDefeated(e.encounter);
-          if (done) ev.push(done);
-        }
+        if (!this.strike(e, this.attack.damage, p.x, ev) || !e.alive) continue;
+        const delay = (fx.delayAttack ?? 0) + (e.cfg.machine ? fx.jamMachines ?? 0 : 0);
+        if (delay > 0) e.delayAttack(delay);
+        if (fx.slow) e.slow(fx.slow.scale, fx.slow.seconds);
+        if (fx.push && e.state === 'stagger') e.knock(e.x >= p.x ? 1 : -1, fx.push);
       }
     }
 
@@ -252,8 +319,10 @@ export class CombatManager {
       ev.push(...hits);
     }
 
+    this.stepCasts(dt, p, inField, ev);
+
     // bolts in the air
-    for (const b of this.bolts.update(dt, (x, y) => fieldTimeScale(inp.field, x, y))) ev.push({ type: 'boltEnded', x: b.x, y: b.y });
+    for (const b of this.bolts.update(dt, slowAt)) ev.push({ type: 'boltEnded', x: b.x, y: b.y });
 
     // enemy attacks
     if (alive) {
@@ -261,29 +330,185 @@ export class CombatManager {
       if (bolt) {
         this.bolts.remove(bolt);
         ev.push({ type: 'boltEnded', x: bolt.x, y: bolt.y });
-        const dealt = this.vitality.hurt(bolt.damage);
-        if (dealt > 0) {
-          ev.push({ type: 'playerHurt', dealt, hp: this.vitality.hp, fromX: bolt.x - bolt.vx });
-          if (!this.vitality.alive) ev.push({ type: 'playerDown' });
-        }
+        const gunner = this.enemies.active.filter((e) => e.alive && e.cfg.attack.bolt && e.encounter === bolt.encounter)
+          .sort((a, b) => Math.abs(a.x - bolt.x) - Math.abs(b.x - bolt.x))[0] ?? null;
+        this.hurtPlayer(bolt.damage, bolt.x - bolt.vx, gunner, p, ev);
       }
       const s = this.vitality.invulnerable > 0 ? null : g?.strikeAt(playerBox(p.x, p.y), p.era);
-      const got = s ? this.vitality.hurt(s.damage) : 0;
-      if (s && got > 0) {
-        ev.push({ type: 'playerHurt', dealt: got, hp: this.vitality.hp, fromX: s.fromX });
-        if (!this.vitality.alive) ev.push({ type: 'playerDown' });
-      }
-      for (const h of resolveEnemyAttacks(this.enemies.active, playerBox(p.x, p.y))) {
-        const dealt = this.vitality.hurt(h.damage);
-        if (dealt <= 0) continue;
-        ev.push({ type: 'playerHurt', dealt, hp: this.vitality.hp, fromX: h.fromX });
-        if (!this.vitality.alive) ev.push({ type: 'playerDown' });
-      }
+      if (s) this.hurtPlayer(s.damage, s.fromX, null, p, ev);
+      for (const h of resolveEnemyAttacks(this.enemies.active, playerBox(p.x, p.y))) this.hurtPlayer(h.damage, h.fromX, h.enemy, p, ev);
     }
     return ev;
   }
 
+  /** One hit on an enemy, with everything that follows from it. False if it did no damage. */
+  private strike(e: Enemy, damage: number, fromX: number, ev: CombatEvent[], breaks = false): boolean {
+    if (!e.vulnerable) return false;
+    if (e.shielded) {
+      if (!breaks) {
+        ev.push({ type: 'enemyBlocked', enemy: e });
+        return false;
+      }
+      e.breakShield();
+      ev.push({ type: 'shieldDown', enemy: e });
+    }
+    const dealt = e.hit(damage, fromX);
+    if (dealt <= 0) return false;
+    ev.push({ type: 'enemyHit', enemy: e, dealt });
+    if (!e.alive) {
+      ev.push({ type: 'enemyDefeated', enemy: e });
+      const done = this.encounters.noteDefeated(e.encounter);
+      if (done) ev.push(done);
+    }
+    return true;
+  }
+
+  /** Something would hurt the player. A guard may stop it. */
+  private hurtPlayer(damage: number, fromX: number, by: Enemy | null, p: CombatInput['player'], ev: CombatEvent[]): void {
+    if (!this.vitality.alive || this.vitality.invulnerable > 0) return;
+    const sk = this.skills;
+    const wall = sk.barrier;
+    if (wall && (p.x - wall.x) * wall.side < 0 && (fromX - wall.x) * wall.side > 0) {
+      ev.push({ type: 'guarded', skill: SKILLS.energyBarrier, x: wall.x, y: p.y });
+      return;
+    }
+    const g = sk.guard;
+    if (g) {
+      ev.push({ type: 'guarded', skill: g.skill, x: p.x, y: p.y });
+      if (g.skill.id === 'temporalGuard') by?.slow(GUARD_SLOW.scale, GUARD_SLOW.seconds);
+      else sk.guard = null; // the leaf shield and the counter each take one hit
+      if (g.skill.id === 'temporalCounter') {
+        sk.refund('temporalCounter', 0.75);
+        if (by) this.strike(by, g.skill.damage, p.x, ev);
+      }
+      return;
+    }
+    const dealt = this.vitality.hurt(damage);
+    if (dealt <= 0) return;
+    ev.push({ type: 'playerHurt', dealt, hp: this.vitality.hp, fromX });
+    if (!this.vitality.alive) ev.push({ type: 'playerDown' });
+  }
+
+  /** Hit every enemy in `box`. The guardian obeys its own rules and always takes a single strike. */
+  private strikeBox(box: Box2, damage: number, breaks: boolean, inp: CombatInput, ev: CombatEvent[], also?: (e: Enemy) => void): void {
+    const p = inp.player;
+    for (const e of this.enemies.active) {
+      if (!e.vulnerable || !overlaps(box, e.hurtbox())) continue;
+      this.strike(e, damage, p.x, ev, breaks);
+      if (e.alive) also?.(e);
+    }
+    const g = this.guardian;
+    if (g && overlaps(box, g.hurtbox())) ev.push(...g.hit(1, p.era, fieldTimeScale(inp.field, g.x, g.y + 1) < 1));
+  }
+
+  private cast(k: CombatSkill, inp: CombatInput, ev: CombatEvent[]): void {
+    const p = inp.player;
+    const sk = this.skills;
+    const facing: 1 | -1 = p.facing < 0 ? -1 : 1;
+    const range = k.range * (k.slot === 'guard' ? 1 : this.stats.range);
+    const breaks = k.slot === 'power' || this.stats.skillBreaks;
+    const damage = k.damage + (k.slot === 'power' && k.id !== 'turretModule' ? this.stats.power : 0);
+    const around: Box2 = { x0: p.x - range, x1: p.x + range, y0: p.y - 1, y1: p.y + range };
+    const cast = { type: 'skill' as const, skill: k, x: p.x, y: p.y, facing, range, missed: false };
+    ev.push(cast);
+    switch (k.id) {
+      case 'timePulse':
+        this.strikeBox(around, damage, breaks, inp, ev, (e) => e.knock(e.x >= p.x ? 1 : -1, PULSE_PUSH));
+        break;
+      case 'shockPulse':
+        this.strikeBox(around, damage, breaks, inp, ev, (e) => {
+          if (e.disable(k.duration)) ev.push({ type: 'disabled', enemy: e });
+          else e.knock(e.x >= p.x ? 1 : -1, PULSE_PUSH / 2);
+        });
+        break;
+      case 'timeStrike':
+        this.strikeBox({ x0: Math.min(p.x - facing * 0.3, p.x + facing * range), x1: Math.max(p.x - facing * 0.3, p.x + facing * range), y0: p.y - 0.8, y1: p.y + 1 }, damage, breaks, inp, ev);
+        break;
+      case 'thornBurst':
+        this.strikeBox(around, damage, breaks, inp, ev);
+        break;
+      case 'vineSnare': {
+        const t = this.enemies.active
+          .filter((e) => e.vulnerable && (e.x - p.x) * facing > -0.5 && Math.abs(e.x - p.x) <= range && Math.abs(e.y - (p.y - 0.8)) < 3)
+          .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))
+          .find((e) => e.snare(k.duration));
+        if (t) {
+          if (this.stats.skillBreaks && t.breakShield()) ev.push({ type: 'shieldDown', enemy: t });
+          ev.push({ type: 'snared', enemy: t });
+        } else cast.missed = true;
+        break;
+      }
+      case 'slowField':
+        sk.field = { active: true, x: p.x + facing * 2.5, y: p.y, radius: range, left: k.duration };
+        break;
+      case 'timeSlash':
+        sk.cut = { x: p.x, y: p.y, dir: facing, left: range, speed: CUT_SPEED, damage, hit: new Set() };
+        break;
+      case 'turretModule':
+        sk.turret = { x: p.x + facing * 0.9, y: p.y - 0.8, left: k.duration, next: 0.5, range, damage, facing };
+        break;
+      case 'energyBarrier':
+        sk.barrier = { x: p.x + facing * range, y: p.y, side: facing, left: k.duration * this.stats.guard };
+        break;
+      case 'temporalGuard':
+      case 'natureShield':
+      case 'temporalCounter': {
+        const total = k.duration * this.stats.guard;
+        sk.guard = { skill: k, left: total, total };
+        break;
+      }
+    }
+    sk.spend(k, this.stats, cast.missed);
+  }
+
+  /** The flying cut, the turret and the barrier, once per step. */
+  private stepCasts(dt: number, p: CombatInput['player'], inField: boolean, ev: CombatEvent[]): void {
+    const sk = this.skills;
+    const g = this.guardian;
+    const c = sk.cut;
+    if (c) {
+      const step = Math.min(c.left, c.speed * dt);
+      const from = c.x;
+      c.x += c.dir * step;
+      c.left -= step;
+      const box = { x0: Math.min(from, c.x) - 0.3, x1: Math.max(from, c.x) + 0.3, y0: c.y - 0.8, y1: c.y + 0.9 };
+      for (const e of this.enemies.active) {
+        if (!e.vulnerable || c.hit.has(e.uid) || !overlaps(box, e.hurtbox())) continue;
+        c.hit.add(e.uid);
+        this.strike(e, c.damage, from, ev, true);
+      }
+      if (g && !c.hit.has(GUARDIAN_UID) && overlaps(box, g.hurtbox())) {
+        c.hit.add(GUARDIAN_UID);
+        ev.push(...g.hit(1, p.era, inField));
+      }
+      if (c.left <= 0) sk.cut = null;
+    }
+    const t = sk.turret;
+    if (t && (t.next -= dt) <= 0) {
+      const near = (x: number) => Math.abs(x - t.x);
+      const e = this.enemies.active.filter((v) => v.vulnerable && near(v.x) <= t.range && Math.abs(v.y - t.y) < 3).sort((a, b) => near(a.x) - near(b.x))[0];
+      const at = e ? { tx: e.x, ty: e.y + e.hover + e.cfg.height / 2 } : g && g.state === 'open' && !g.warded(p.era, inField) && near(g.x) <= t.range ? { tx: g.x, ty: g.y + 1.4 } : null;
+      if (at) {
+        t.facing = at.tx >= t.x ? 1 : -1;
+        t.next = TURRET_EVERY;
+        ev.push({ type: 'turretShot', x: t.x, y: t.y + 0.75, ...at });
+        if (e) this.strike(e, t.damage, t.x, ev, true);
+        else ev.push(...g!.hit(1, p.era, inField));
+      }
+    }
+    const w = sk.barrier;
+    if (w) {
+      for (const b of [...this.bolts.live]) {
+        if (Math.abs(b.x - w.x) > 0.3 || Math.abs(b.y - w.y) > 1.6 || b.vx * w.side > 0) continue;
+        this.bolts.remove(b);
+        ev.push({ type: 'guarded', skill: SKILLS.energyBarrier, x: w.x, y: b.y });
+      }
+    }
+  }
+
   snapshot(): CombatSnapshot {
+    const sk = this.skills;
+    const near = (v: number | undefined) => (v === undefined ? null : +v.toFixed(2));
     return {
       enabled: this.enabled,
       hp: this.vitality.hp,
@@ -295,13 +520,16 @@ export class CombatManager {
         uid: e.uid, id: e.cfg.id, state: e.state, x: +e.x.toFixed(2), y: e.y, hp: e.health.hp,
         telegraph: +e.telegraph.toFixed(2), dormant: e.dormant, phased: e.phased,
         blinkTo: e.blinkTo === null ? null : +e.blinkTo.toFixed(2), encounter: e.encounter,
-        shielded: e.shielded, disabled: e.disabled, hover: +e.hover.toFixed(2),
+        shielded: e.shielded, disabled: e.disabled, snared: e.alive && e.snaredFor > 0, slowed: e.slowed, hover: +e.hover.toFixed(2),
       })),
       bolts: this.bolts.live.map((b) => ({ x: +b.x.toFixed(2), y: +b.y.toFixed(2) })),
       posts: this.posts.map((c) => ({ id: c.id, x: c.x, ready: this.postReady(c.id) })),
       encounters: this.encounters.defs.map((d) => ({ id: d.id, state: this.encounters.stateOf(d.id) ?? '', remaining: this.encounters.remaining(d.id) })),
       pending: this.spawner.pending,
       pooled: this.enemies.pooled(),
+      skills: this.enabled ? sk.hud(this.character, this.reached, this.stats) : [],
+      casts: { guard: sk.guard?.skill.id ?? null, held: +sk.held.toFixed(2), field: near(sk.field?.x), cut: near(sk.cut?.x), turret: near(sk.turret?.x), barrier: near(sk.barrier?.x) },
+      upgrades: this.upgrades,
       guardian: this.guardian && {
         id: this.guardian.def.id, state: this.guardian.state, x: +this.guardian.x.toFixed(2), phase: this.guardian.phaseIndex,
         hp: this.guardian.hp, maxHp: this.guardian.maxHp, telegraph: +this.guardian.telegraph.toFixed(2), attack: this.guardian.attack,

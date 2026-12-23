@@ -32,6 +32,10 @@ export class Player {
   private airTime = 0;
   frozen = false;
 
+  private armed = false;
+  /** Enemies in the way: they stop the player's stride but never push. */
+  bodies: readonly { x0: number; x1: number; y0: number; y1: number }[] = [];
+
   private models = new Map<CharacterId, CharacterModel>();
 
   constructor(private physics: PhysicsWorld, private scene: THREE.Scene, spawn: { x: number; y: number }, private events: PlayerEvents = {}) {
@@ -62,11 +66,18 @@ export class Player {
       m = new CharacterModel(id);
       this.models.set(id, m);
     }
+    m.setArmed(this.armed);
     this.scene.remove(this.model.root);
     m.root.position.copy(this.renderPos);
     m.setFacing(this.facing);
     this.model = m;
     this.scene.add(m.root);
+  }
+
+  /** Carry the weapon in hand (levels with fights). */
+  setArmed(on: boolean): void {
+    this.armed = on;
+    this.model.setArmed(on);
   }
 
   teleport(x: number, y: number): void {
@@ -92,7 +103,7 @@ export class Player {
     if (jumped) this.events.onJump?.();
     if (Math.abs(x) > 0.1) this.facing = Math.sign(x);
 
-    const desired = { x: this.move.vx * dt, y: this.move.vy * dt, z: -this.position.z };
+    const desired = { x: this.stopAtBodies(this.move.vx * dt), y: this.move.vy * dt, z: -this.position.z };
     const ctrl = this.physics.controller;
     ctrl.computeColliderMovement(this.collider, desired);
     const moved = ctrl.computedMovement();
@@ -121,6 +132,21 @@ export class Player {
     if (!grounded) this.airTime += dt;
     if (grounded && !wasGrounded && this.airTime > 0.12) this.events.onLand?.(-impactVy);
     if (grounded) this.airTime = 0;
+  }
+
+  /** Shorten a step that would walk into an enemy. Walking away from one is always possible. */
+  private stopAtBodies(dx: number): number {
+    const { x, y } = this.position;
+    for (const b of this.bodies) {
+      if (dx === 0 || y - 0.8 > b.y1 - 0.12 || y + 0.8 < b.y0) continue;
+      const ahead = (b.x0 + b.x1) / 2 - x;
+      if (ahead * dx <= 0) continue;
+      const room = Math.max(0, Math.abs(ahead) - (b.x1 - b.x0) * 0.4 - 0.32);
+      if (Math.abs(dx) <= room) continue;
+      dx = Math.sign(dx) * room;
+      this.move.vx = 0;
+    }
+    return dx;
   }
 
   /** True if the last controller move hit a near-vertical surface facing direction `dx`. */

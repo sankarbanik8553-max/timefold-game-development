@@ -114,6 +114,8 @@ try {
   await h.tf('teleport(65.2, 1)');
   const warned = await h.until(async () => (await h.combat()).encounters[0]?.state === 'active', 8000);
   check('Entering the root yard starts the encounter', Boolean(warned));
+  const seal = () => h.tf("mech().doors['seal:l3-root-yard']");
+  check('The way on is sealed while they stand', (await seal()) === false);
   const banner = await h.until(async () => (await h.combat()).banner, 6000);
   check('Encounter banner shows the fight and its goal', /Shadows in the Root Yard/.test(banner ?? '') && /Drive back/.test(banner ?? ''), banner ?? '');
   // the warning column is visible before the enemy exists
@@ -177,6 +179,7 @@ try {
   }
   c = await h.combat();
   check('Real F presses defeat both Shadowlings and clear the encounter', cleared, `state ${c.encounters[0].state}, swings ${c.swings}, knock-downs ${knockedDown}`);
+  check('Winning opens the seal', await h.until(seal, 4000) === true);
   const clearBanner = await h.until(async () => /cleared/.test((await h.combat()).banner) ? (await h.combat()).banner : null, 5000);
   check('The banner reports the encounter cleared', Boolean(clearBanner), clearBanner ?? '');
   await h.shot('enemy-m1-03-cleared');

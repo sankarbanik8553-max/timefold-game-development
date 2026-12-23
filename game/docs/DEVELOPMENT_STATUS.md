@@ -1,5 +1,24 @@
 # Development Status
 
+## Enemies hold the road, longer levels (2026-12-23, user request)
+✅ From Level 3 on, a wall of light seals the way until the enemies in front of it are beaten, and enemies stand in the player's way.
+✅ Number of enemies: 5 in Levels 3 and 4, then 7, 8, 9 and 10. They chase and attack faster, and grow stronger with every level.
+✅ Every level has a long road before its goal: 81 m more in Level 1 up to 165 m more in Level 8, about doubling each level.
+- Not lost: puzzles, finds, stars, finished levels, characters. Dropped: best times and Past Self runs, because the levels are longer now.
+- Not done: a person has not judged the difficulty; it was tuned with a simulated player.
+
+## New music (2026-12-23, user request)
+✅ The lobby and the levels have their own calm music, generated with ElevenLabs for this project. The old, heavier theme is gone.
+- The lobby's music starts after the title screen and is on by default; Settings has the switch and the volume.
+- Epidemic Sound was not used: its usual licence does not cover putting a track inside a game that others download.
+- Not done: nobody has listened to it here. It was chosen by measuring loudness and bass.
+
+## Enemy, Combat & Boss system: Milestone 5 (2026-12-23)
+✅ Four weapons with their own look, swing and effect; three combat skills per character, learned one at a time; seven upgrades.
+- Two new buttons at most (spark and shield); the third skill is a held strike. They appear only once learned.
+- Details in `COMBAT_SYSTEM.md`. Nyra's skills are built and tested in code but cannot be reached until Level 10 exists.
+- Not done: recorded combat sounds (synthesised for now), moving limbs for the monsters, a test on a real phone.
+
 ## Past Self, stars and ranks (2026-12-23, user request: "more features… something unique")
 ✅ **Past Self** (the unique one): the best run of every level is remembered on the device. Playing the level again from its start,
 that run appears as a glowing echo of the player to race. One line in the objective panel says who is ahead. It cannot be touched and

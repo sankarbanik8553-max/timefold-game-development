@@ -12,12 +12,15 @@ import { LobbyPage } from './pages/LobbyPage';
 import { CharacterScreen } from './components/characters/CharacterScreen';
 import { useRoute } from './utils/router';
 import { resumeAfterGesture } from './services/audio/sfx';
+import { setMusicVolume } from './services/audio/lobbyMusic';
+import { readGameSave } from './services/game/gameSave';
 
 export function App() {
   const route = useRoute();
   useEffect(() => {
     const once = () => { resumeAfterGesture(); window.removeEventListener('pointerdown', once); };
     window.addEventListener('pointerdown', once);
+    void readGameSave().then((v) => setMusicVolume(v.settings.musicVolume));
     return () => window.removeEventListener('pointerdown', once);
   }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [route.page]);

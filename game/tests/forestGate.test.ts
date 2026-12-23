@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ROADS } from '../src/levels/data/roads';
 import { Sim } from './helpers/sim';
 import { FOREST_GATE } from '../src/levels/data/forestGatePrototype';
+
+/** The road's bridge stands in the Past, where the last stone leaves the player. */
+const ROAD_SHIFTS = 0;
 
 /**
  * Headless traversal of the Milestone 1 test puzzle with the real physics,
@@ -119,11 +123,12 @@ describe('Forest Gate puzzle (headless physics)', () => {
     const ev = s.interact().map((e) => e.type);
     expect(ev).toEqual(['stone', 'doorOpened']);
     expect(s.level.mech.isDoorOpen('shrine-door')).toBe(true);
-    // 9. Walk through the door to the shrine
+    // 9. Walk through the door and along the road to the shrine
+    expect(s.travelRoad(ROADS.l2)).toBe('crossed');
     expect(s.run(1, (p) => Math.abs(p.x - goal.x) < goal.w / 2, 8)).toBe(true);
     const hit = s.level.query(s.pos.x, s.pos.y, s.time.era);
     expect(hit.goal?.id).toBe('goal');
-    expect(s.time.shiftsThisLevel).toBe(5);
+    expect(s.time.shiftsThisLevel).toBe(5 + ROAD_SHIFTS);
   });
 });
 

@@ -28,6 +28,6 @@ How the cut points were found:
 ## On the website
 
 - Opening a character profile makes the character introduce themselves: the 3D model switches to its talk clip and a subtitle appears. Audio plays when site sound is on.
-- Sound is off by default, so the subtitle then says "press Play Voice to hear …". Pressing **Play Voice** always plays aloud: first the intro, then random profile lines. The same button stops the line.
+- If sound is switched off, the subtitle says "press Play Voice to hear …". Pressing **Play Voice** always plays aloud: first the intro, then random profile lines. The same button stops the line.
 - The **Voice Lines** tab lists all 15 lines with play buttons.
 - Aaron, Aerin, Kael and Nyra have no recorded lines yet, so their Play Voice button is disabled and says so.

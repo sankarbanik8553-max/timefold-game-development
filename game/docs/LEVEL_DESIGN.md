@@ -1,5 +1,16 @@
 # Level Design
 
+## Roads (2026-12-23)
+
+Every level ends with a long road between its last puzzle and its goal, longer in each level (81 m in Level 1, 165 m in Level 8).
+`src/levels/data/roads.ts` lists the pieces; `src/levels/road.ts` cuts the level open on flat ground, moves what lies beyond
+further out and lays them. The puzzles before the cut are untouched. **Goal positions below are those before the road was laid.**
+
+- Pieces: gap, stepping stones, moving slab, climb, a bridge that stands in one age only, and fight courts (from Level 3).
+- Aaron can cross all of them alone. A waystone stands before every fight, bridge and moving slab.
+- Best times and Past Self runs from before the change are dropped (`ROUTE` in `SaveData.ts`); stars and progress are kept.
+- `tests/roads.test.ts` crosses every road and wins every fight with the real physics.
+
 ## Rules
 - Levels are data (`src/levels/data/*.ts`, types in `LevelData.ts`): blocks (with optional `presence`
   'present' | 'past'), decor, triggers (checkpoint / goal / hint / objective, optionally era-specific),
@@ -146,7 +157,7 @@ Crystal blocks light and grows only in the Present, so a Time Shift can clear it
 3. **Crystal wall (x 46)** — turn the first prism (x 40) up so the light goes over the wall, walk through in the
    Past, return to the Present and turn the second prism (x 52) → door (x 56).
 4. **Hanging stones (x 60–70)** — whole only in the Past. Kael: his field holds them.
-5. **Open road (x 73–88)** — the optional fight *Shadows on the Prism Road* (ENCOUNTER_DESIGN), then the goal (x 103.5).
+5. **Open road (x 73–88)** — the fight *Shadows on the Prism Road* (ENCOUNTER_DESIGN), then the goal (x 103.5).
 
 Optional: Echo Sight steps to the **Lamplighter's Rest** (secret, x 96.5), a Time Shard, two memories, a relic, a data log.
 
@@ -158,4 +169,4 @@ Optional: Echo Sight steps to the **Lamplighter's Rest** (secret, x 96.5), a Tim
 4. **The chamber (x 66–90)** — one lamp burns only in the Past, one only in the Present. The last door (x 90) needs both.
 
 Optional: Echo Sight steps to the **Sealed Office** (secret, x 101.5), finds as in Level 7. Goal x 142; completing it shows
-the chapter ending (leads into Chapter 4). The loading hall (x 106–141) lies before the goal, with two optional fights against advanced enemies (`ENCOUNTER_DESIGN.md`).
+the chapter ending (leads into Chapter 4). The loading hall (x 106–141) lies before the goal, with two fights against advanced enemies (`ENCOUNTER_DESIGN.md`).

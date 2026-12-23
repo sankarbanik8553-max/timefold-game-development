@@ -25,9 +25,11 @@ export type Sfx =
  * missing assets in ASSET_MANIFEST.md.
  */
 export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear' | 'wispFade' | 'wispReturn' | 'thornBurst'
+  | 'skillPulse' | 'skillHeavy' | 'skillVine' | 'skillField' | 'skillGuard' | 'guardStop' | 'turretShot'
   | 'crystalUp' | 'crystalBreak' | 'droneShot' | 'droneOff' | 'droneOn'
   | 'guardianWake' | 'guardianSlam' | 'guardianWave' | 'guardianOpen' | 'guardianBlock' | 'guardianPhase' | 'guardianFall' | 'spearFree' | 'spearClaim';
 export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear', 'wispFade', 'wispReturn', 'thornBurst',
+  'skillPulse', 'skillHeavy', 'skillVine', 'skillField', 'skillGuard', 'guardStop', 'turretShot',
   'crystalUp', 'crystalBreak', 'droneShot', 'droneOff', 'droneOn',
   'guardianWake', 'guardianSlam', 'guardianWave', 'guardianOpen', 'guardianBlock', 'guardianPhase', 'guardianFall', 'spearFree', 'spearClaim'];
 
@@ -43,7 +45,7 @@ const SFX_TRIM: Partial<Record<Sfx, number>> = {
   echoOff: 0.55, dormant: 0.6, collect: 0.8, fieldOff: 0.8,
 };
 
-export const MUSIC_FILE = 'audio/music/forest-theme.mp3';
+export const MUSIC_FILE = 'audio/music/explore-theme.mp3';
 export const AMBIENCE_FILE = 'audio/ambience/forest-loop.mp3';
 export const sfxFile = (name: Sfx): string => `audio/sfx/${name}.mp3`;
 
@@ -383,6 +385,13 @@ export class AudioSystem {
       case 'fieldOff': tone('sine', 150, 300, 0.4, 0.1); break;
       // combat placeholders (synth only, see COMBAT_SFX)
       case 'swing': tone('triangle', 900, 300, 0.12, 0.12); tone('sine', 1800, 600, 0.1, 0.05, 0.01); break;
+      case 'skillPulse': tone('sine', 520, 130, 0.45, 0.26); tone('triangle', 1040, 260, 0.4, 0.09, 0.02); break;
+      case 'skillHeavy': tone('triangle', 1200, 180, 0.28, 0.18); tone('sine', 240, 80, 0.35, 0.24, 0.05); break;
+      case 'skillVine': tone('triangle', 180, 420, 0.4, 0.14); tone('sine', 360, 700, 0.35, 0.1, 0.08); break;
+      case 'skillField': tone('sine', 740, 370, 0.8, 0.12); tone('sine', 746, 373, 0.8, 0.1, 0.03); break;
+      case 'skillGuard': tone('sine', 440, 880, 0.22, 0.16); tone('triangle', 660, 1320, 0.3, 0.07, 0.04); break;
+      case 'guardStop': tone('triangle', 1568, 1175, 0.22, 0.2); tone('sine', 392, 392, 0.3, 0.14, 0.01); break;
+      case 'turretShot': tone('square', 980, 420, 0.09, 0.06); break;
       case 'enemyHit': tone('sine', 660, 990, 0.1, 0.22); tone('triangle', 1320, 1980, 0.14, 0.08, 0.02); break;
       case 'enemyDefeat': [880, 1175, 1568].forEach((f, i) => tone('sine', f, f * 1.5, 0.35, 0.12, i * 0.06)); tone('sine', 220, 110, 0.5, 0.12); break;
       case 'enemyWarn': tone('sine', 90, 60, 1.1, 0.3); tone('triangle', 440, 520, 0.9, 0.05, 0.2); break;

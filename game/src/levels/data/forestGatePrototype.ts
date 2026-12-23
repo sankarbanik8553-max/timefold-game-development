@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -24,7 +26,7 @@ import type { LevelDef } from '../LevelData';
  *   only) and one Data Log in the clearing.
  * Ground top surface is y = 0 unless noted; the cliff top is y = 3.6.
  */
-export const FOREST_GATE: LevelDef = {
+export const FOREST_GATE: LevelDef = layRoad({
   id: 'proto-forest-gate',
   number: 2,
   chapter: 1,
@@ -175,4 +177,4 @@ export const FOREST_GATE: LevelDef = {
       lore: { title: 'Memory Fragment · The Fracture', text: 'The sky splits like glass. Bridges fall, stones age a thousand years in a heartbeat, and the priestess seals the shrine door behind her: "Whoever comes next must learn to see."' },
     },
   ],
-};
+}, ROADS.l2);

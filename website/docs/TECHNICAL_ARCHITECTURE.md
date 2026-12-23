@@ -13,7 +13,8 @@ src/
   utils/       router.ts          hash routes: #/map, #/map/region/<id>, #/map/level/<n>, #/characters/<id>, #/<page>
                usePanZoom.ts      drag / pinch / wheel / animated focus, click suppression after drag
   services/    progression/levelState.ts   marker state from dev status (+ progress later)
-               audio/sfx.ts       sound on/off (localStorage), UI sounds, ambience loop
+               audio/sfx.ts       sound on/off (localStorage), UI sounds
+               audio/lobbyMusic.ts lobby music: two players that cross-fade
   components/  world-map/WorldMap.tsx      art, path SVG, labels, markers, controls
                panels/InfoPanel.tsx        world / region / level / missing panels
                progress/WorldOverview.tsx  journey overview, region list, legend

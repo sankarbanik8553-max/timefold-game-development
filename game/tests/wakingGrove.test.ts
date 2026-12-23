@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ROADS } from '../src/levels/data/roads';
 import { Sim } from './helpers/sim';
 import { WAKING_GROVE } from '../src/levels/data/wakingGrove';
 import { hasTimeCore } from '../src/progression/Progression';
@@ -89,6 +90,7 @@ describe('Level 1 · The Waking Grove', () => {
     s.step(60);
     // Past: the walkway is whole
     expect(s.shift().ok).toBe(true);
+    expect(s.travelRoad(ROADS.l1)).toBe('crossed');
     expect(s.run(1, (p) => Math.abs(p.x - goal.x) < goal.w / 2, 10)).toBe(true);
     expect(s.pos.y).toBeGreaterThan(4);
     expect(s.level.query(s.pos.x, s.pos.y, s.time.era).goal?.id).toBe('goal');

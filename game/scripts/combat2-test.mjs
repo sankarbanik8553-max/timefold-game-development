@@ -98,7 +98,7 @@ async function fight(encounter, arenaMin, budgetMs, opts = {}) {
     const away = dir === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
     const d = Math.abs(t.x - p.x);
     if ((t.state === 'prepareAttack' || t.state === 'attack') && d < 2.3) await press(away, 260);
-    else if (d > 1.2) await press(dir, 70);
+    else if (d > 1.4) await press(dir, Math.min(450, 60 + (d - 1.2) * 170)); // one stride, as a player would
     else {
       await press(dir, 25);
       await press('KeyF', 60);
@@ -112,7 +112,7 @@ try {
   // ------------------------------------------------------------- Level 4
   await open(4);
   let c = await combat();
-  check('Level 4: combat on, one encounter armed', c.enabled && c.encounters.length === 1 && c.encounters[0].state === 'armed', JSON.stringify(c.encounters));
+  check('Level 4: combat on, both encounters armed', c.enabled && c.encounters.length === 2 && c.encounters[0].state === 'armed', JSON.stringify(c.encounters));
   await tf('teleport(100.5, 1)');
   const crawlers = await until(async () => { const s = await combat(); return s.enemies.filter((e) => e.id === 'thornCrawler').length === 2 ? s : null; }, 40000);
   check('Level 4: two Thorn Crawlers appear at the forest\'s edge', Boolean(crawlers), crawlers ? crawlers.enemies.map((e) => e.x).join(', ') : JSON.stringify((await combat()).enemies));
@@ -189,10 +189,10 @@ try {
   const watchStart = Date.now();
   while (Date.now() - watchStart < 40000) {
     const s = await combat();
-    if (s.enemies.filter((e) => !e.dormant && !e.phased && (e.state === 'prepareAttack' || e.state === 'attack')).length > 1) both++;
+    if (s.enemies.filter((e) => !e.dormant && !e.phased && (e.state === 'prepareAttack' || e.state === 'attack')).length > 2) both++;
     await sleep(80);
   }
-  check('Level 6: never more than one attacker at a time', both === 0, `overlaps ${both}`);
+  check('Level 6: never more than two attackers at a time', both === 0, `overlaps ${both}`);
   await shot('enemy-m2-04-mixed');
 } catch (e) {
   check('Combat 2 test ran without exceptions', false, String(e).split('\n')[0]);

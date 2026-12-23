@@ -5,10 +5,11 @@
 1. **Warn before every spawn**: a light column and a shimmer rise 1.2 s before the enemy appears,
    at least 6 m from the player and never on top of them.
 2. **Telegraph every attack**: at least 0.5 s, readable by colour, shape and a reach strip on the ground.
-3. **One attacker at a time**: the attack token makes groups fair.
-4. **Never block progress**:
-   - optional fights;
-   - no enemy colliders;
+3. **Few attackers at a time**: one in Levels 3–4, two from Level 5 (attack tokens).
+4. **Fights hold the road, bugs never do** (changed 2026-12-23 at the owner's request; fights used to be optional):
+   - a seal closes the way until every enemy is beaten, and then stays open;
+   - each road fight has a waystone in front of it;
+   - three falls make the fight gentler;
    - walking away ends the fight (more than 8 m past the arena);
    - defeat returns the player to the waystone with no loss.
 5. **Time is the answer**: every basic enemy has a time-based weakness or escape.
@@ -21,6 +22,22 @@
 7. **A hint for each encounter**: each encounter has its own short hint, with keyboard and touch wording.
 8. **No farming**: a cleared encounter stays cleared (saved flag). One-time rewards are given once,
    and Rubies only from Level 12.
+
+## All fights
+
+| Level | Enemies in all | Fights (enemies) | Road |
+|---|---|---|---|
+| 1, 2 | 0 | none | 81 m, 92 m |
+| 3 | 5 | Root Yard (2), The Old Road (3) | 96 m |
+| 4 | 5 | Forest's Edge (2), The Bramble Road (3) | 109 m |
+| 5 | 7 | Flooded Court (2), The Sunken Street (3), The Tide Gate (2) | 133 m |
+| 6 | 8 and the guardian | Vault Exit (2), The Lower Hall (3), The Road to the Spear (3) | 141 m |
+| 7 | 9 | Prism Road (3), The Glass Pass (3), The Caravan's End (3) | 160 m |
+| 8 | 10 | Loading Hall (1), Loading Dock (1), The Crystal Yard (4), The Iron Gate (4) | 165 m |
+
+The road is the stretch added before each goal (`levels/road.ts`, `levels/data/roads.ts`; see LEVEL_DESIGN). Road fights give no
+reward. The first fights of each level, described below, teach its new enemy and give that level's upgrade.
+Enemies grow stronger with the level (ENEMY_BIBLE · Threat).
 
 ## Level 3 — Thornwood: *Shadows in the Root Yard* (`l3-root-yard`)
 
@@ -52,7 +69,7 @@ the fight in Chromium with real key presses.
 - **Where**: the last stretch of path past the edge waystone (x 100–115), before the goal at x 118.
 - **Trigger**: x 99–103, in either era.
 - **Spawns**: Thorn Crawlers at x 108 and x 113 (after 0.3 s and 0.9 s). Each guards its own stretch of path. At most 2 are active.
-- **Difficulty**: intro. **Reward**: none. **Optional**.
+- **Difficulty**: intro. **Reward**: an upgrade. **Required**: it seals the way.
 - **Lesson**: a slow enemy with a long wind-up that cannot be interrupted and a long recovery. Step out of the
   burst, then strike — or simply jump over them.
 
@@ -61,7 +78,7 @@ the fight in Chromium with real key presses.
 - **Where**: the flooded court between the temporal chamber and the fallen colonnade (x 62.5–79.5).
 - **Trigger**: x 64–71, in either era.
 - **Spawns**: Echo Wisps at x 75 (after 0.4 s) and x 79 (after 3 s). At most 2 are active.
-- **Difficulty**: intro. **Reward**: none. **Optional**.
+- **Difficulty**: intro. **Reward**: an upgrade. **Required**: it seals the way.
 - **Lesson**: a target that fades out and reappears around you. Echo Sight (taught in Level 2) keeps it
   visible and lets you strike it while it is faded.
 
@@ -70,8 +87,8 @@ the fight in Chromium with real key presses.
 - **Where**: beyond the vault door on the way out (x 80–92.5), after Kael has joined.
 - **Trigger**: x 79.5–82.5, in either era.
 - **Spawns**: a Thorn Crawler at x 88.5 (after 0.3 s) and an Echo Wisp at x 91.5 (after 1.6 s).
-- **Difficulty**: standard. This is the first mixed group: two behaviours at once, still one attacker at a time.
-  Kael's field slows both. **Reward**: none. **Optional**.
+- **Difficulty**: standard. This is the first mixed group: two behaviours at once, up to two attackers at a time.
+  Kael's field slows both. **Reward**: an upgrade. **Required**: it seals the way.
 
 ## Level 6 — finale: *The Stillwater Guardian* (`stillwater-guardian`, Milestone 3)
 
@@ -85,7 +102,7 @@ the fight in Chromium with real key presses.
 
 Checked by `tests/guardian.test.ts` (simulated players beat it as Aaron, Kael and Aerin, with and without abilities) and `npm run smoke:guardian`.
 
-All three optional encounters are checked by `tests/combatM2.test.ts`:
+All three encounters are checked by `tests/combatM2.test.ts`:
 
 - validation;
 - no puzzle mechanisms inside any arena;
@@ -98,13 +115,13 @@ All three optional encounters are checked by `tests/combatM2.test.ts`:
 - **Where**: the open road after the hanging stones (arena x 73–88). No puzzle mechanism is inside it.
 - **Enemies**: Shadowling, Thorn Crawler and Echo Wisp. At most two are out at once; the third comes when one falls.
 - **Idea**: everything learned so far, together. A Time Shift removes only the Shadowling.
-- **Reward**: none. **Optional**: the player can run through it to the goal.
+- **Reward**: an upgrade. **Required**: it seals the way.
 
 `maxActive` is now enforced per encounter. Before Level 7 it was only declared: no earlier fight had more enemies than its limit.
 
 ## Level 8 — The Stillpoint: the loading hall (Milestone 4)
 
-The hall lies behind the last door (x 106–141), after every puzzle of the level. Two optional fights, one new enemy each,
+The hall lies behind the last door (x 106–141), after every puzzle of the level. Two fights that seal the way, one new enemy each,
 with a waystone before each one. The first fight ends before the second can begin.
 
 | Fight | Arena | Trigger | Enemy | Idea |
@@ -112,7 +129,7 @@ with a waystone before each one. The first fight ends before the second can begi
 | *The Thing in the Crystal* (`l8-loading-hall`) | x 107.5–121.5 | x 109.5–112.5 | Crystal Stalker | A shell that turns strikes aside |
 | *The Last Guard* (`l8-loading-dock`) | x 124.5–138.5 | x 125.5–128.5 | Chronari Drone | Attacks from a distance; a control post at x 130.5 switches it off |
 
-- **Reward**: none. **Optional**: the player can run through both to the goal without striking.
+- **Reward**: an upgrade. **Required**: it seals the way.
 - **Leave distance** is 3 m here (8 m elsewhere), so the two fights never overlap.
 - **Control posts** belong to an encounter (`post` in `encounters.ts`). They only work during its fight and are not puzzle mechanisms.
 

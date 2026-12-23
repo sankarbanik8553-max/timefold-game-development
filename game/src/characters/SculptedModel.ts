@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { CharacterId } from '../config/characters';
+import type { SwingPose } from './WeaponModel';
 import { takePreloaded } from '../core/preload';
 
 /** Where a character's GLB is served from (the single place this path is built). */
@@ -19,6 +20,7 @@ export function modelUrl(id: CharacterId): string {
  */
 export type SculptClip = 'idle' | 'walk' | 'run' | 'jump';
 
+const UP = new THREE.Vector3(0, 1, 0);
 const cache = new Map<CharacterId, Promise<GLTF>>();
 let loader: GLTFLoader | null = null;
 
@@ -48,6 +50,7 @@ export class SculptedModel {
   readonly root = new THREE.Group();
   /** Bone the wrist gem / Time Core is attached to. */
   wrist: THREE.Object3D | null = null;
+  private bones = new Map<string, THREE.Object3D>();
   private mixer: THREE.AnimationMixer;
   private actions = new Map<SculptClip, THREE.AnimationAction>();
   private current: SculptClip | null = null;
@@ -63,6 +66,7 @@ export class SculptedModel {
         m.frustumCulled = false;
       }
       if (o.name === 'LeftHand') this.wrist = o;
+      if ((o as THREE.Bone).isBone) this.bones.set(o.name, o);
     });
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);
@@ -105,6 +109,61 @@ export class SculptedModel {
     if (walk) walk.timeScale = THREE.MathUtils.clamp(speed / WALK_SPEED, 0.6, 2);
     if (run) run.timeScale = THREE.MathUtils.clamp(speed / RUN_SPEED, 0.7, 1.6);
     this.mixer.update(dt);
+  }
+
+  bone(name: string): THREE.Object3D | null {
+    return this.bones.get(name) ?? null;
+  }
+
+  /**
+   * Lay an attack over the running clip (the rig has no attack clip of its own). Each arm is
+   * aimed: `right`/`left` radians up from hanging down, in the plane the character faces.
+   * `side` is the model's own right-hand direction in the world.
+   */
+  poseSwing(p: SwingPose, forward: THREE.Vector3): void {
+    if (p.weight <= 0) return;
+    this.root.updateWorldMatrix(true, true);
+    const chest = this.bones.get('Spine02') ?? this.bones.get('Spine01');
+    if (chest) this.turn(chest, UP, p.twist * p.weight);
+    this.aimArm('Right', p.right, p.bend, p.weight, forward);
+    if (p.left > 0) this.aimArm('Left', p.left, p.bend, p.weight * 0.9, forward);
+  }
+
+  /** Point a held weapon (its +Y) `angle` radians up from hanging down, over the way the hand holds it. */
+  aimWeapon(w: THREE.Object3D, rest: THREE.Quaternion, angle: number, weight: number, forward: THREE.Vector3): void {
+    w.quaternion.copy(rest);
+    if (weight <= 0) return;
+    w.updateWorldMatrix(true, false);
+    const now = new THREE.Vector3(0, 1, 0).applyQuaternion(w.getWorldQuaternion(new THREE.Quaternion()));
+    const want = new THREE.Vector3(0, -Math.cos(angle), 0).addScaledVector(forward, Math.sin(angle));
+    this.rotateWorld(w, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, want), weight));
+  }
+
+  /** Turn the upper arm toward the raised direction, then the forearm toward it less the bend. */
+  private aimArm(side: 'Left' | 'Right', raise: number, bend: number, weight: number, forward: THREE.Vector3): void {
+    const [arm, fore, hand] = [`${side}Arm`, `${side}ForeArm`, `${side}Hand`].map((n) => this.bones.get(n));
+    if (!arm || !fore || !hand) return;
+    const dir = (a: number) => new THREE.Vector3(0, -Math.cos(a), 0).addScaledVector(forward, Math.sin(a));
+    this.aim(arm, fore, dir(raise - bend * 0.35), weight);
+    this.aim(fore, hand, dir(raise + bend * 0.65), weight);
+  }
+
+  private aim(bone: THREE.Object3D, child: THREE.Object3D, want: THREE.Vector3, weight: number): void {
+    const a = bone.getWorldPosition(new THREE.Vector3());
+    const now = child.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(now, want.normalize());
+    this.rotateWorld(bone, new THREE.Quaternion().slerp(q, weight));
+  }
+
+  private turn(bone: THREE.Object3D, axis: THREE.Vector3, angle: number): void {
+    this.rotateWorld(bone, new THREE.Quaternion().setFromAxisAngle(axis, angle));
+  }
+
+  /** Apply a rotation given in world space to a bone, and refresh what hangs on it. */
+  private rotateWorld(bone: THREE.Object3D, q: THREE.Quaternion): void {
+    const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion());
+    bone.quaternion.premultiply(parent.clone().invert().multiply(q).multiply(parent));
+    bone.updateWorldMatrix(false, true);
   }
 
   dispose(): void {

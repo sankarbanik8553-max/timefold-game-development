@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -20,7 +22,7 @@ import type { LevelDef } from '../LevelData';
  * memory fragment that needs Echo Sight (learnt in Level 2 — come back later).
  * Ground top surface is y = 0; the cliff top is y = 3.6.
  */
-export const WAKING_GROVE: LevelDef = {
+export const WAKING_GROVE: LevelDef = layRoad({
   id: 'ch1-waking-grove',
   number: 1,
   chapter: 1,
@@ -137,4 +139,4 @@ export const WAKING_GROVE: LevelDef = {
       lore: { title: 'Memory Fragment · The Last Bearer', text: 'A Chronari woman lays the Core on the altar and does not look back. "If it wakes again," she tells the trees, "let it choose someone curious."' },
     },
   ],
-};
+}, ROADS.l1);

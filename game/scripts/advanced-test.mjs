@@ -76,6 +76,7 @@ function tools(page) {
   }
   /** Stand beside the enemy, face it with a real key press, and strike. */
   async function strike() {
+    await tf('heal()'); // this suite is about how the enemy behaves; surviving it is tested in roads.test.ts
     const e = await foe();
     if (!e || e.state === 'defeated') return;
     await at(e.x - 1.35);

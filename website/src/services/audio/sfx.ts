@@ -1,4 +1,6 @@
-/** Website sound effects (ElevenLabs). Off until the visitor turns sound on. Only the title's own sound plays before that. */
+import { retryMusic, setMusicAllowed } from './lobbyMusic';
+
+/** Website sound effects (ElevenLabs). On unless the player has switched sound off; the same switch is the lobby music's. */
 export type SfxName = 'tap' | 'region' | 'level' | 'locked' | 'panel' | 'zoom';
 const FILES: Record<SfxName, string> = {
   tap: 'audio/tap.mp3', region: 'audio/region.mp3', level: 'audio/level.mp3',
@@ -7,9 +9,8 @@ const FILES: Record<SfxName, string> = {
 const VOLUME: Record<SfxName, number> = { tap: 0.45, region: 0.5, level: 0.5, locked: 0.45, panel: 0.35, zoom: 0.3 };
 const KEY = 'timefold-site:sound';
 
-let enabled = (() => { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } })();
+let enabled = (() => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } })();
 const cache = new Map<SfxName, HTMLAudioElement>();
-let ambience: HTMLAudioElement | null = null;
 const listeners = new Set<(on: boolean) => void>();
 
 export const soundOn = () => enabled;
@@ -17,7 +18,7 @@ export const soundOn = () => enabled;
 export function setSound(on: boolean): void {
   enabled = on;
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* storage blocked: this visit only */ }
-  if (on) startAmbience(); else ambience?.pause();
+  setMusicAllowed(on);
   listeners.forEach((l) => l(on));
 }
 
@@ -35,13 +36,7 @@ export function play(name: SfxName): void {
   void node.play().catch(() => { /* blocked until a user gesture; ignore */ });
 }
 
-function startAmbience(): void {
-  if (!ambience) { ambience = new Audio('audio/ambience.mp3'); ambience.loop = true; ambience.volume = 0.22; }
-  void ambience.play().catch(() => {});
-}
+setMusicAllowed(enabled);
 
-/** The title entrance has sound unless the player has switched sound off. */
-export const titleSoundAllowed = (): boolean => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
-
-/** Called after the first user gesture so ambience can start if sound was left on. */
-export function resumeAfterGesture(): void { if (enabled) startAmbience(); }
+/** Browsers allow sound only after the first touch: try the music again then. */
+export const resumeAfterGesture = retryMusic;

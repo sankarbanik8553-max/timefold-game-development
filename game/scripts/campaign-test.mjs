@@ -135,7 +135,7 @@ try {
   check('In the Past the path past the rockfall is clear', passed, `x=${(await pos()).x.toFixed(2)}`);
 
   // --- Finish Level 1 (the rest is played in tests/wakingGrove.test.ts)
-  await tf('teleport(88.6, 4.6)');
+  await tf(`teleport(${(await tf('goal()')) - 1.4}, 4.6)`);
   await settle();
   await holdUntil('KeyD', () => false, 1200);
   await page.waitForFunction(() => window.__timefold.state() === 'complete', null, { timeout: 8000 }).catch(() => {});

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROADS } from '../src/levels/data/roads';
 import { Sim } from './helpers/sim';
 import { THORNWOOD } from '../src/levels/data/thornwood';
 import type { CharacterId } from '../src/config/characters';
@@ -186,6 +187,7 @@ describe('Level 3 · The Thornwood', () => {
     expect(s.goTo(78.5)).toBe(true);
     s.step(60);
     expect(s.shift().ok).toBe(true); // Present: fallen log
+    expect(s.travelRoad(ROADS.l3)).toBe('crossed');
     expect(s.run(1, (p) => Math.abs(p.x - goal.x) < goal.w / 2, 8)).toBe(true);
     expect(s.level.query(s.pos.x, s.pos.y, s.time.era).goal?.id).toBe('goal');
   });

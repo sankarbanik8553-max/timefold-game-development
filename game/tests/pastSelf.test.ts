@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_LEVELS } from '../src/levels/campaign';
 import { collectibleKey, secretKey } from '../src/progression/Progression';
 import { finishRun, rankFor, starCount } from '../src/progression/missions';
-import { defaultSave, sanitizeSave } from '../src/save/SaveData';
+import { ROUTE, defaultSave, sanitizeSave } from '../src/save/SaveData';
 import { MemoryStorage, SaveSystem } from '../src/save/SaveSystem';
 import { MAX_SAMPLES, PastSelf, RunRecorder, sanitizeRun, type RunSample } from '../src/time/PastSelf';
 
@@ -98,8 +98,13 @@ describe('stars', () => {
   it('old saves load, and damaged records are dropped', () => {
     expect(sanitizeSave({ version: 2, completedLevels: [1] })).toMatchObject({ completedLevels: [1], records: {}, settings: { pastSelf: true } });
     const s = sanitizeSave({ version: 2, records: { a: { best: 'x', stars: ['racer', 'nope'] }, b: 4, c: null } });
-    expect(s.records).toEqual({ a: { best: null, stars: ['racer'] } });
+    expect(s.records).toEqual({ a: { best: null, stars: ['racer'], route: ROUTE } });
     expect(starCount(s.records)).toBe(1);
+  });
+  it('best times from before the roads grew are forgotten; stars stay', () => {
+    const s = sanitizeSave({ version: 2, records: { old: { best: 41, stars: ['unbroken'] }, now: { best: 90, stars: [], route: ROUTE } } });
+    expect(s.records.old).toEqual({ best: null, stars: ['unbroken'], route: ROUTE });
+    expect(s.records.now.best).toBe(90);
   });
   it('ranks rise with stars', () => {
     expect([0, 3, 4, 10, 16, 22, 24].map(rankFor)).toEqual(['Wanderer', 'Wanderer', 'Trailfinder', 'Timekeeper', 'Echo Knight', 'Chronarch', 'Chronarch']);

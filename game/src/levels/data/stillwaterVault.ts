@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -25,7 +27,7 @@ import type { LevelDef } from '../LevelData';
  * bosses: the first of those (the Warden) belongs to Chapter 4 (spec §12).
  * Ground top surface is y = 0.
  */
-export const STILLWATER_VAULT: LevelDef = {
+export const STILLWATER_VAULT: LevelDef = layRoad({
   id: 'ch2-stillwater-vault',
   number: 6,
   chapter: 2,
@@ -133,6 +135,8 @@ export const STILLWATER_VAULT: LevelDef = {
     { id: 'tide-seal', order: ['seal-sun', 'seal-moon', 'seal-star'], opens: 'vault-door', objective: 6 },
   ],
   doors: [
+    sealDoor('l6-vault-exit', 92.1, 0),
+   
     { id: 'vault-gate', x: 20, y: 2.2, w: 1.2, h: 4.4 },
     { id: 'vault-door', x: 78, y: 2.2, w: 1.2, h: 4.4 },
   ],
@@ -178,4 +182,4 @@ export const STILLWATER_VAULT: LevelDef = {
       lore: { title: 'Chronari Relic · Still Hourglass', text: 'An hourglass whose sand hangs motionless halfway down. Kael smiles when he sees it: "Mine. I always meant to turn it over."' },
     },
   ],
-};
+}, ROADS.l6);

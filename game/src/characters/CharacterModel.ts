@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { CharacterId } from '../config/characters';
+import { WEAPONS } from '../combat/WeaponManager';
 import { SculptedModel } from './SculptedModel';
+import { buildWeapon, swingPose, SWING_SHOWN, type Held } from './WeaponModel';
+
+/** How a gripped weapon leans in the sculpted hand, radians about the hand's own side axis. */
+const GRIP = 1.35;
+const FORWARD = new THREE.Vector3();
 
 export type CharacterStyle = 'classic' | 'sculpted';
 
@@ -96,6 +102,12 @@ export class CharacterModel {
   private baseGlow = 2.2;
   private sculpt: SculptedModel | null = null;
   private sculptLoading = false;
+  private weapon: Held | null = null;
+  /** Seconds since the last swing began. */
+  private swingT = Infinity;
+  private swingTime = SWING_SHOWN;
+  /** The weapon's own turn in the sculpted hand at rest. */
+  private grip = new THREE.Quaternion();
   private disposed = false;
 
   constructor(readonly id: CharacterId = 'aaron') {
@@ -345,9 +357,11 @@ export class CharacterModel {
     if (on && this.sculpt) {
       this.root.add(this.sculpt.root);
       this.attachCore(this.sculpt.wrist);
+      this.attachWeapon();
     } else {
       this.sculpt?.root.removeFromParent();
       this.attachCore(null);
+      this.attachWeapon();
     }
   }
 
@@ -382,6 +396,50 @@ export class CharacterModel {
     this.coreLight.visible = v;
   }
 
+  /** Hold the weapon (levels with fights) or put it away. */
+  setArmed(on: boolean): void {
+    if (on && !this.weapon) {
+      this.weapon = buildWeapon(this.id);
+      this.attachWeapon();
+    }
+    for (const w of [this.weapon?.right, this.weapon?.left]) if (w) w.visible = on;
+  }
+
+  /** Play the weapon's swing. `slow` stretches it (power skills). */
+  swing(slow = 1): void {
+    this.swingT = 0;
+    this.swingTime = SWING_SHOWN * slow;
+  }
+
+  /** Hang the weapon on the hands of whichever body is shown. */
+  private attachWeapon(): void {
+    if (!this.weapon) return;
+    const sculpt = this.sculpt && !this.body.visible ? this.sculpt : null;
+    this.root.updateWorldMatrix(true, true);
+    for (const [side, w] of [['Right', this.weapon.right], ['Left', this.weapon.left]] as const) {
+      if (!w) continue;
+      const bone = sculpt?.bone(`${side}Hand`) ?? null;
+      const hand = bone ?? (side === 'Right' ? this.forearmR : this.forearmL);
+      hand.add(w);
+      if (bone) {
+        const k = 1 / new THREE.Vector3().setFromMatrixScale(bone.matrixWorld).x; // bone space is centimetres
+        w.scale.setScalar(k);
+        w.position.set(0, 0.06 * k, 0.01 * k);
+        w.rotation.set(this.fist ? 0 : GRIP, 0, 0);
+        this.grip.copy(w.quaternion);
+      } else {
+        w.scale.setScalar(1);
+        w.position.set(0, -0.29, 0.02);
+        w.rotation.set(0, Math.PI / 2, this.fist ? Math.PI : -1.9);
+      }
+    }
+  }
+
+  /** Gauntlets sit on the fist; everything else is gripped. */
+  private get fist(): boolean {
+    return this.id === 'nyra';
+  }
+
   /** Pulse the wrist gem / Time Core (e.g. during a shift or ability). 0 = rest, 1 = flare. */
   setCorePulse(p: number): void {
     this.coreMat.emissiveIntensity = this.baseGlow + p * 6;
@@ -394,6 +452,17 @@ export class CharacterModel {
     this.root.rotation.y = lerpAngle(-0.55, -Math.PI + 0.55, (1 - this.facingCurrent) / 2);
     if (this.sculpt && this.body.visible === false) {
       this.sculpt.update(dt, s.speed, s.grounded);
+      if (this.swingT < this.swingTime) {
+        this.swingT += dt;
+        const y = this.root.rotation.y;
+        const p = swingPose(WEAPONS[this.id].attackAnimation, this.swingT / this.swingTime);
+        this.sculpt.poseSwing(p, FORWARD.set(Math.cos(y), 0, -Math.sin(y)));
+        if (this.weapon && !this.fist) {
+          const past = p.bend * 0.65 + p.lead;
+          this.sculpt.aimWeapon(this.weapon.right, this.grip, p.right + past, p.weight, FORWARD);
+          if (this.weapon.left) this.sculpt.aimWeapon(this.weapon.left, this.grip, p.left + past, p.weight, FORWARD);
+        }
+      }
       return;
     }
 
@@ -426,6 +495,14 @@ export class CharacterModel {
       this.torso.rotation.z = -0.18 * run;
       const bob = Math.abs(Math.cos(this.phase)) * 0.06 * run;
       this.hips.position.y = 0.76 + bob + (1 - run) * Math.sin(t * 2) * 0.008;
+    }
+    if (this.swingT < this.swingTime) {
+      this.swingT += dt;
+      const p = swingPose(WEAPONS[this.id].attackAnimation, this.swingT / this.swingTime);
+      const mix = (o: THREE.Object3D, to: number) => { o.rotation.z += (to - o.rotation.z) * p.weight; };
+      mix(this.armR, p.right);
+      mix(this.forearmR, p.bend);
+      if (p.left > 0) { mix(this.armL, p.left); mix(this.forearmL, p.bend); }
     }
     this.head.rotation.z = 0.1 * run;
     // scarf / cloak / coat tail / ponytail trails behind proportional to speed, with a flutter

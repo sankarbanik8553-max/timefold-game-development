@@ -3,31 +3,31 @@ import { Sim } from './helpers/sim';
 import { THORNWOOD } from '../src/levels/data/thornwood';
 import { CombatManager, type CombatEvent } from '../src/combat/CombatManager';
 import { encountersForLevel } from '../src/levels/data/encounters';
+import { sealId } from '../src/levels/road';
 import { FIXED_DT } from '../src/config/physics';
 
-/**
- * Level 3 with the real player physics and the combat manager stepped together:
- * the Shadowling encounter never blocks the route (enemies have no colliders and
- * the encounter is optional), so the level can be finished without fighting.
- */
-describe('Level 3 · combat never blocks progression', () => {
-  it('Aerin opens the root door and runs through the active encounter to the goal', async () => {
+/** Level 3 with the real player physics, the seals and the combat manager stepped together. */
+describe('Level 3 · the first fight holds the road', () => {
+  it('Aerin opens the root door, cannot run through, and can always step back', async () => {
     const s = await Sim.create(THORNWOOD);
     s.level.mech.restore(null);
     const cm = new CombatManager(THORNWOOD, encountersForLevel(THORNWOOD.id));
     cm.startLevel();
     const log: CombatEvent[] = [];
-    const tick = () => {
-      const p = s.pos;
-      log.push(...cm.update(FIXED_DT, {
-        attackPressed: false,
-        player: { x: p.x, y: p.y, facing: s.player.facing, character: s.player.character, era: s.time.era },
-        field: null,
-      }));
-    };
     const orig = s.step.bind(s);
-    s.step = (n = 1) => { for (let i = 0; i < n; i++) { orig(1); tick(); } };
-
+    s.step = (n = 1) => {
+      for (let i = 0; i < n; i++) {
+        s.player.bodies = cm.bodies();
+        orig(1);
+        cm.vitality.heal();
+        log.push(...cm.update(FIXED_DT, {
+          attackPressed: false,
+          player: { x: s.pos.x, y: s.pos.y, facing: s.player.facing, character: s.player.character, era: s.time.era },
+          field: null,
+        }));
+        for (const d of cm.encounters.defs) s.level.mech.setSeal(sealId(d.id), cm.encounters.sealed(d.id));
+      }
+    };
     s.player.setCharacter('aerin');
     s.player.teleport(54.9, 0.82);
     s.step(30);
@@ -35,13 +35,12 @@ describe('Level 3 · combat never blocks progression', () => {
     s.step(150);
     expect(s.run(1, (p) => p.x > 66, 4)).toBe(true);
     expect(cm.encounters.stateOf('l3-root-yard')).toBe('active');
-    const goal = THORNWOOD.triggers.find((t) => t.kind === 'goal')!;
-    expect(s.run(1, (p) => Math.abs(p.x - goal.x) < goal.w / 2, 10)).toBe(true);
-    expect(s.level.query(s.pos.x, s.pos.y, s.time.era).goal?.id).toBe('goal');
+    expect(s.run(1, (p) => p.x > 80.5, 12, true)).toBe(false);
     expect(log.some((e) => e.type === 'warning')).toBe(true);
-    expect(log.some((e) => e.type === 'playerDown')).toBe(false);
-    // left behind, the encounter ended unfinished and its enemies were removed
+    // walking back out ends the fight; it waits, still sealed, for the next try
+    expect(s.run(-1, (p) => p.x < 54.5, 12, true)).toBe(true);
     expect(log.some((e) => e.type === 'abandoned')).toBe(true);
     expect(cm.enemies.count).toBe(0);
+    expect(cm.encounters.sealed('l3-root-yard')).toBe(true);
   });
 });

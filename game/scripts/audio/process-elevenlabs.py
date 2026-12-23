@@ -47,6 +47,7 @@ for name,stem in picks.items():
     enc(x,f'{OUT}/sfx/{name}.mp3',1,'96k')
     log[name]=dict(source=stem.split('-')[-1],trim_start_s=round(a/SR,3),dur_s=round(len(x)/SR,2),gain_db=round(20*np.log10(g),1),reversed=name in REVERSE)
 # music: stereo, peak -1 dBFS, untouched otherwise
+# replaced on 2026-12-23 by explore-theme.mp3 (see ASSET_MANIFEST.md)
 m=load('takes/music-a0MiNo7U7DP2lKdBdBVW.mp3',2); g=0.891/np.abs(m).max(); enc(m*g,f'{OUT}/music/forest-theme.mp3',2,'128k')
 log['music']=dict(source='a0MiNo7U7DP2lKdBdBVW',dur_s=round(len(m)/SR,2),gain_db=round(20*np.log10(g),1))
 am=load('takes/amb-0YV5ko0xSvfXdahKoAWU.mp3',2); r=np.sqrt((am**2).mean()); g=min(10**(-24/20)/r,0.891/np.abs(am).max()); enc(am*g,f'{OUT}/ambience/forest-loop.mp3',2,'96k')

@@ -40,7 +40,7 @@ const clashes = (page) => page.evaluate(() => {
 });
 /** A saved game, written the way the game writes it. */
 const SAVE = { version: 2, completedLevels: [1, 2, 3], unlockedCharacters: ['aaron', 'aerin'], timeShards: 7, collectibles: { a: true, b: true, c: false }, achievements: ['time-core', 'aerin'],
-  records: { 'ch1-waking-grove': { best: 83.44, stars: ['explorer', 'unbroken', 'racer'] }, 'proto-forest-gate': { best: 190, stars: ['unbroken'] } } };
+  records: { 'ch1-waking-grove': { best: 83.44, route: 2, stars: ['explorer', 'unbroken', 'racer'] }, 'proto-forest-gate': { best: 190, route: 2, stars: ['unbroken'] } } };
 const putSave = (page, save) => page.evaluate((v) => new Promise((res, rej) => {
   const rq = indexedDB.open('timefold');
   rq.onsuccess = () => { const db = rq.result; const t = db.transaction('saves', 'readwrite'); t.objectStore('saves').put(v, 'slot1'); t.oncomplete = () => { db.close(); res(); }; t.onerror = () => rej(t.error); };
@@ -61,7 +61,9 @@ try {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('requestfailed', (r) => { if (!ignorable(r.url())) errors.push(`request failed: ${r.url()}`); });
+  // leaving a page cuts off its music download: that one is expected, any other failure is not
+  const cutMusic = (r) => r.url().endsWith('lobby-theme.mp3') && r.failure()?.errorText === 'net::ERR_ABORTED';
+  page.on('requestfailed', (r) => { if (!ignorable(r.url()) && !cutMusic(r)) errors.push(`request failed: ${r.url()}`); });
 
   // The app opens on the title screen: real progress, then "Tap to begin".
   await page.addInitScript(() => { // the last pointer events, printed if a drag check fails
@@ -112,6 +114,8 @@ try {
   await page.waitForFunction(() => document.getElementById('boot').hidden, null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(600);
   check('the title sound stops when the lobby opens', await page.evaluate(() => window.__sounds[0].paused));
+  const music = await page.waitForFunction(() => window.__sounds.find((s) => s.src.endsWith('lobby-theme.mp3') && !s.paused && s.volume > 0.05), null, { timeout: 10000 }).then(() => true, () => false);
+  check('then the lobby has its own music', music);
   check('a key (or tap) opens the lobby', await page.evaluate(() => document.getElementById('boot').hidden));
 
   // Home is the Chrono Sanctum lobby: one character in full view and the controls along the edges.
@@ -328,12 +332,14 @@ try {
   check('3D canvas is rendering and animating (frames differ)', f1.length > 20000 && !f1.equals(f2), `${f1.length} bytes`);
   await page.waitForSelector('[data-testid="subtitle"]');
   check('opening the profile: Solaris introduces himself (subtitle)', (await page.textContent('[data-testid="subtitle"]')).includes('I am Solaris'));
-  check('sound off by default: subtitle says how to hear it', (await page.textContent('[data-testid="subtitle"]')).includes('Sound is off'));
+  check('sound on by default: the subtitle does not ask for it', !(await page.textContent('[data-testid="subtitle"]')).includes('Sound is off'));
   check('view modes enabled with the model', await page.$$eval('.view-modes button', (b) => b.length === 3 && b.every((x) => !x.disabled)));
   await page.screenshot({ path: `${SHOTS}/09-characters-solaris.png` });
-  const voiceReq = page.waitForResponse((r) => r.url().includes('audio/characters/solaris/solaris_') && r.ok(), { timeout: 10000 }).catch(() => null);
+  // with sound on by default the greeting has already played one, so look at what plays, not at the network
+  const spoken = await page.evaluate(() => window.__sounds.length);
   await page.click('[data-testid="voice-btn"]');
-  check('Play Voice fetches a recorded Solaris line', !!(await voiceReq));
+  const said = await page.waitForFunction((n) => window.__sounds.slice(n).find((s) => s.src.includes('audio/characters/solaris/solaris_') && s.duration > 0.5)?.src.split('/').pop(), spoken, { timeout: 10000 }).then((x) => x.jsonValue(), () => null);
+  check('Play Voice plays a recorded Solaris line', !!said, String(said));
   await page.click('.view-modes button:has-text("Close-up")');
   check('Close-up view selectable', (await page.getAttribute('.view-modes button:has-text("Close-up")', 'aria-pressed')) === 'true');
   await page.waitForTimeout(1500);
@@ -377,10 +383,11 @@ try {
   for (const id of ids.slice(4)) for (const k of keys) { const r = await page.request.get(`${BASE}audio/characters/${id}/${id}_${k}.mp3`); if (r.ok() && (await r.body()).length > 5000) clips++; }
   check('75 voice clips served (5 characters × 15)', clips === 75, `${clips}/75`);
 
-  // Sound toggle (off by default, persists)
+  // Sound toggle (on by default, persists)
   await page.click('[data-nav="settings"]');
   const soundOnBtn = '[data-setting="sound"] [data-value="on"]';
-  check('sound off by default', (await page.getAttribute(soundOnBtn, 'aria-pressed')) === 'false');
+  check('sound on by default', (await page.getAttribute(soundOnBtn, 'aria-pressed')) === 'true');
+  await page.click('[data-setting="sound"] [data-value="off"]');
   await page.click(soundOnBtn);
   check('sound setting saved', (await page.evaluate(() => localStorage.getItem('timefold-site:sound'))) === 'on');
   check('nav sound toggle reflects it', (await page.getAttribute('[data-testid="sound-toggle"]', 'aria-pressed')) === 'true');
@@ -425,7 +432,7 @@ try {
     && (await page.textContent('[data-panel="level"]')).includes('Locked — finish Level 2'));
 
   // Audio files exist
-  for (const n of ['tap', 'region', 'level', 'locked', 'panel', 'zoom', 'ambience']) {
+  for (const n of ['tap', 'region', 'level', 'locked', 'panel', 'zoom', 'lobby-theme']) {
     const r = await page.request.get(`${BASE}audio/${n}.mp3`);
     check(`audio/${n}.mp3 served`, r.ok() && (await r.body()).length > 1000);
   }

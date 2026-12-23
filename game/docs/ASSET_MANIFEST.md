@@ -21,7 +21,8 @@ fonts are bundled. No asset is presented as final.
 | Post-processing | three.js addons (EffectComposer, GTAO, UnrealBloom, Output) | three.js | MIT | engine code |
 | 22 sound effects `public/audio/sfx/*.mp3` | mono MP3 96 kbps, 0.26–2.7 s | ElevenLabs `eleven_text_to_sound_v3`, flow `hUkAR76fUpsRYT6aXq82`, 2026-12-17 (one take picked per sound — generation ids in the table below) | AI-generated on the user's ElevenLabs Starter plan — **check ElevenLabs' terms for commercial use before publishing** | interim |
 | Forest ambience loop `public/audio/ambience/forest-loop.mp3` | stereo MP3 96 kbps, 20 s, generated with `loop: true` | ElevenLabs `eleven_text_to_sound_v3`, generation `0YV5ko0xSvfXdahKoAWU` | as above | interim |
-| Exploration music `public/audio/music/forest-theme.mp3` (both eras; the Past runs it through a warm filter) | stereo MP3 128 kbps, 60 s, instrumental | ElevenLabs `eleven_music_v2_5`, generation `a0MiNo7U7DP2lKdBdBVW` | as above | interim |
+| Exploration music `public/audio/music/explore-theme.mp3` (both eras; the Past runs it through a warm filter) | stereo MP3 112 kbps, 90 s, instrumental, −21.4 LUFS | ElevenLabs `eleven_music_v2_5`, flow `Nn8sL3gJIZ56SCx1Athn`, 2026-12-23 (second of two takes) | as above | interim |
+| Weapon models | procedural three.js geometry (`characters/WeaponModel.ts`) | original | project-owned | **placeholder** |
 | Synth fallback SFX + pad | WebAudio synthesis (`AudioSystem.ts`) — plays only while a file is still decoding or if it fails to load | original | project-owned | fallback |
 | Chronari glyphs, order marks, mural | canvas-drawn textures (`environments/glyphs.ts`) | original | project-owned | **placeholder** |
 | Priestess echo, relic, memory shards, shrine door | procedural three.js geometry (`levels/Mechanisms.ts`) | original | project-owned | **placeholder** |

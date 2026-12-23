@@ -1,3 +1,5 @@
+import { ROADS } from './roads';
+import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
@@ -15,12 +17,12 @@ import type { LevelDef } from '../LevelData';
  *      Past, return to the Present and turn the second prism (x 52) → door (x 56).
  *   4. Hanging stones (x 60–70): they flicker in the Present. Aaron: whole in the Past.
  *      Kael: his field holds them.
- *   5. The open road (x 70–87): an optional mixed fight (encounters.ts), then the goal.
+ *   5. The open road (x 70–87): a mixed fight that seals the way (encounters.ts), then the long road (roads.ts) and the goal.
  * Optional: Echo Sight steps to the Lamplighter's Rest (secret, relic), a Time Shard over the
  * hanging stones in the Past, two memories, a data log behind the crystal wall in the Past.
  * Ground top surface is y = 0.
  */
-export const PRISM_ROAD: LevelDef = {
+export const PRISM_ROAD: LevelDef = layRoad({
   id: 'ch3-prism-road',
   number: 7,
   chapter: 3,
@@ -110,6 +112,8 @@ export const PRISM_ROAD: LevelDef = {
     { id: 'beam-wall', x: 36.8, y: 1.5, dir: 'right', worksIn: 'present', route: ['p-over', 'm-rise', 'm-fall', 'p-down'], receiver: { x: 54.4, y: 1.5 }, opens: 'wall-door', objective: 4 },
   ],
   doors: [
+    sealDoor('l7-open-road', 88.3, 0),
+   
     { id: 'light-door', x: 18, y: 2.2, w: 1.2, h: 4.4 },
     { id: 'wall-door', x: 56, y: 2.2, w: 1.2, h: 4.4 },
   ],
@@ -148,4 +152,4 @@ export const PRISM_ROAD: LevelDef = {
       lore: { title: 'Chronari Relic · Lamplighter\'s Hook', text: 'A bronze hook worn smooth by one hand over many years. It still fits the ring of every prism on the road.' },
     },
   ],
-};
+}, ROADS.l7);

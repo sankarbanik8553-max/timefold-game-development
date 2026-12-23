@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROADS } from '../src/levels/data/roads';
 import { Sim } from './helpers/sim';
 import { HEARTWOOD } from '../src/levels/data/heartwood';
 import type { CharacterId } from '../src/config/characters';
@@ -215,9 +216,10 @@ describe('Level 4 · The Heartwood (chapter finale)', () => {
     s.settle();
     s.step(60);
     expect(s.shift().ok).toBe(true);
+    expect(s.travelRoad(ROADS.l4)).toBe('crossed');
     expect(s.run(1, (p) => Math.abs(p.x - goal.x) < goal.w / 2, 6)).toBe(true);
     expect(s.level.query(s.pos.x, s.pos.y, s.time.era).goal?.id).toBe('goal');
-    expect(s.time.shiftsThisLevel).toBe(5);
+    expect(s.time.shiftsThisLevel).toBe(7); // two for the road: back to the Present for its fight, to the Past for its bridge
   });
 
   it('the Time Shard at the rift edge is reachable with a jump', async () => {

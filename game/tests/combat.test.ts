@@ -55,13 +55,13 @@ describe('Enemy registry and progression', () => {
     expect(basic.map((c) => c.id)).toEqual(['shadowling', 'thornCrawler', 'echoWisp']);
     expect(enemyAllowedIn(SHADOWLING, 2)).toBe(false);
     expect(enemyAllowedIn(SHADOWLING, 3)).toBe(true);
-    expect(enemyAllowedIn(SHADOWLING, 8)).toBe(false); // basic tier stays in its band
+    expect(enemyAllowedIn(SHADOWLING, 8)).toBe(true); // earlier tiers may still join later fights
     expect(enemyAllowedIn(THORN_CRAWLER, 3)).toBe(false);
     expect(enemyAllowedIn(THORN_CRAWLER, 4)).toBe(true);
     expect(enemyAllowedIn(ECHO_WISP, 4)).toBe(false);
     expect(enemyAllowedIn(ECHO_WISP, 5)).toBe(true);
     expect(enemyAllowedIn(ECHO_WISP, 7)).toBe(true);
-    expect(enemyAllowedIn(ECHO_WISP, 8)).toBe(false);
+    expect(enemyAllowedIn(ECHO_WISP, 8)).toBe(true);
     // distinct behaviours, not just different numbers
     expect(new Set(Object.values(ENEMIES).map((c) => c.behavior)).size).toBe(Object.keys(ENEMIES).length);
   });
@@ -298,13 +298,14 @@ describe('Spawning, pooling and fairness', () => {
 });
 
 describe('Player combat', () => {
-  it('every character has a weapon with a basic attack; specials are planned, not built', () => {
+  it('every character has a weapon with a basic attack; three skills and the shared upgrades', () => {
     for (const id of Object.keys(CHARACTERS) as (keyof typeof CHARACTERS)[]) {
       const w = WEAPONS[id];
       expect(w.character).toBe(id);
       expect(w.basic.damage).toBeGreaterThan(0);
       expect(w.basic.energyCost).toBe(0);
-      expect(w.plannedSpecials).toHaveLength(3);
+      expect(w.skills.map((k) => k.slot)).toEqual(['skill', 'guard', 'power']);
+      expect(w.upgrades.length).toBeGreaterThan(0);
     }
     expect(WEAPONS.aaron.name).toBe('Chrono Blade');
     expect(WEAPONS.aerin.name).toBe('Living Vine Staff');
@@ -353,7 +354,7 @@ describe('Encounters', () => {
     expect(encountersForLevel(campaignLevel(2)!.id)).toHaveLength(0);
     const first = Math.min(...ENCOUNTERS.map((e) => e.level));
     expect(first).toBe(3);
-    expect(encountersForLevel(THORNWOOD.id).map((e) => e.id)).toEqual(['l3-root-yard']);
+    expect(encountersForLevel(THORNWOOD.id).map((e) => e.id)).toEqual(['l3-root-yard', 'l3-old-road']);
   });
 
   it('Level 3–7 encounters use only beginner enemies', () => {
@@ -362,9 +363,9 @@ describe('Encounters', () => {
     }
   });
 
-  it('the Level 3 encounter is optional and gives no Rubies', () => {
-    expect(THORNWOOD_ROOT_YARD.required).toBe(false);
-    expect(THORNWOOD_ROOT_YARD.reward.kind).toBe('none');
+  it('the Level 3 encounters hold the road and give no Rubies', () => {
+    expect(encountersForLevel(THORNWOOD.id).every((e) => e.required && e.reward.kind !== 'ruby')).toBe(true);
+    expect(THORNWOOD_ROOT_YARD.reward.kind).toBe('upgrade');
   });
 
   it('validation refuses enemies in Levels 1–2, early Rubies and unbuilt enemies', () => {

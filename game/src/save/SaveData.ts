@@ -20,7 +20,9 @@ export interface Settings {
 }
 
 /** Best whole run (seconds) and the stars earned in one level. */
-export interface LevelRecord { best: number | null; stars: StarId[] }
+/** Raised when the levels change length: best times from before can't be beaten or replayed fairly. */
+export const ROUTE = 2;
+export interface LevelRecord { best: number | null; stars: StarId[]; route?: number }
 
 export interface SaveData {
   version: number;
@@ -95,10 +97,11 @@ function sanitizeRecords(v: unknown): Record<string, LevelRecord> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
   for (const [k, r] of Object.entries(v as Record<string, unknown>)) {
     if (!r || typeof r !== 'object') continue;
-    const { best, stars } = r as { best?: unknown; stars?: unknown };
+    const { best, stars, route } = r as { best?: unknown; stars?: unknown; route?: unknown };
     out[k] = {
-      best: typeof best === 'number' && Number.isFinite(best) && best > 0 ? best : null,
+      best: route === ROUTE && typeof best === 'number' && Number.isFinite(best) && best > 0 ? best : null,
       stars: Array.isArray(stars) ? STAR_IDS.filter((s) => stars.includes(s)) : [],
+      route: ROUTE,
     };
   }
   return out;

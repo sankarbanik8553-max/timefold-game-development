@@ -17,7 +17,7 @@ The only videos are the two title screen clips (last section); all other animati
 | public/regions/final-timeline.jpg | 960×540 | ISeVCb6q7prlSIiSMfN8 | d2837970ab7f4e7f |
 
 ## Sounds (eleven_text_to_sound_v3, ~8 credits each)
-Trimmed of silence, mono 96 kbps, peaks normalised to about −4 dB (ambience: stereo, 1.5 s fade in/out).
+Trimmed of silence, mono 96 kbps, peaks normalised to about −4 dB (lobby music: stereo, 112 kbps, −18.4 LUFS).
 | File | Use | ElevenLabs generation | Length |
 |---|---|---|---|
 | public/audio/tap.mp3 | buttons, nav | aKuBvF269zxAMEn0A2ja | 0.21 s |
@@ -26,7 +26,7 @@ Trimmed of silence, mono 96 kbps, peaks normalised to about −4 dB (ambience: s
 | public/audio/locked.mp3 | unbuilt level selected | ZEVT3aZWBzo4siGppXvH | 0.34 s |
 | public/audio/panel.mp3 | panel opens | iHGN8SIdAXOf1CT8P4Lu | 0.57 s |
 | public/audio/zoom.mp3 | zoom buttons | mb7AnQeHDsGSgKuz7SeF | 0.81 s |
-| public/audio/ambience.mp3 | ambient loop (vol 0.22) | Osi4avKAMYpGz5CTZJZi | 30 s |
+| public/audio/lobby-theme.mp3 | lobby music (loops with a cross-fade) | flow `Nn8sL3gJIZ56SCx1Athn`, `eleven_music_v2_5`, second of two takes | 90 s |
 
 ## Reference
 `docs/world-map-reference.png` — the user's reference image (layout guide only, not shipped).

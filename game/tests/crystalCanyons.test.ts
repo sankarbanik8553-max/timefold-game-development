@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROADS } from '../src/levels/data/roads';
 import { Sim } from './helpers/sim';
 import { PRISM_ROAD } from '../src/levels/data/prismRoad';
 import { STILLPOINT } from '../src/levels/data/stillpointLaboratory';
@@ -186,15 +187,16 @@ describe('Level 7 · The Prism Road', () => {
   it('runs on to the goal', async () => {
     const s = await sim(L);
     place(s, 72);
+    expect(s.travelRoad(ROADS.l7)).toBe('crossed');
     expect(s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 8)).toBe(true);
   });
 
-  it('the open-road fight: all three basic enemies, optional, no mechanism in the arena', () => {
+  it('the open-road fight: all three basic enemies, holds the road, no mechanism in the arena', () => {
     const e = PRISM_ROAD_CROSSING;
     expect(validateEncounter(e, L)).toEqual([]);
     expect(new Set(e.spawns.map((s) => s.enemy))).toEqual(new Set(Object.values(ENEMIES).filter((c) => c.tier === 'basic').map((c) => c.id)));
-    expect(e.required).toBe(false);
-    expect(e.reward.kind).toBe('none');
+    expect(e.required).toBe(true);
+    expect(e.reward.kind).toBe('upgrade');
     const inside = (x: number) => x > e.arena.minX && x < e.arena.maxX;
     expect(L.interactables!.filter((i) => inside(i.x))).toEqual([]);
     expect(L.doors!.filter((d) => inside(d.x))).toEqual([]);
@@ -204,10 +206,10 @@ describe('Level 7 · The Prism Road', () => {
 describe('Level 8 · The Stillpoint (chapter finale)', () => {
   const L = STILLPOINT;
 
-  it('ends Chapter 3 and has only advanced enemies, all after the last door', () => {
+  it('ends Chapter 3 and teaches both advanced enemies first; every fight is after the last door', () => {
     expect(L.chapterEnding?.text).toContain('Chapter 4');
     const fights = encountersForLevel(L.id);
-    expect(fights.flatMap((e) => e.spawns).every((s) => ENEMIES[s.enemy].tier === 'advanced')).toBe(true);
+    expect(fights.slice(0, 2).flatMap((e) => e.spawns).every((s) => ENEMIES[s.enemy].tier === 'advanced')).toBe(true);
     expect(fights.every((e) => e.arena.minX > L.doors!.find((d) => d.id === 'last-door')!.x)).toBe(true);
   });
 
@@ -349,6 +351,7 @@ describe('Level 8 · The Stillpoint (chapter finale)', () => {
   it('reaches the goal', async () => {
     const s = await sim(L);
     place(s, 92);
+    expect(s.travelRoad(ROADS.l8)).toBe('crossed');
     expect(s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 11)).toBe(true);
   });
 });

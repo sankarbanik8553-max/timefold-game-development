@@ -3,8 +3,9 @@
  * before any script. It shows only real progress, never goes backwards, and always ends: with the
  * lobby, or with a message and a Retry button.
  */
+import { setMusicReady } from '../audio/lobbyMusic';
 import { LOBBY_TIPS } from '../../data/tips';
-import { titleSoundAllowed } from '../audio/sfx';
+import { soundOn } from '../audio/sfx';
 
 const root = () => document.getElementById('boot');
 const part = (cls: string) => root()?.querySelector<HTMLElement>(`.${cls}`) ?? null;
@@ -93,7 +94,7 @@ export function prepareTitle(): void {
   };
   intro = clip(INTRO, false);
   loop = clip(LOOP, true);
-  if (titleSoundAllowed()) { sound = new Audio('audio/title.mp3'); sound.preload = 'auto'; }
+  if (soundOn()) { sound = new Audio('audio/title.mp3'); sound.preload = 'auto'; }
 }
 
 /** Starts the sound together with the picture. */
@@ -148,6 +149,7 @@ export function finishBoot(): void {
   clearTimeout(stall);
   open = false;
   stopTitleSound();
+  setMusicReady(true);
   clearInterval(tipTimer);
   tipTimer = 0;
   el.classList.add('done');
@@ -160,6 +162,7 @@ export function showLeaving(label: string): void {
   if (!el) return;
   open = true;
   shown = 0;
+  setMusicReady(false);
   el.hidden = false;
   el.classList.remove('done', 'ready');
   part('bt-begin')?.setAttribute('hidden', '');

@@ -148,7 +148,8 @@ export interface PuzzleDef {
 export interface DoorDef {
   id: string;
   x: number; y: number; w: number; h: number;
-  style?: 'chronari' | 'mechanical';
+  /** 'seal': a wall of light that a fight closes and winning it opens. */
+  style?: 'chronari' | 'mechanical' | 'seal';
 }
 
 /**

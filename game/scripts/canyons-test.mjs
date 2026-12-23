@@ -193,7 +193,7 @@ try {
   check('Both lamps open the last door', (await mech()).doors['last-door'] === true);
   await sleep(900);
   await shot('ch3-10-last-door');
-  await at(138.7); // past the loading hall (its fights: smoke:advanced)
+  await at((await tf('goal()')) - 3.3); // past the road and its fights (tests/roads.test.ts, smoke:advanced)
   await hold('KeyD', () => false, 1500);
   await until(async () => (await tf('state()')) === 'complete');
   const done = await page.locator('.overlay:not(.hidden)').last().innerText();

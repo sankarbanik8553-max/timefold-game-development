@@ -80,6 +80,11 @@ export class Enemy {
   aim: { x: number; y: number } | null = null;
   /** machine: seconds it stays switched off (counted from the switch). */
   disabledFor = 0;
+  /** Seconds held in place by vines (Aerin's Vine Snare), counted from the snare. */
+  snaredFor = 0;
+  /** Seconds it still moves slowly, and how slowly (a weapon or guard effect). */
+  private slowLeft = 0;
+  private slowScale = 1;
   private shieldCd = 0;
   /** Ready to raise a shell: at first, and again after being hurt. */
   private provoked = true;
@@ -152,6 +157,8 @@ export class Enemy {
     this.provoked = true;
     this.aim = null;
     this.disabledFor = 0;
+    this.snaredFor = 0;
+    this.slowLeft = 0;
     this.altitude = this.cfg.hover ?? 0;
     this.fsm.reset();
     this.health.reset();
@@ -192,26 +199,62 @@ export class Enemy {
       this.phased = false;
       this.blinkTo = null;
       this.disabledFor = 0;
+      this.snaredFor = 0;
       this.aim = null;
     } else if (this.cfg.steadyWindup && (this.state === 'prepareAttack' || this.state === 'attack')) {
       // rooted: the hit counts, but the bristle carries on
-    } else if (this.disabledFor > 0) {
-      // already down: a strike neither wakes it nor keeps it down longer
     } else {
-      if (this.phased) this.reappear(); // struck while faded (Echo Sight): knocked back into time
-      this.phaseTimer = 0;
-      this.aim = null;
-      this.fsm.go('stagger');
-      this.vx = away * this.cfg.knockback;
-      this.facing = away === 1 ? -1 : 1; // turns to face the attacker
+      this.knock(away, this.cfg.knockback); // struck while faded (Echo Sight): knocked back into time
     }
     return dealt;
+  }
+
+  /** Throw it off balance: whatever it was doing stops. No effect while it is already held or switched off. */
+  knock(away: 1 | -1, speed: number): void {
+    if (!this.alive || this.disabledFor > 0 || this.snaredFor > 0) return;
+    if (this.phased) this.reappear();
+    this.phaseTimer = 0;
+    this.aim = null;
+    this.fsm.go('stagger');
+    this.vx = away * speed;
+    this.facing = away === 1 ? -1 : 1; // turns to face the attacker
+  }
+
+  /** Hold it in place. A hovering enemy is pulled down to the ground. */
+  snare(seconds: number): boolean {
+    if (!this.vulnerable || this.disabledFor > 0 || this.snaredFor > 0) return false;
+    this.knock(this.facing === 1 ? -1 : 1, 0);
+    this.snaredFor = seconds;
+    return true;
+  }
+
+  /** Slow it for a while. */
+  slow(scale: number, seconds: number): void {
+    this.slowScale = scale;
+    this.slowLeft = Math.max(this.slowLeft, seconds);
+  }
+
+  get slowed(): boolean {
+    return this.alive && this.slowLeft > 0;
+  }
+
+  /** Its next attack comes at least `seconds` from now. */
+  delayAttack(seconds: number): void {
+    this.attackCd = Math.max(this.attackCd, seconds);
+  }
+
+  /** A heavy blow takes the crystal shell off. */
+  breakShield(): boolean {
+    if (!this.shielded) return false;
+    this.dropShield([]);
+    return true;
   }
 
   /** Switch a machine off for `seconds`. False if it is not one, or is already off or gone. */
   disable(seconds: number): boolean {
     if (!this.cfg.machine || !this.alive || this.dormant || this.disabledFor > 0) return false;
     this.fsm.go('stagger');
+    this.snaredFor = 0;
     this.disabledFor = seconds;
     this.aim = null;
     this.vx = 0;
@@ -230,13 +273,14 @@ export class Enemy {
       this.vx = 0;
       return ev; // frozen in place: no timers run, nothing can hurt or be hurt
     }
-    const t = dt * ctx.timeScale;
+    this.slowLeft = Math.max(0, this.slowLeft - dt);
+    const t = dt * Math.min(ctx.timeScale, this.slowLeft > 0 ? this.slowScale : 1);
     const c = this.cfg;
     this.fsm.tick(t);
     this.health.tick(t);
     this.attackCd = Math.max(0, this.attackCd - t);
     if (c.hover !== undefined) {
-      const want = this.disabledFor > 0 ? GROUNDED_HOVER : c.hover;
+      const want = this.disabledFor > 0 || this.snaredFor > 0 ? GROUNDED_HOVER : c.hover;
       this.altitude += Math.sign(want - this.altitude) * Math.min(Math.abs(want - this.altitude), HOVER_SPEED * t);
     }
     if (c.shield) this.shieldStep(t, ctx, ev);
@@ -331,6 +375,12 @@ export class Enemy {
           this.disabledFor = 0;
           this.attackCd = Math.max(this.attackCd, 1); // it has to climb again before it can fire
           ev.push({ type: 'rebooted', enemy: this });
+        }
+        if (this.snaredFor > 0) {
+          this.vx = 0;
+          if (el < this.snaredFor) break;
+          this.snaredFor = 0;
+          this.delayAttack(0.6);
         }
         if (el >= c.staggerTime) this.fsm.go(p.alive && adx <= c.loseRange ? 'chase' : 'patrol');
         break;

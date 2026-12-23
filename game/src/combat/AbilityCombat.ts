@@ -7,8 +7,9 @@ import type { Era } from '../time/TimeState';
  *  - Time Shift (Aaron): Shadowlings are Fracture-born and exist only in the
  *    Present. In the Past they are dormant: frozen, harmless and untouchable.
  *  - Temporal Control (Kael): the temporal field slows enemies inside it.
- *  - Echo Sight, Nature and Technology Manipulation: no effect on enemies yet;
- *    their combat specials are built in Combat Milestone 5.
+ *  - Echo Sight (Aaron): shows faded Echo Wisps and lets strikes reach them.
+ *  - Nature and Technology Manipulation: no effect on enemies.
+ * Combat skills are separate from these (CombatSkills).
  */
 export const FIELD_ENEMY_TIME_SCALE = 0.35;
 

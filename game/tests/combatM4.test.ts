@@ -5,6 +5,8 @@ import { ENEMIES, enemyAllowedIn, PLANNED_ENEMIES } from '../src/enemies/EnemyRe
 import { CombatManager, type CombatEvent } from '../src/combat/CombatManager';
 import { weaponFor } from '../src/combat/WeaponManager';
 import { validateEncounter } from '../src/combat/EncounterManager';
+import { scaledEnemy } from '../src/enemies/threat';
+import { sealId } from '../src/levels/road';
 import { encountersForLevel, LOADING_DOCK_DRONE, LOADING_HALL_STALKER } from '../src/levels/data/encounters';
 import { STILLPOINT } from '../src/levels/data/stillpointLaboratory';
 import { FIXED_DT } from '../src/config/physics';
@@ -37,7 +39,6 @@ describe('Advanced tier', () => {
       expect(ENEMIES[c.id]).toBe(c);
       expect([3, 7].some((n) => enemyAllowedIn(c, n))).toBe(false);
       expect([8, 15].every((n) => enemyAllowedIn(c, n))).toBe(true);
-      expect(enemyAllowedIn(c, 16)).toBe(false);
       expect(c.attack.telegraph).toBeGreaterThanOrEqual(MIN_TELEGRAPH);
       expect(c.attack.damage).toBe(1); // new behaviour, not bigger numbers
     }
@@ -157,12 +158,12 @@ function fight(def: typeof LOADING_DOCK_DRONE, x: number) {
 }
 
 describe('Level 8 encounters', () => {
-  it('are valid, optional and unrewarded, one enemy at a time; hints fit a phone', () => {
-    expect(encountersForLevel(STILLPOINT.id)).toEqual([LOADING_HALL_STALKER, LOADING_DOCK_DRONE]);
-    for (const d of encountersForLevel(STILLPOINT.id)) {
+  it('the two that teach are valid, hold the road, one upgrade each, one enemy at a time; hints fit a phone', () => {
+    expect(encountersForLevel(STILLPOINT.id).slice(0, 2)).toEqual([LOADING_HALL_STALKER, LOADING_DOCK_DRONE]);
+    for (const d of [LOADING_HALL_STALKER, LOADING_DOCK_DRONE]) {
       expect(validateEncounter(d, STILLPOINT)).toEqual([]);
-      expect(d.required).toBe(false);
-      expect(d.reward.kind).toBe('none');
+      expect(d.required).toBe(true);
+      expect(d.reward.kind).toBe('upgrade');
       expect(d.spawns).toHaveLength(1);
       for (const h of [d.hint!.keyboard, d.hint!.touch]) expect(h.length, h).toBeLessThanOrEqual(110);
       expect(d.hint!.touch).not.toMatch(/\([A-Z]\)/); // no keys on a phone
@@ -196,7 +197,8 @@ describe('Level 8 encounters', () => {
 
   it.each([['away from it', -1, 128], ['underneath it', 1, 128], ['underneath it (starting further off)', 1, 126]])('running %s 0.25 s after the aim locks dodges the bolt', (_n, dir, from) => {
     const f = fight(LOADING_DOCK_DRONE, from);
-    const lockAt = CHRONARI_DRONE.attack.telegraph - CHRONARI_DRONE.attack.bolt!.lock;
+    const { telegraph, bolt } = scaledEnemy(CHRONARI_DRONE, 8).attack;
+    const lockAt = telegraph - bolt!.lock;
     let fired = false;
     // until the first bolt is gone (running far away ends the fight, which removes it too)
     for (let i = 0; i < 12 / DT && !(fired && f.cm.bolts.live.length === 0); i++) {
@@ -273,31 +275,25 @@ describe('Level 8 encounters', () => {
     expect(f.cm.postReady('dock-post')).toBe(true);
   });
 
-  it('real physics: the player runs through both fights to the goal without striking', async () => {
+  it('neither can be run past: each seals its way out', async () => {
     const s = await Sim.create(STILLPOINT);
     s.level.mech.restore(null);
     const cm = new CombatManager(STILLPOINT, encountersForLevel(STILLPOINT.id));
     cm.startLevel();
-    const log: CombatEvent[] = [];
     const orig = s.step.bind(s);
     s.step = (n = 1) => {
       for (let i = 0; i < n; i++) {
+        s.player.bodies = cm.bodies();
         orig(1);
-        log.push(...cm.update(DT, { attackPressed: false, player: { x: s.pos.x, y: s.pos.y, facing: s.player.facing, character: s.player.character, era: s.time.era }, field: null }));
+        cm.vitality.heal();
+        cm.update(DT, { attackPressed: false, player: { x: s.pos.x, y: s.pos.y, facing: s.player.facing, character: s.player.character, era: s.time.era }, field: null });
+        for (const d of cm.encounters.defs) s.level.mech.setSeal(sealId(d.id), cm.encounters.sealed(d.id));
       }
     };
-    s.player.teleport(105, 0.82);
-    s.step(20);
-    let most = 0;
-    for (const x of [111, 127]) {
-      expect(s.run(1, (p) => p.x >= x, 6)).toBe(true);
-      s.step(Math.round(3 / DT)); // linger until the enemy is there
-      most = Math.max(most, cm.enemies.alive().length);
+    for (const d of [LOADING_HALL_STALKER, LOADING_DOCK_DRONE]) {
+      s.player.teleport(d.arena.minX + 0.5, 0.82);
+      s.step(20);
+      expect(s.run(1, (p) => p.x > d.arena.maxX + 1, 8, true), d.id).toBe(false);
     }
-    expect(s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 10)).toBe(true);
-    expect(log.filter((e) => e.type === 'spawned').map((e) => (e.type === 'spawned' ? e.enemy.cfg.id : ''))).toEqual(['crystalStalker', 'chronariDrone']);
-    expect(most).toBe(1);
-    expect(log.some((e) => e.type === 'abandoned')).toBe(true);
-    expect(log.some((e) => e.type === 'playerDown')).toBe(false);
   });
 });

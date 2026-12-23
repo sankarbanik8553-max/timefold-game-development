@@ -36,7 +36,7 @@ SVG over the art. Segments between built levels are solid flowing gold; future s
 - Tap a region label → map flies to the region, panel shows region details and level chips.
 - Tap a marker → map flies to it, panel shows the level card.
 - Panel Back goes level → region → world. Browser Back works (hash routes).
-- Sound is off by default (except the title entrance, silent only if sound was switched off); turning it on plays short UI sounds and a quiet ambience loop.
+- Sound is on by default: short UI sounds and the lobby music, which starts after the title screen. Settings turns it off.
 
 ## Motion
 Flowing path, pulsing markers, drifting light motes, panel rise. All turned off under

@@ -161,8 +161,46 @@ export class AncientForest {
       this.buildFarSilhouettes(minX, maxX);
     }
 
+    this.splitInstances();
     if (preset.godRays) this.buildShafts(minX, maxX);
     this.buildParticles(preset.particleCount);
+  }
+
+  /**
+   * Trees, ferns, grass and crystals are drawn as one batch per kind. Cut along the level into
+   * pieces, only the ones in view are drawn, so a longer level costs no more than a short one.
+   */
+  private splitInstances(width = 36): void {
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    for (const im of this.group.children.filter((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh)) {
+      const parts = new Map<number, number[]>();
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m);
+        const k = Math.floor(m.elements[12] / width);
+        if (!parts.has(k)) parts.set(k, []);
+        parts.get(k)!.push(i);
+      }
+      if (parts.size < 2) continue;
+      const made = [...parts.values()].map((list) => {
+        const p = new THREE.InstancedMesh(im.geometry, im.material, list.length);
+        list.forEach((from, to) => {
+          im.getMatrixAt(from, m);
+          p.setMatrixAt(to, m);
+          if (im.instanceColor) { im.getColorAt(from, c); p.setColorAt(to, c); }
+        });
+        p.castShadow = im.castShadow;
+        p.receiveShadow = im.receiveShadow;
+        p.name = im.name;
+        p.computeBoundingSphere();
+        p.boundingSphere!.radius += 1; // leaves and grass sway
+        return p;
+      });
+      this.group.remove(im);
+      this.group.add(...made);
+      const n = this.noAO.indexOf(im);
+      if (n >= 0) this.noAO.splice(n, 1, ...made);
+      im.dispose();
+    }
   }
 
   private buildTreeLayer(minX: number, maxX: number, zNear: number, zFar: number, spacing: number, scale: number, seed: number, density: number) {

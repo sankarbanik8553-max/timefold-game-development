@@ -54,5 +54,7 @@ export function tierForLevel(level: number): EnemyTier | null {
 
 /** Can this enemy appear in this level? (Tier band and first appearance.) */
 export function enemyAllowedIn(cfg: Pick<EnemyConfig, 'tier' | 'firstLevel'>, level: number): boolean {
-  return tierForLevel(level) === cfg.tier && level >= cfg.firstLevel;
+  // an earlier tier may still appear beside the current one, never a later one
+  const now = TIER_BANDS.findIndex((b) => level >= b.from && level <= b.to);
+  return now >= 0 && TIER_BANDS.findIndex((b) => b.tier === cfg.tier) <= now && level >= cfg.firstLevel;
 }

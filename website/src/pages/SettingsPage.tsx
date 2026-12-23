@@ -1,5 +1,6 @@
 import { isNativeApp } from '../services/display/native';
 import { useEffect, useState } from 'react';
+import { setMusicVolume } from '../services/audio/lobbyMusic';
 import { onSoundChange, play, setSound, soundOn } from '../services/audio/sfx';
 import { useGameSave, setGameSave } from '../services/game/useGameSave';
 import { writeGameSettings, type GameSettings } from '../services/game/gameSave';
@@ -53,7 +54,7 @@ export function SettingsPage() {
         <div className="set-row">
           <label htmlFor="music">Music volume · {pct(s.musicVolume)}</label>
           <input id="music" type="range" min={0} max={1} step={0.05} value={s.musicVolume} data-setting="musicVolume"
-            onChange={(e) => setLocal({ ...s, musicVolume: Number(e.target.value) })} onPointerUp={() => save({ musicVolume: s.musicVolume })} onKeyUp={() => save({ musicVolume: s.musicVolume })} />
+            onChange={(e) => { setMusicVolume(Number(e.target.value)); setLocal({ ...s, musicVolume: Number(e.target.value) }); }} onPointerUp={() => save({ musicVolume: s.musicVolume })} onKeyUp={() => save({ musicVolume: s.musicVolume })} />
         </div>
         <div className="set-row">
           <label htmlFor="sfx">Sound effects volume · {pct(s.sfxVolume)}</label>
@@ -61,10 +62,10 @@ export function SettingsPage() {
             onChange={(e) => setLocal({ ...s, sfxVolume: Number(e.target.value) })} onPointerUp={() => save({ sfxVolume: s.sfxVolume })} onKeyUp={() => save({ sfxVolume: s.sfxVolume })} />
         </div>
         <div className="set-row">
-          <span className="set-label">Website sounds and voices</span>
+          <span className="set-label">Lobby music, sounds and voices</span>
           <Seg name="sound" value={sound ? 'on' : 'off'} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
             onChange={(v) => { setSound(v === 'on'); if (v === 'on') play('tap'); }} />
-          <p className="muted">Menu sounds and character voice lines on this website. Off by default; the title sound plays unless you press Off.</p>
+          <p className="muted">Everything you hear in the lobby. The game's own sound follows the two sliders above.</p>
         </div>
       </section>
 

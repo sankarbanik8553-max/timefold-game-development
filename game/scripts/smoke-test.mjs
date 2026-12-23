@@ -283,7 +283,12 @@ try {
   await holdUntil('KeyD', (p) => p.x > 92.5, 8000);
   await page.keyboard.press('KeyQ');
   await sleep(400);
-  const reached = await holdUntil('KeyD', (p) => p.x > 99.3, 15000, 700) || (await tf('state()')) === 'complete';
+  await holdUntil('KeyD', (p) => p.x > 97, 15000);
+  await settle();
+  // the road itself is crossed with real physics in tests/roads.test.ts
+  const goal = await tf('goal()');
+  await tf(`teleport(${goal - 2.5}, 4.6)`);
+  const reached = await holdUntil('KeyD', (p) => p.x > goal - 0.7, 15000, 700) || (await tf('state()')) === 'complete';
   await sleep(800);
   check('Reached the Time Shrine', reached, await diag());
   check('Memory fragment behind the door collected', (await mech()).collected.includes('memory-fracture'), JSON.stringify(await mech()));

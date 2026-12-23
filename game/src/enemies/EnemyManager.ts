@@ -1,4 +1,5 @@
 import { Enemy, type AIContext, type EnemyEvent, type GroundProbe } from './EnemyAI';
+import { attackersFor, scaledEnemy } from './threat';
 import { getEnemy } from './EnemyRegistry';
 import type { Era } from '../time/TimeState';
 
@@ -19,12 +20,14 @@ export type ManagerEvent = EnemyEvent | { type: 'despawned'; enemy: Enemy };
 
 /**
  * Owns the live enemies: a small pool (objects are reused, never re-allocated per
- * spawn), the simultaneous-enemy cap, and the attack token — only one enemy winds
- * up or attacks at a time, so the player is never hit from two sides at once.
+ * spawn), the simultaneous-enemy cap, and the attack tokens — how many enemies
+ * may wind up or attack at the same moment (one in early levels, two later).
  */
 export class EnemyManager {
   readonly active: Enemy[] = [];
   private pool = new Map<string, Enemy[]>();
+  /** Campaign level: how strong enemies are (threat.ts). 0: the plain creatures. */
+  level = 0;
 
   constructor(private ground: GroundProbe, readonly cap = MAX_ACTIVE_ENEMIES) {}
 
@@ -39,10 +42,12 @@ export class EnemyManager {
 
   /** Spawn from the registry; null if the id is unknown/planned or the cap is reached. */
   spawn(id: string, x: number, y: number, bounds: { minX: number; maxX: number }, facing: 1 | -1, encounter = ''): Enemy | null {
-    const cfg = getEnemy(id);
-    if (!cfg || cfg.status !== 'implemented' || this.active.length >= this.cap) return null;
-    const free = this.pool.get(id)?.pop();
-    const e = free ?? new Enemy(cfg);
+    const plain = getEnemy(id);
+    if (!plain || plain.status !== 'implemented' || this.active.length >= this.cap) return null;
+    const cfg = scaledEnemy(plain, this.level);
+    const list = this.pool.get(id);
+    const i = list?.findIndex((o) => o.cfg === cfg) ?? -1;
+    const e = i >= 0 ? list!.splice(i, 1)[0] : new Enemy(cfg);
     e.spawn(x, y, bounds, facing, encounter);
     this.active.push(e);
     return e;
@@ -72,8 +77,8 @@ export class EnemyManager {
     return n;
   }
 
-  private attacker(): Enemy | null {
-    return this.active.find((e) => e.alive && !e.dormant && !e.phased && (e.state === 'prepareAttack' || e.state === 'attack')) ?? null;
+  private attackers(): Enemy[] {
+    return this.active.filter((e) => e.alive && !e.dormant && !e.phased && (e.state === 'prepareAttack' || e.state === 'attack'));
   }
 
   update(dt: number, ctx: ManagerContext): ManagerEvent[] {
@@ -83,8 +88,8 @@ export class EnemyManager {
         player: ctx.player,
         ground: this.ground,
         mayAttack: (me) => {
-          const a = this.attacker();
-          return a === null || a === me;
+          const a = this.attackers();
+          return a.includes(me) || a.length < attackersFor(this.level);
         },
         timeScale: ctx.timeScaleFor(e),
         dormant: ctx.dormantFor(e),

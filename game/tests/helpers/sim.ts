@@ -9,6 +9,7 @@ import { EchoSight } from '../../src/time/EchoSight';
 import type { MechEvent } from '../../src/levels/Mechanisms';
 import { FIXED_DT } from '../../src/config/physics';
 import type { Action } from '../../src/config/controls';
+import { pieceWidth, placed, type RoadDef } from '../../src/levels/road';
 import type { LevelDef } from '../../src/levels/LevelData';
 import { ABILITIES, TEMPORAL_FIELD } from '../../src/config/abilities';
 
@@ -133,6 +134,39 @@ export class Sim {
     this.script.x = 0;
     this.script.down.delete('jump');
     return false;
+  }
+
+  /**
+   * Cross a level's road (levels/road.ts) piece by piece with real physics, like a player who knows
+   * it: jumps, rides, climbs and shifts age. `fight` is called inside each enemy court.
+   */
+  travelRoad(r: RoadDef, fight?: (id: string, exit: number) => boolean, from = this.pos.x): string {
+    const edge = 0.25;
+    const over = (from: number, land: number) => this.run(1, (p) => p.x >= from - edge, 6) && this.jumpRun(1, () => this.player.move.grounded && this.pos.x > from + 0.5, land);
+    if (from < r.at - 1) this.run(1, (p) => p.x >= r.at - 1, 8); // walk up to it
+    for (const { piece: p, x } of placed(r)) {
+      const end = x + pieceWidth(p);
+      let ok = true;
+      if (p.kind === 'gap') ok = over(x + 3.4, x + 7.2);
+      else if (p.kind === 'stones') ok = over(x + 1.8, x + 4.6) && over(x + 5.6, x + 8.4) && over(x + 9.4, x + 12.2) && over(x + 13.2, x + 15.9);
+      else if (p.kind === 'steps') ok = this.run(1, (q) => q.x >= end - 1, 12, true);
+      else if (p.kind === 'mover') {
+        const slab = () => this.level.mech.platforms.moverPosition(`road-mover-${placed(r).findIndex((o) => o.x === x)}`)!;
+        this.goTo(x + 0.7);
+        for (let i = 0; i < 900 && !(slab().x < x + 3.4); i++) this.step();
+        ok = over(x + 1, slab().x);
+        for (let i = 0; i < 900 && !(slab().x > x + 10.7); i++) this.step();
+        ok &&= this.jumpRun(1, () => this.player.move.grounded && this.pos.x > x + 12.6, x + 13.5);
+      } else if (p.kind === 'bridge') {
+        this.goTo(x + 1.2);
+        if (this.time.era !== p.in) { this.step(60 * 4); ok = this.shift().ok; }
+      } else if (p.kind === 'fight') {
+        if (this.time.era !== 'present') { this.goTo(x + 1.4); this.step(60 * 4); ok = this.shift().ok; }
+        if (fight) ok &&= fight(p.id, end);
+      }
+      if (!ok || !this.run(1, (q) => q.x >= end, 8) || this.pos.y < r.top) return `stopped at ${p.kind} (${x.toFixed(1)}), x ${this.pos.x.toFixed(1)} y ${this.pos.y.toFixed(1)}`;
+    }
+    return 'crossed';
   }
 
   settle(): void {

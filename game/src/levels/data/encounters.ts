@@ -1,10 +1,15 @@
 import type { BoxDef } from '../LevelData';
+import { roadEncounters } from '../road';
+import { ROADS } from './roads';
+import type { UpgradeId } from '../../combat/CombatUpgrades';
 
 /** Rubies are introduced at Level 12; no encounter before that may reward them. */
 export const RUBY_FIRST_LEVEL = 12;
 
 export type EncounterReward =
   | { kind: 'none' }
+  /** A weapon upgrade for every character, once. */
+  | { kind: 'upgrade'; upgrade: UpgradeId }
   /** Reserved for Level 12+ (Rubies are not built yet; validation refuses earlier levels). */
   | { kind: 'ruby'; amount: number };
 
@@ -30,8 +35,8 @@ export interface ControlPostDef {
 }
 
 /**
- * One enemy encounter (ENCOUNTER_DESIGN.md). Optional encounters never gate the
- * route: the level can be finished whether or not the player fights.
+ * One enemy encounter (ENCOUNTER_DESIGN.md). A required encounter seals its way out (a door named
+ * by `sealId`) until every enemy is beaten.
  */
 export interface EncounterDef {
   id: string;
@@ -47,7 +52,7 @@ export interface EncounterDef {
   /** Simultaneous enemies from this encounter (never above the global cap). */
   maxActive: number;
   difficulty: 'intro' | 'standard' | 'hard';
-  /** Required objective? false: the level's route never depends on it. */
+  /** Does it seal the road until it is won? */
   required: boolean;
   /** Shown in the encounter banner while it runs. */
   objective: string;
@@ -81,14 +86,14 @@ export const THORNWOOD_ROOT_YARD: EncounterDef = {
   ],
   maxActive: 2,
   difficulty: 'intro',
-  required: false,
+  required: true,
   objective: 'Drive back the Shadowlings',
   completion: 'defeatAll',
-  reward: { kind: 'none' },
+  reward: { kind: 'upgrade', upgrade: 'quickHands' },
   leaveDistance: 8,
   hint: {
-    keyboard: 'Shadowlings! Press F (or J) to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.',
-    touch: 'Shadowlings! Tap the blade button to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.',
+    keyboard: 'Shadowlings! Strike with F (or J). A magenta flare means a lunge: step back or jump over it.',
+    touch: 'Shadowlings! Tap the blade button. A magenta flare means a lunge: step back or jump over it.',
   },
 };
 
@@ -97,7 +102,7 @@ export const THORNWOOD_ROOT_YARD: EncounterDef = {
  * last stretch of path to the goal is guarded by two Thorn Crawlers, each rooted to its
  * own spot. They exist in both eras (bramble grew here before and after the Fracture),
  * so this teaches the second lesson of combat: dodge the burst, punish the recovery —
- * or simply jump over them. Optional: the goal can be reached without a fight.
+ * then strike. It seals the way.
  */
 export const HEARTWOOD_FOREST_EDGE: EncounterDef = {
   id: 'l4-forest-edge',
@@ -112,14 +117,14 @@ export const HEARTWOOD_FOREST_EDGE: EncounterDef = {
   ],
   maxActive: 2,
   difficulty: 'intro',
-  required: false,
+  required: true,
   objective: 'Clear the thorns from the path',
   completion: 'defeatAll',
-  reward: { kind: 'none' },
+  reward: { kind: 'upgrade', upgrade: 'swiftRenewal' },
   leaveDistance: 8,
   hint: {
-    keyboard: 'Thorn Crawlers guard the path. Their thorns burst out on BOTH sides after a long bristle — step back, then strike (F) while they recover. Or jump over them.',
-    touch: 'Thorn Crawlers guard the path. Their thorns burst out on BOTH sides after a long bristle — step back, then strike while they recover. Or jump over them.',
+    keyboard: 'Their thorns burst on BOTH sides after a long bristle. Step back, then strike (F) while they recover.',
+    touch: 'Their thorns burst on BOTH sides after a long bristle. Step back, then strike while they recover.',
   },
 };
 
@@ -127,7 +132,7 @@ export const HEARTWOOD_FOREST_EDGE: EncounterDef = {
  * Level 5 · The Drowned Causeway — the flooded court between the temporal chamber
  * and the fallen colonnade (x 62–80). Two Echo Wisps drift out of the water-light. They
  * fade out and reappear around the player; Echo Sight reveals them and lets the player
- * strike them while faded. Optional.
+ * strike them while faded. It seals the way.
  */
 export const CAUSEWAY_COURT: EncounterDef = {
   id: 'l5-flooded-court',
@@ -142,14 +147,14 @@ export const CAUSEWAY_COURT: EncounterDef = {
   ],
   maxActive: 2,
   difficulty: 'intro',
-  required: false,
+  required: true,
   objective: 'Scatter the Echo Wisps',
   completion: 'defeatAll',
-  reward: { kind: 'none' },
+  reward: { kind: 'upgrade', upgrade: 'longReach' },
   leaveDistance: 8,
   hint: {
-    keyboard: 'Echo Wisps fade out and reappear around you — a shimmer marks where. Echo Sight (Q) keeps them visible, and lets you strike (F) them even while faded.',
-    touch: 'Echo Wisps fade out and reappear around you — a shimmer marks where. Echo Sight keeps them visible, and lets you strike them even while faded.',
+    keyboard: 'Wisps fade and reappear at the shimmer. Echo Sight (Q) shows them, and lets you strike them faded.',
+    touch: 'Wisps fade and reappear at the shimmer. Echo Sight shows them, and lets you strike them faded.',
   },
 };
 
@@ -157,7 +162,7 @@ export const CAUSEWAY_COURT: EncounterDef = {
  * Level 6 · The Stillwater Vault — beyond the vault door (x 80–92), on the way out:
  * a Thorn Crawler roots itself across the corridor while an Echo Wisp circles it. The
  * first mixed group: two behaviours at once, still only one attacker at a time. Kael
- * has just joined; his temporal field slows both. Optional.
+ * has just joined; his temporal field slows both. It seals the way.
  */
 export const VAULT_EXIT: EncounterDef = {
   id: 'l6-vault-exit',
@@ -165,29 +170,28 @@ export const VAULT_EXIT: EncounterDef = {
   levelId: 'ch2-stillwater-vault',
   name: 'Guardians of the Stillwater',
   trigger: { x: 81, y: 2.5, w: 3, h: 6 },
-  arena: { minX: 80, maxX: 92.5, groundY: 0 },
+  arena: { minX: 80, maxX: 91.8, groundY: 0 },
   spawns: [
     { enemy: 'thornCrawler', x: 88.5, y: 0, delay: 0.3 },
-    { enemy: 'echoWisp', x: 91.5, y: 0, delay: 1.6 },
+    { enemy: 'echoWisp', x: 91, y: 0, delay: 1.6 },
   ],
   maxActive: 2,
   difficulty: 'standard',
-  required: false,
+  required: true,
   objective: 'Defeat the vault\'s guardians',
   completion: 'defeatAll',
-  reward: { kind: 'none' },
+  reward: { kind: 'upgrade', upgrade: 'steadyGuard' },
   leaveDistance: 8,
   hint: {
-    keyboard: 'A Thorn Crawler and an Echo Wisp together. Only one attacks at a time — watch for the magenta flare. Kael\'s temporal field slows them both.',
-    touch: 'A Thorn Crawler and an Echo Wisp together. Only one attacks at a time — watch for the magenta flare. Kael\'s temporal field slows them both.',
+    keyboard: 'Two at once now. Watch for the magenta flares. Kael\'s field (Q) slows them both.',
+    touch: 'Two at once now. Watch for the magenta flares. Kael\'s field slows them both.',
   },
 };
 
 /**
  * Level 7 · The Prism Road — the open road after the hanging stones (x 73–87): all three
  * basic enemies together for the first time. The Shadowling comes first; the Crawler holds
- * the middle of the road and the Wisp joins last. Two are out at once, and still only one
- * attacks at a time. The last meeting with the basic tier. Optional.
+ * the middle of the road and the Wisp joins last. Two are out at once. Required.
  */
 export const PRISM_ROAD_CROSSING: EncounterDef = {
   id: 'l7-open-road',
@@ -203,10 +207,10 @@ export const PRISM_ROAD_CROSSING: EncounterDef = {
   ],
   maxActive: 2,
   difficulty: 'standard',
-  required: false,
+  required: true,
   objective: 'Clear the open road',
   completion: 'defeatAll',
-  reward: { kind: 'none' },
+  reward: { kind: 'upgrade', upgrade: 'deepForce' },
   leaveDistance: 8,
   hint: {
     keyboard: 'All three together. Strike (F) the Crawler after its burst; Echo Sight (Q) shows the faded Wisp.',
@@ -217,7 +221,7 @@ export const PRISM_ROAD_CROSSING: EncounterDef = {
 /**
  * Level 8 · The Stillpoint, the loading hall (x 106–140) behind the last door: the first two
  * advanced enemies, one at a time and each with its own idea. First a Crystal Stalker alone:
- * its shell turns strikes aside, so wait for the pounce, or strip it in the Past. Optional.
+ * its shell turns strikes aside, so wait for the pounce, or strip it in the Past. It seals the way.
  */
 export const LOADING_HALL_STALKER: EncounterDef = {
   id: 'l8-loading-hall',
@@ -229,10 +233,10 @@ export const LOADING_HALL_STALKER: EncounterDef = {
   spawns: [{ enemy: 'crystalStalker', x: 118.5, y: 0, delay: 0.4 }],
   maxActive: 1,
   difficulty: 'standard',
-  required: false,
+  required: true,
   objective: 'Defeat the Crystal Stalker',
   completion: 'defeatAll',
-  reward: { kind: 'none' },
+  reward: { kind: 'upgrade', upgrade: 'shellbreaker' },
   leaveDistance: 3, // ends before the drone's fight begins
   hint: {
     keyboard: 'Its crystal shell turns strikes aside. Its pounce breaks the shell; so does the Past (T).',
@@ -242,7 +246,7 @@ export const LOADING_HALL_STALKER: EncounterDef = {
 
 /**
  * Level 8 · the far end of the loading hall: a Chronari Drone still guards the dock. It
- * hovers out of reach and fires; the control post in the middle switches it off. Optional.
+ * hovers out of reach and fires; the control post in the middle switches it off. It seals the way.
  */
 export const LOADING_DOCK_DRONE: EncounterDef = {
   id: 'l8-loading-dock',
@@ -254,10 +258,10 @@ export const LOADING_DOCK_DRONE: EncounterDef = {
   spawns: [{ enemy: 'chronariDrone', x: 135, y: 0, delay: 0.4 }],
   maxActive: 1,
   difficulty: 'standard',
-  required: false,
+  required: true,
   objective: 'Stop the Chronari Drone',
   completion: 'defeatAll',
-  reward: { kind: 'none' },
+  reward: { kind: 'upgrade', upgrade: 'machineSense' },
   leaveDistance: 3,
   post: { id: 'dock-post', x: 130.5, y: 0, duration: 6, recharge: 6 },
   hint: {
@@ -266,7 +270,9 @@ export const LOADING_DOCK_DRONE: EncounterDef = {
   },
 };
 
-export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT, PRISM_ROAD_CROSSING, LOADING_HALL_STALKER, LOADING_DOCK_DRONE];
+export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT, PRISM_ROAD_CROSSING, LOADING_HALL_STALKER, LOADING_DOCK_DRONE, ...Object.values(ROADS).flatMap(roadEncounters)];
+
+export const encounterUpgrade = (e: EncounterDef): UpgradeId | null => (e.reward.kind === 'upgrade' ? e.reward.upgrade : null);
 
 export function encountersForLevel(levelId: string): EncounterDef[] {
   return ENCOUNTERS.filter((e) => e.levelId === levelId);

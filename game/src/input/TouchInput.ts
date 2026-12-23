@@ -36,6 +36,8 @@ export class TouchInput implements InputSource {
         <button class="tbtn tbtn-interact" data-action="interact" aria-label="Interact">${paintedIcon('interact')}</button>
         <button class="tbtn tbtn-jump" data-action="jump" aria-label="Jump">${paintedIcon('jump')}</button>
         <button class="tbtn tbtn-attack" data-action="attack" aria-label="Attack">${ICONS.attack}<span class="tbtn-cd"></span></button>
+        <button class="tbtn tbtn-skill" data-action="skill" aria-label="Combat skill" hidden>${ICONS.skill}<span class="tbtn-cd"></span></button>
+        <button class="tbtn tbtn-guard" data-action="guard" aria-label="Guard" hidden>${ICONS.guard}<span class="tbtn-cd"></span></button>
       </div>
       <div class="touch-top">
         <button class="tbtn-small" data-action="characterSelect" aria-label="Characters">${paintedIcon('characters')}</button>
@@ -128,7 +130,38 @@ export class TouchInput implements InputSource {
 
   /** Attack readiness 0..1 drawn as a sweep on the button. */
   setAttackReady(readiness: number): void {
-    const b = this.root.querySelector<HTMLElement>('.tbtn-attack');
+    this.setSweep('.tbtn-attack', readiness);
+  }
+
+  /**
+   * The skill and guard buttons appear once their skill is learned. The third skill has no button:
+   * the strike button gets a bright rim when holding it will do something, and fills as it is held.
+   */
+  setSkills(skills: readonly { slot: 'skill' | 'guard' | 'power'; name: string; ready: number }[], held: number, color: string): void {
+    for (const slot of ['skill', 'guard'] as const) {
+      const b = this.root.querySelector<HTMLElement>(`.tbtn-${slot}`)!;
+      const k = skills.find((x) => x.slot === slot);
+      if (b.hidden !== !k) b.hidden = !k;
+      if (!k) continue;
+      if (b.dataset.name !== k.name) {
+        b.dataset.name = k.name;
+        b.setAttribute('aria-label', k.name);
+        b.style.setProperty('--ab', color);
+      }
+      this.setSweep(`.tbtn-${slot}`, k.ready);
+    }
+    const a = this.root.querySelector<HTMLElement>('.tbtn-attack')!;
+    a.classList.toggle('charged', (skills.find((x) => x.slot === 'power')?.ready ?? 0) >= 1);
+    const h = held.toFixed(2);
+    if (a.dataset.held !== h) {
+      a.dataset.held = h;
+      a.style.setProperty('--held', h);
+      a.style.setProperty('--ab', color);
+    }
+  }
+
+  private setSweep(button: string, readiness: number): void {
+    const b = this.root.querySelector<HTMLElement>(button);
     if (!b) return;
     const v = readiness >= 1 ? '1' : readiness.toFixed(2);
     if (b.dataset.ready !== v) {
