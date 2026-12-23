@@ -1,4 +1,4 @@
-import { SHADOWLING, type EnemyConfig, type EnemyTier } from './EnemyConfig';
+import { ECHO_WISP, SHADOWLING, THORN_CRAWLER, type EnemyConfig, type EnemyTier } from './EnemyConfig';
 
 /**
  * Enemy progression (ENEMY_BIBLE.md):
@@ -15,12 +15,14 @@ export const TIER_BANDS: readonly { tier: EnemyTier; from: number; to: number }[
 ];
 
 /**
- * Reserved basic enemies, named in the design brief. They have no stats yet: they
- * are built in Enemy Milestone 2 and can't be spawned until then.
+ * Enemies named in the design brief that are not built yet. They have no stats and
+ * can't be spawned (later milestones).
  */
 const PLANNED: readonly Pick<EnemyConfig, 'id' | 'name' | 'tier' | 'firstLevel' | 'description'>[] = [
-  { id: 'thornCrawler', name: 'Thorn Crawler', tier: 'basic', firstLevel: 4, description: 'Planned for Level 4 (Enemy Milestone 2).' },
-  { id: 'echoWisp', name: 'Echo Wisp', tier: 'basic', firstLevel: 5, description: 'Planned for Level 5 (Enemy Milestone 2).' },
+  { id: 'crystalStalker', name: 'Crystal Stalker', tier: 'advanced', firstLevel: 8, description: 'Planned (Enemy Milestone 4).' },
+  { id: 'chronariDrone', name: 'Chronari Drone', tier: 'advanced', firstLevel: 8, description: 'Planned (Enemy Milestone 4).' },
+  { id: 'riftHound', name: 'Rift Hound', tier: 'advanced', firstLevel: 8, description: 'Planned (Enemy Milestone 4).' },
+  { id: 'memoryPhantom', name: 'Memory Phantom', tier: 'advanced', firstLevel: 8, description: 'Planned (Enemy Milestone 4).' },
 ];
 
 export interface PlannedEnemy {
@@ -32,7 +34,11 @@ export interface PlannedEnemy {
   status: 'planned';
 }
 
-export const ENEMIES: Readonly<Record<string, EnemyConfig>> = { [SHADOWLING.id]: SHADOWLING };
+export const ENEMIES: Readonly<Record<string, EnemyConfig>> = {
+  [SHADOWLING.id]: SHADOWLING,
+  [THORN_CRAWLER.id]: THORN_CRAWLER,
+  [ECHO_WISP.id]: ECHO_WISP,
+};
 export const PLANNED_ENEMIES: readonly PlannedEnemy[] = PLANNED.map((p) => ({ ...p, status: 'planned' as const }));
 
 /** A playable enemy config, or undefined for unknown and planned ids. */

@@ -92,21 +92,23 @@ three (MIT), @dimforge/rapier3d-compat (Apache-2.0), vite/vitest/typescript (MIT
 Generated with the user's paid Meshy account (140 credits). Usage is governed by Meshy's terms of service for paid-plan outputs.
 Check those terms before commercial release.
 
-## Combat (Enemy Milestone 1) — all procedural, no files
+## Combat (Enemy Milestones 1–2) — all procedural, no files
 
 | Asset | Made with | Status |
 |---|---|---|
 | Shadowling (body, aura, eyes, shard, tendrils, shadow, reach strip, health bar, alert diamond) | procedural three.js (`src/enemies/EnemyView.ts`) | **placeholder**: no model file exists |
+| Thorn Crawler (bramble mound, 10 thorns, eyes, leaves) | procedural three.js (`ThornCrawlerView` in `EnemyView.ts`) | **placeholder**: no model file exists |
+| Echo Wisp (core, halo, orbiting motes, return-marker ring) | procedural three.js (`EchoWispView` in `EnemyView.ts`) | **placeholder**: no model file exists |
 | Weapon visuals (Chrono Blade, Vine Staff, Twin Blades, Gauntlets) | energy-arc effect in the character's colour (`src/effects/CombatEffects.ts`); no weapon models | **placeholder** |
 | Spawn warning column | procedural three.js (`CombatEffects.ts`) | placeholder |
 | Attack button icon | inline SVG `ICONS.attack` (`src/ui/icons.ts`); no painted PNG like the other buttons | placeholder |
-| Combat sounds: swing, enemyHit, enemyDefeat, enemyWarn, enemyTelegraph, enemyLunge, playerHurt, encounterClear | WebAudio synth (`playSynth` in `AudioSystem.ts`); no audio files are fetched | **placeholder**: no recorded or generated files |
+| Combat sounds: swing, enemyHit, enemyDefeat, enemyWarn, enemyTelegraph, enemyLunge, playerHurt, encounterClear, thornBurst, wispFade, wispReturn | WebAudio synth (`playSynth` in `AudioSystem.ts`); no audio files are fetched | **placeholder**: no recorded or generated files |
 
 **Still missing:**
-- a Shadowling 3D model and its idle, move, wind-up, lunge and dissolve animations;
+- Shadowling, Thorn Crawler and Echo Wisp 3D models, with idle, move, wind-up, attack and dissolve animations;
 - 4 weapon models;
 - attack animations for the 4 sculpted characters (the Meshy rigs have only idle, walk, run and jump);
-- 8 combat sound files;
+- 11 combat sound files;
 - a painted attack icon.
 
 No combat asset has been generated. None is claimed.

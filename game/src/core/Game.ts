@@ -585,6 +585,7 @@ export class Game {
         attackPressed: inp.pressed('attack'),
         player: { x: p.x, y: p.y, facing: this.player.facing, character: this.roster.active, era: this.time.era },
         field: this.field.active ? { active: true, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius } : null,
+        echoSight: this.echo.active,
       });
       if (this.handleCombat(events)) return;
     }
@@ -1036,8 +1037,14 @@ export class Game {
         case 'telegraph':
           this.audio.play('enemyTelegraph');
           break;
+        case 'fade':
+          this.audio.play('wispFade');
+          break;
+        case 'reappear':
+          this.audio.play('wispReturn');
+          break;
         case 'enemyAttack':
-          this.audio.play('enemyLunge');
+          this.audio.play(e.enemy.cfg.attack.shape === 'burst' ? 'thornBurst' : 'enemyLunge');
           break;
         case 'enemyHit':
           this.audio.play('enemyHit');
@@ -1062,9 +1069,7 @@ export class Game {
           return true;
         case 'started':
           this.combatHud.showEncounter(e.def.name, e.def.objective, e.def.spawns.length);
-          this.ui.showHint(matchMedia('(pointer: coarse)').matches
-            ? 'Shadowlings! Tap the blade button to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.'
-            : 'Shadowlings! Press F (or J) to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.', 7);
+          if (e.def.hint) this.ui.showHint(matchMedia('(pointer: coarse)').matches ? e.def.hint.touch : e.def.hint.keyboard, 8);
           break;
         case 'cleared':
           this.audio.play('encounterClear');
@@ -1086,7 +1091,7 @@ export class Game {
   /** Per rendered frame: enemy views, combat light, HUD, mercy flicker. */
   private renderCombat(dt: number): void {
     if (!this.combat.enabled) return;
-    this.enemyViews.sync(this.combat.enemies.active, this.elapsed, this.save.data.settings.reduceMotion);
+    this.enemyViews.sync(this.combat.enemies.active, this.elapsed, this.save.data.settings.reduceMotion, this.echo.strength);
     this.combatFx.update(dt, this.elapsed);
     this.combatHud.update(dt);
     const v = this.combat.vitality;

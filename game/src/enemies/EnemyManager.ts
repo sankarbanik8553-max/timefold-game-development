@@ -9,6 +9,8 @@ export interface ManagerContext {
   /** Per-enemy time scale (Kael's field) and era presence. */
   timeScaleFor: (e: Enemy) => number;
   dormantFor: (e: Enemy) => boolean;
+  /** Aaron's Echo Sight is on (reveals faded Echo Wisps). */
+  echoSight?: boolean;
 }
 
 export type ManagerEvent = EnemyEvent | { type: 'despawned'; enemy: Enemy };
@@ -60,13 +62,16 @@ export class EnemyManager {
     return gone;
   }
 
-  /** Pooled objects waiting for reuse (tests / debug). */
-  pooled(id: string): number {
-    return this.pool.get(id)?.length ?? 0;
+  /** Pooled objects waiting for reuse (tests / debug): of one kind, or all. */
+  pooled(id?: string): number {
+    if (id !== undefined) return this.pool.get(id)?.length ?? 0;
+    let n = 0;
+    for (const list of this.pool.values()) n += list.length;
+    return n;
   }
 
   private attacker(): Enemy | null {
-    return this.active.find((e) => e.alive && !e.dormant && (e.state === 'prepareAttack' || e.state === 'attack')) ?? null;
+    return this.active.find((e) => e.alive && !e.dormant && !e.phased && (e.state === 'prepareAttack' || e.state === 'attack')) ?? null;
   }
 
   update(dt: number, ctx: ManagerContext): ManagerEvent[] {
@@ -81,6 +86,7 @@ export class EnemyManager {
         },
         timeScale: ctx.timeScaleFor(e),
         dormant: ctx.dormantFor(e),
+        echoSight: ctx.echoSight,
       };
       out.push(...e.update(dt, ai));
       if (e.finished) {

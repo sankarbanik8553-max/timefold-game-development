@@ -1,21 +1,21 @@
 # Combat System
 
-Milestone 1 of the Enemy, Combat & Boss system. Combat is **light and optional**: TIMEFOLD stays a
+Milestones 1–2 of the Enemy, Combat & Boss system. Combat is **light and optional**: TIMEFOLD stays a
 puzzle-platformer, and fights add tension without becoming the main activity.
 
 ## Modules
 
 | Folder / file | Role |
 |---|---|
-| `src/enemies/EnemyConfig.ts` | Stat types; `SHADOWLING`; `MIN_TELEGRAPH = 0.5 s` |
+| `src/enemies/EnemyConfig.ts` | Stat types; `SHADOWLING`, `THORN_CRAWLER`, `ECHO_WISP`; `MIN_TELEGRAPH = 0.5 s` |
 | `src/enemies/EnemyRegistry.ts` | Implemented vs planned enemies; tier bands; no enemies in L1–2 |
 | `src/enemies/EnemyStateMachine.ts` | 9 states, legal transition table |
 | `src/enemies/EnemyHealth.ts` | HP with a short hit guard (one swing = one hit) |
-| `src/enemies/EnemyAI.ts` | `Enemy`: per-state behaviour, ground-safe movement, hurt/attack boxes |
+| `src/enemies/EnemyAI.ts` | `Enemy`: per-state behaviour, ground-safe movement, hurt/attack boxes; behaviours `lunger`, `guard` (leash, steady wind-up), `phaser` (fade / reappear, Echo Sight reveal) |
 | `src/enemies/EnemySpawner.ts` | Delayed spawns with a 1.2 s warning; never within 6 m of the player |
 | `src/enemies/EnemyManager.ts` | Pool, cap of 4 active enemies, attack token, cleanup |
 | `src/enemies/EnemyCombat.ts` | Resolves enemy attacks against the player (one landing per attack) |
-| `src/enemies/EnemyView.ts` | Procedural Shadowling mesh, telegraph visuals, health bar, pooled views |
+| `src/enemies/EnemyView.ts` | `BaseEnemyView` (shadow, reach strip, health bar, alert, opacity rules) and one procedural view per enemy: Shadowling, Thorn Crawler, Echo Wisp; pooled per kind |
 | `src/combat/CombatManager.ts` | Ties all of it together per level; returns events to `Game` |
 | `src/combat/WeaponManager.ts` | One weapon per character (data), base attack timings |
 | `src/combat/AttackSystem.ts` | Swing phases: windup → active → recover |
@@ -25,7 +25,7 @@ puzzle-platformer, and fights add tension without becoming the main activity.
 | `src/combat/BossManager.ts` | Boss list (data only) |
 | `src/effects/CombatEffects.ts` | Swing arc, spawn-warning light columns (pooled) |
 | `src/ui/CombatHUD.ts` | Vitality pips, encounter banner, hurt flash |
-| `src/levels/data/encounters.ts` | Encounter definitions (Level 3: *Shadows in the Root Yard*) |
+| `src/levels/data/encounters.ts` | Encounter definitions with their start hints (Levels 3, 4, 5 and 6) |
 
 ## Player side
 
@@ -58,7 +58,12 @@ puzzle-platformer, and fights add tension without becoming the main activity.
   frozen, see-through and harmless. This makes Time Shift a defensive tool, and lets players who
   struggle with combat simply avoid it.
 - **Kael's field**: enemies inside the field run at 35 % speed.
-- **Echo Sight**: no combat effect yet. Echo Wisps (L5) are planned to use it.
+- **Echo Sight**: while it is on, faded Echo Wisps stay visible and can be struck; a strike knocks
+  them back into time.
+- **Attack shapes**: a *lunge* hits in front (Shadowling); a *burst* hits both sides at once (Thorn
+  Crawler, Echo Wisp). The reach strip on the ground shows which.
+- **Sounds** (synthesised, no files): `thornBurst` for a burst, `wispFade` / `wispReturn` for the
+  wisp's phasing, in addition to the Milestone 1 combat sounds.
 
 ## Rules enforced in code (`validateEncounter`, tested)
 
@@ -77,6 +82,6 @@ puzzle-platformer, and fights add tension without becoming the main activity.
 
 - Views and enemies are pooled.
 - At most 4 enemies are active.
-- Geometry is shared between all Shadowlings.
+- Geometry is shared between all views of a kind; views are pooled per kind.
 - Warning columns are pooled.
 - The cap is enforced: a spawn over the cap is re-queued.

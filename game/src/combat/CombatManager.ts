@@ -16,13 +16,15 @@ export interface CombatInput {
   attackPressed: boolean;
   player: { x: number; y: number; facing: number; character: CharacterId; era: Era };
   field: FieldState | null;
+  /** Aaron's Echo Sight is on (faded Echo Wisps can be seen and struck). */
+  echoSight?: boolean;
 }
 
 export type CombatEvent =
   | { type: 'swing'; weapon: WeaponConfig; x: number; y: number; facing: 1 | -1 }
   | { type: 'warning'; enemy: string; x: number; y: number }
   | { type: 'spawned'; enemy: Enemy }
-  | { type: 'detected' | 'telegraph' | 'enemyAttack'; enemy: Enemy }
+  | { type: 'detected' | 'telegraph' | 'enemyAttack' | 'fade' | 'reappear'; enemy: Enemy }
   | { type: 'enemyHit'; enemy: Enemy; dealt: number }
   | { type: 'enemyDefeated'; enemy: Enemy }
   | { type: 'despawned'; enemy: Enemy }
@@ -37,7 +39,7 @@ export interface CombatSnapshot {
   invulnerable: boolean;
   swing: string;
   swings: number;
-  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; encounter: string }[];
+  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; phased: boolean; blinkTo: number | null; encounter: string }[];
   encounters: { id: string; state: string; remaining: number }[];
   pending: number;
   pooled: number;
@@ -132,16 +134,17 @@ export class CombatManager {
       player: { x: p.x, y: p.y, alive },
       timeScaleFor: (e) => fieldTimeScale(inp.field, e.x, e.y + e.cfg.height / 2),
       dormantFor: (e) => !enemyExistsIn(e.cfg, p.era),
+      echoSight: inp.echoSight,
     })) {
       if (m.type === 'attack') ev.push({ type: 'enemyAttack', enemy: m.enemy });
-      else if (m.type === 'telegraph' || m.type === 'detected' || m.type === 'despawned') ev.push({ type: m.type, enemy: m.enemy });
+      else if (m.type !== 'lostTarget') ev.push({ type: m.type, enemy: m.enemy });
     }
 
     // the player's swing
     const hb = this.attack.hitbox(p.x, p.y);
     if (hb) {
       for (const e of this.enemies.active) {
-        if (!e.alive || e.dormant || this.attack.hitThisSwing.has(e.uid) || !overlaps(hb, e.hurtbox())) continue;
+        if (!e.vulnerable || this.attack.hitThisSwing.has(e.uid) || !overlaps(hb, e.hurtbox())) continue;
         this.attack.hitThisSwing.add(e.uid);
         const dealt = e.hit(this.attack.damage, p.x);
         if (dealt <= 0) continue;
@@ -176,11 +179,12 @@ export class CombatManager {
       swings: this.attack.swings,
       enemies: this.enemies.active.map((e) => ({
         uid: e.uid, id: e.cfg.id, state: e.state, x: +e.x.toFixed(2), y: e.y, hp: e.health.hp,
-        telegraph: +e.telegraph.toFixed(2), dormant: e.dormant, encounter: e.encounter,
+        telegraph: +e.telegraph.toFixed(2), dormant: e.dormant, phased: e.phased,
+        blinkTo: e.blinkTo === null ? null : +e.blinkTo.toFixed(2), encounter: e.encounter,
       })),
       encounters: this.encounters.defs.map((d) => ({ id: d.id, state: this.encounters.stateOf(d.id) ?? '', remaining: this.encounters.remaining(d.id) })),
       pending: this.spawner.pending,
-      pooled: this.enemies.pooled('shadowling'),
+      pooled: this.enemies.pooled(),
     };
   }
 }

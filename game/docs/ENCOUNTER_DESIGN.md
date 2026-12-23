@@ -11,9 +11,15 @@
    - no enemy colliders;
    - walking away ends the fight (more than 8 m past the arena);
    - defeat returns the player to the waystone with no loss.
-5. **Time is the answer**: every basic enemy has a time-based weakness or escape. Shadowlings
-   vanish in the Past.
-6. **No farming**: a cleared encounter stays cleared (saved flag). One-time rewards are given once,
+5. **Time is the answer**: every basic enemy has a time-based weakness or escape.
+   - Shadowlings vanish in the Past.
+   - Echo Sight reveals faded Echo Wisps.
+   - Kael's temporal field slows every enemy.
+6. **New behaviours, not bigger numbers**:
+   - the Crawler teaches waiting for the opening;
+   - the Wisp teaches tracking a moving target and using an ability.
+7. **A hint for each encounter**: each encounter has its own short hint, with keyboard and touch wording.
+8. **No farming**: a cleared encounter stays cleared (saved flag). One-time rewards are given once,
    and Rubies only from Level 12.
 
 ## Level 3 — Thornwood: *Shadows in the Root Yard* (`l3-root-yard`)
@@ -41,10 +47,44 @@ Verified by `tests/thornwoodCombat.test.ts`: the real level, simulated, with the
 straight through the active fight to the goal. Also verified by `npm run smoke:combat`, which plays
 the fight in Chromium with real key presses.
 
+## Level 4 — The Heartwood: *Thorns at the Forest's Edge* (`l4-forest-edge`)
+
+- **Where**: the last stretch of path past the edge waystone (x 100–115), before the goal at x 118.
+- **Trigger**: x 99–103, in either era.
+- **Spawns**: Thorn Crawlers at x 108 and x 113 (after 0.3 s and 0.9 s). Each guards its own stretch of path. At most 2 are active.
+- **Difficulty**: intro. **Reward**: none. **Optional**.
+- **Lesson**: a slow enemy with a long wind-up that cannot be interrupted and a long recovery. Step out of the
+  burst, then strike — or simply jump over them.
+
+## Level 5 — The Drowned Causeway: *Echoes over the Flood* (`l5-flooded-court`)
+
+- **Where**: the flooded court between the temporal chamber and the fallen colonnade (x 62.5–79.5).
+- **Trigger**: x 64–71, in either era.
+- **Spawns**: Echo Wisps at x 75 (after 0.4 s) and x 79 (after 3 s). At most 2 are active.
+- **Difficulty**: intro. **Reward**: none. **Optional**.
+- **Lesson**: a target that fades out and reappears around you. Echo Sight (taught in Level 2) keeps it
+  visible and lets you strike it while it is faded.
+
+## Level 6 — The Stillwater Vault: *Guardians of the Stillwater* (`l6-vault-exit`)
+
+- **Where**: beyond the vault door on the way out (x 80–92.5), after Kael has joined.
+- **Trigger**: x 79.5–82.5, in either era.
+- **Spawns**: a Thorn Crawler at x 88.5 (after 0.3 s) and an Echo Wisp at x 91.5 (after 1.6 s).
+- **Difficulty**: standard. This is the first mixed group: two behaviours at once, still one attacker at a time.
+  Kael's field slows both. **Reward**: none. **Optional**.
+
+All three are checked by `tests/combatM2.test.ts`:
+
+- validation;
+- no puzzle mechanisms inside any arena;
+- a simulation of the real level, in which the player runs from before the arena through the active fight to the goal.
+
+`npm run smoke:combat2` plays all three in Chromium with real key presses.
+
 ## Next encounters (planned)
 
 | Level | Idea | Needs |
 |---|---|---|
-| 4 | Thorn Crawlers on Heartwood walls | Thorn Crawler design and implementation |
-| 5 | Echo Wisps seen only with Echo Sight | Echo Wisp design and implementation |
-| 6–7 | Mixed basic groups | the above |
+| 7 | Mixed basic groups | Level 7 is not built yet |
+| 8+ | Advanced enemies | Milestone 4 |
+| Chapter 4 | First guardian; Time Spear completion | Milestone 3 |

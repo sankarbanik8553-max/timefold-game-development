@@ -14,6 +14,16 @@
 - Menus, pause, character select and level-complete keep their solid painted frames, because the player opens them on purpose.
 - This is CSS only, in the "Clear-view HUD" block at the end of `src/ui/styles.css`.
 
+## Enemy, Combat & Boss system: Milestone 2 (2026-12-23)
+✅ Two new basic enemies and three optional encounters, in Levels 4–6 (user decision: Level 7 is not built yet).
+- **Thorn Crawler** (L4): guards its spot, slow, bursts on both sides, wind-up cannot be interrupted, long recovery.
+- **Echo Wisp** (L5): floats, fades out and reappears around the player; Echo Sight reveals it and lets it be struck.
+- **Encounters**: L4 *Thorns at the Forest's Edge*, L5 *Echoes over the Flood*, L6 *Guardians of the Stillwater*
+  (one of each). None is required, and none gives Rubies. Each has its own start hint.
+- `EnemyView.ts` now has a shared base view and one procedural view per enemy.
+- Not done: enemy models, recorded sounds, Level 7 enemies (needs the level), guardians and the Time Spear
+  (Milestone 3), testing on a real Android phone.
+
 ## Enemy, Combat & Boss system: Milestone 1 (2026-12-23)
 ✅ The combat foundation, the Shadowling enemy, and one playable encounter in **Level 3, Thornwood**
 ("Shadows in the Root Yard", behind the root door). See `ENEMY_BIBLE.md`, `COMBAT_SYSTEM.md` and `ENCOUNTER_DESIGN.md`.
@@ -34,7 +44,7 @@
 - Time Shift makes Shadowlings dormant in the Past. Kael's field slows them.
 - The cleared flag is saved as `storyFlags["encounter:l3-root-yard"]`. The save schema is unchanged.
 - Not done:
-  - Thorn Crawler and Echo Wisp (planned only);
+  - Thorn Crawler and Echo Wisp (added in Milestone 2, above);
   - character specials (listed, not built);
   - bosses (data only);
   - weapon models and attack animations;

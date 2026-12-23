@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHADOWLING, MIN_TELEGRAPH } from '../src/enemies/EnemyConfig';
+import { ECHO_WISP, SHADOWLING, MIN_TELEGRAPH, THORN_CRAWLER } from '../src/enemies/EnemyConfig';
 import { ENEMIES, PLANNED_ENEMIES, enemyAllowedIn, getEnemy, tierForLevel } from '../src/enemies/EnemyRegistry';
 import { EnemyStateMachine } from '../src/enemies/EnemyStateMachine';
 import { Enemy, type AIContext, type GroundProbe } from '../src/enemies/EnemyAI';
@@ -50,18 +50,27 @@ describe('Enemy registry and progression', () => {
     expect(tierForLevel(50)).toBe('legendary');
   });
 
-  it('the Shadowling is the only playable enemy and first appears in Level 3', () => {
-    expect(Object.keys(ENEMIES)).toEqual(['shadowling']);
+  it('three basic enemies are playable: Shadowling from L3, Thorn Crawler from L4, Echo Wisp from L5', () => {
+    expect(Object.keys(ENEMIES)).toEqual(['shadowling', 'thornCrawler', 'echoWisp']);
     expect(enemyAllowedIn(SHADOWLING, 2)).toBe(false);
     expect(enemyAllowedIn(SHADOWLING, 3)).toBe(true);
     expect(enemyAllowedIn(SHADOWLING, 8)).toBe(false); // basic tier stays in its band
+    expect(enemyAllowedIn(THORN_CRAWLER, 3)).toBe(false);
+    expect(enemyAllowedIn(THORN_CRAWLER, 4)).toBe(true);
+    expect(enemyAllowedIn(ECHO_WISP, 4)).toBe(false);
+    expect(enemyAllowedIn(ECHO_WISP, 5)).toBe(true);
+    expect(enemyAllowedIn(ECHO_WISP, 7)).toBe(true);
+    expect(enemyAllowedIn(ECHO_WISP, 8)).toBe(false);
+    // distinct behaviours, not just different numbers
+    expect(new Set(Object.values(ENEMIES).map((c) => c.behavior)).size).toBe(3);
   });
 
-  it('planned basic enemies are reserved for Levels 4 and 5 but cannot spawn', () => {
-    expect(PLANNED_ENEMIES.map((p) => [p.name, p.firstLevel])).toEqual([['Thorn Crawler', 4], ['Echo Wisp', 5]]);
+  it('advanced enemies are reserved for Level 8+ but cannot spawn', () => {
+    expect(PLANNED_ENEMIES.map((p) => p.name)).toEqual(['Crystal Stalker', 'Chronari Drone', 'Rift Hound', 'Memory Phantom']);
+    expect(PLANNED_ENEMIES.every((p) => p.tier === 'advanced' && p.firstLevel === 8)).toBe(true);
     for (const p of PLANNED_ENEMIES) expect(getEnemy(p.id)).toBeUndefined();
     const m = new EnemyManager(FLAT);
-    expect(m.spawn('thornCrawler', 5, 0, { minX: 0, maxX: 10 }, 1)).toBeNull();
+    expect(m.spawn('riftHound', 5, 0, { minX: 0, maxX: 10 }, 1)).toBeNull();
   });
 
   it('every attack telegraph is at least the fairness floor', () => {
@@ -363,8 +372,11 @@ describe('Encounters', () => {
     const problems = validateEncounter(bad, lvl1).join(' | ');
     expect(problems).toContain('Levels 1–2 have no enemies');
     expect(problems).toContain(`Rubies only from Level ${RUBY_FIRST_LEVEL}`);
-    const planned: EncounterDef = { ...THORNWOOD_ROOT_YARD, spawns: [{ enemy: 'echoWisp', x: 70, y: 0 }] };
-    expect(validateEncounter(planned, THORNWOOD).join()).toContain("'echoWisp' is not implemented");
+    const planned: EncounterDef = { ...THORNWOOD_ROOT_YARD, spawns: [{ enemy: 'riftHound', x: 70, y: 0 }] };
+    expect(validateEncounter(planned, THORNWOOD).join()).toContain("'riftHound' is not implemented");
+    // an enemy too early for the level is refused too
+    const early: EncounterDef = { ...THORNWOOD_ROOT_YARD, spawns: [{ enemy: 'echoWisp', x: 70, y: 0 }] };
+    expect(validateEncounter(early, THORNWOOD).length).toBeGreaterThan(0);
   });
 
   it('starts only in an era its enemies exist in, clears once, and rewards once', () => {

@@ -44,6 +44,8 @@ export interface EncounterDef {
   reward: EncounterReward;
   /** Walking this far past either end of the arena ends the encounter unfinished (it re-arms). */
   leaveDistance: number;
+  /** Teaching hint shown when the encounter starts (keyboard and touch wording). */
+  hint?: { keyboard: string; touch: string };
 }
 
 /**
@@ -71,9 +73,104 @@ export const THORNWOOD_ROOT_YARD: EncounterDef = {
   completion: 'defeatAll',
   reward: { kind: 'none' },
   leaveDistance: 8,
+  hint: {
+    keyboard: 'Shadowlings! Press F (or J) to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.',
+    touch: 'Shadowlings! Tap the blade button to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.',
+  },
 };
 
-export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD];
+/**
+ * Level 4 · The Heartwood — the forest's edge (x 99–118). Past the Fracture Rift the
+ * last stretch of path to the goal is guarded by two Thorn Crawlers, each rooted to its
+ * own spot. They exist in both eras (bramble grew here before and after the Fracture),
+ * so this teaches the second lesson of combat: dodge the burst, punish the recovery —
+ * or simply jump over them. Optional: the goal can be reached without a fight.
+ */
+export const HEARTWOOD_FOREST_EDGE: EncounterDef = {
+  id: 'l4-forest-edge',
+  level: 4,
+  levelId: 'ch1-heartwood',
+  name: 'Thorns at the Forest\'s Edge',
+  trigger: { x: 101, y: 2.5, w: 4, h: 6 },
+  arena: { minX: 100, maxX: 115, groundY: 0 },
+  spawns: [
+    { enemy: 'thornCrawler', x: 108, y: 0, delay: 0.3 },
+    { enemy: 'thornCrawler', x: 113, y: 0, delay: 0.9 },
+  ],
+  maxActive: 2,
+  difficulty: 'intro',
+  required: false,
+  objective: 'Clear the thorns from the path',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 8,
+  hint: {
+    keyboard: 'Thorn Crawlers guard the path. Their thorns burst out on BOTH sides after a long bristle — step back, then strike (F) while they recover. Or jump over them.',
+    touch: 'Thorn Crawlers guard the path. Their thorns burst out on BOTH sides after a long bristle — step back, then strike while they recover. Or jump over them.',
+  },
+};
+
+/**
+ * Level 5 · The Drowned Causeway — the flooded court between the temporal chamber
+ * and the fallen colonnade (x 62–80). Two Echo Wisps drift out of the water-light. They
+ * fade out and reappear around the player; Echo Sight reveals them and lets the player
+ * strike them while faded. Optional.
+ */
+export const CAUSEWAY_COURT: EncounterDef = {
+  id: 'l5-flooded-court',
+  level: 5,
+  levelId: 'ch2-drowned-causeway',
+  name: 'Echoes over the Flood',
+  trigger: { x: 67.5, y: 2.5, w: 7, h: 6 },
+  arena: { minX: 62.5, maxX: 79.5, groundY: 0 },
+  spawns: [
+    { enemy: 'echoWisp', x: 75, y: 0, delay: 0.4 },
+    { enemy: 'echoWisp', x: 79, y: 0, delay: 3.0 },
+  ],
+  maxActive: 2,
+  difficulty: 'intro',
+  required: false,
+  objective: 'Scatter the Echo Wisps',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 8,
+  hint: {
+    keyboard: 'Echo Wisps fade out and reappear around you — a shimmer marks where. Echo Sight (Q) keeps them visible, and lets you strike (F) them even while faded.',
+    touch: 'Echo Wisps fade out and reappear around you — a shimmer marks where. Echo Sight keeps them visible, and lets you strike them even while faded.',
+  },
+};
+
+/**
+ * Level 6 · The Stillwater Vault — beyond the vault door (x 80–92), on the way out:
+ * a Thorn Crawler roots itself across the corridor while an Echo Wisp circles it. The
+ * first mixed group: two behaviours at once, still only one attacker at a time. Kael
+ * has just joined; his temporal field slows both. Optional.
+ */
+export const VAULT_EXIT: EncounterDef = {
+  id: 'l6-vault-exit',
+  level: 6,
+  levelId: 'ch2-stillwater-vault',
+  name: 'Guardians of the Stillwater',
+  trigger: { x: 81, y: 2.5, w: 3, h: 6 },
+  arena: { minX: 80, maxX: 92.5, groundY: 0 },
+  spawns: [
+    { enemy: 'thornCrawler', x: 88.5, y: 0, delay: 0.3 },
+    { enemy: 'echoWisp', x: 91.5, y: 0, delay: 1.6 },
+  ],
+  maxActive: 2,
+  difficulty: 'standard',
+  required: false,
+  objective: 'Defeat the vault\'s guardians',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 8,
+  hint: {
+    keyboard: 'A Thorn Crawler and an Echo Wisp together. Only one attacks at a time — watch for the magenta flare. Kael\'s temporal field slows them both.',
+    touch: 'A Thorn Crawler and an Echo Wisp together. Only one attacks at a time — watch for the magenta flare. Kael\'s temporal field slows them both.',
+  },
+};
+
+export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT];
 
 export function encountersForLevel(levelId: string): EncounterDef[] {
   return ENCOUNTERS.filter((e) => e.levelId === levelId);

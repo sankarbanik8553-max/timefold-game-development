@@ -24,8 +24,8 @@ export type Sfx =
  * are never fetched: they always play the synthesised placeholder below. Listed as
  * missing assets in ASSET_MANIFEST.md.
  */
-export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear';
-export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear'];
+export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear' | 'wispFade' | 'wispReturn' | 'thornBurst';
+export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear', 'wispFade', 'wispReturn', 'thornBurst'];
 
 export const SFX_NAMES: readonly Sfx[] = [
   'jump', 'land', 'shiftPast', 'shiftPresent', 'deny', 'checkpoint', 'solve', 'ui',
@@ -380,6 +380,9 @@ export class AudioSystem {
       case 'enemyLunge': tone('square', 300, 90, 0.16, 0.08); break;
       case 'playerHurt': tone('sine', 300, 120, 0.3, 0.3); tone('square', 140, 90, 0.2, 0.06, 0.03); break;
       case 'encounterClear': [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.4, 0.18, i * 0.12)); break;
+      case 'wispFade': tone('sine', 880, 440, 0.35, 0.07); tone('triangle', 1320, 660, 0.3, 0.04, 0.05); break;
+      case 'wispReturn': tone('sine', 440, 990, 0.25, 0.07); break;
+      case 'thornBurst': tone('sawtooth', 220, 70, 0.22, 0.09); tone('square', 520, 160, 0.12, 0.05); break;
     }
   }
 }

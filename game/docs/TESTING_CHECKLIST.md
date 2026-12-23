@@ -4,7 +4,20 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-23, Enemy Milestone 1 (all executed here, SwiftShader Chromium)
+## Latest full run — 2026-12-23, Enemy Milestone 2 (all executed here, SwiftShader Chromium)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, `npm run build` | ✅ clean |
+| `npm test` (Vitest): 19 files, **271 / 271** | ✅ new `combatM2.test.ts` (16): Crawler leash, both-sides burst, steady wind-up, punish window; Wisp hover, fade / reappear outside its reach, untouchable while faded, Echo Sight reveal, one attacker at a time; L4–L6 encounters valid, optional, clear of puzzle mechanisms; real L4, L5 and L6 simulated from the arena through the active fight to the goal |
+| `npm run smoke:combat2` (new), **14 / 14** | ✅ L4: Crawlers appear, reach strip on both sides, cleared with real F presses. L5: wisp fades (opacity 0.07) with a return marker, Echo Sight reveals it (0.6), cleared with real F presses. L6: mixed group appears, never two attackers at once during a 40 s watch. No page errors |
+| Existing suites re-run | ✅ smoke 42/42 · touch 27/27 · trials 27/27 · campaign 27/27 · sculpted 12/12 · loading 25/25 · combat 25/25 |
+| Real Android phone | ❌ not done |
+
+Not covered by an automated check: clearing the Level 6 fight with key presses, and the new enemies on
+a touch-emulated phone (the touch attack button itself is covered in Level 3 by `smoke:combat`).
+
+## Earlier full run — 2026-12-23, Enemy Milestone 1 (all executed here, SwiftShader Chromium)
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | ✅ clean |

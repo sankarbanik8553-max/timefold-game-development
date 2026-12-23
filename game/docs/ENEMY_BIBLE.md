@@ -4,15 +4,15 @@ Enemies are corruptions of time: Fracture shadows and echoes that should not exi
 **not** living creatures. Defeat means they dissolve into light. Nothing bleeds and no bodies are left behind.
 
 Source of truth in code: `src/enemies/EnemyConfig.ts` (stats), `src/enemies/EnemyRegistry.ts`
-(which levels may use which enemies). Tests: `tests/combat.test.ts`.
+(which levels may use which enemies), `src/enemies/EnemyAI.ts` (behaviours). Tests: `tests/combat.test.ts`, `tests/combatM2.test.ts`.
 
 ## Progression
 
 | Levels | Tier | Enemies | Status |
 |---|---|---|---|
 | 1–2 | none | — no enemies; the player learns movement, Time Shift and Echo Sight in peace | enforced (`NO_ENEMY_LEVELS`, tested) |
-| 3–7 | basic | Shadowling (L3), Thorn Crawler (L4), Echo Wisp (L5) | **Shadowling implemented**; the other two are planned only |
-| 8–15 | advanced | — | not designed yet |
+| 3–7 | basic | Shadowling (L3), Thorn Crawler (L4), Echo Wisp (L5) | **all three implemented** (Milestones 1–2) |
+| 8–15 | advanced | Crystal Stalker, Chronari Drone, Rift Hound, Memory Phantom | reserved for Milestone 4; cannot spawn |
 | 16–30 | elite | — | not designed yet |
 | 31–50 | legendary | — | not designed yet |
 
@@ -46,11 +46,49 @@ outline: the shadow has not happened yet.*
   - it has no collider, so it never blocks the route;
   - Kael's slow field slows it to 35 %.
 
-## Planned (not implemented — no stats, no art)
+## Thorn Crawler — implemented (Milestone 2)
 
-| Enemy | Level | Idea (to be designed) |
-|---|---|---|
-| Thorn Crawler | 4 | Bramble creature that clings to walls in Thornwood |
-| Echo Wisp | 5 | Floating echo that is only visible with Echo Sight |
+*Bramble that grew over the Heartwood paths, before and after the Fracture alike. It does not
+hunt; it holds its ground.*
 
-The game cannot spawn either one: `validateEncounter` rejects any enemy whose status is not `implemented`.
+- **Behaviour: guard.** It is rooted to the spot where it appeared and never moves more than
+  1.8 m from it, however far the player goes. It blocks a narrow stretch of path, but it has no
+  collider and is only 0.7 m tall, so the player can always jump over it or walk past.
+- **Look** (procedural): a low, wide mound of dark bramble with a ring of ten thorns, two small
+  green eyes and a few leaves.
+- **Era**: both. A Time Shift does not help here, because the bramble exists in both eras.
+- **Stats**: 4 HP · patrol 0.5 m/s · chase 1.1 m/s (slow) · notices you within 5 m after 0.5 s.
+- **Attack: Thorn Burst**: 1 damage, 1.35 m reach **on both sides at once**.
+  - **Telegraph** 0.9 s (the longest of the basic enemies): the thorns lengthen, turn magenta and
+    shiver, and a magenta strip shows the reach on both sides.
+  - The wind-up **cannot be interrupted**: strikes during the bristle do damage but do not stagger it.
+  - Active 0.25 s, then a **1.3 s recovery** with drooping thorns and dimmed eyes. This is the moment to strike.
+- **What it teaches**: read the wind-up, step out, then punish the recovery. Mashing the attack
+  key does not stop it.
+
+## Echo Wisp — implemented (Milestone 2)
+
+*A loose echo of light that has slipped out of its moment. It flickers in and out of time.*
+
+- **Behaviour: phaser.** It floats 0.95 m above the ground (over gaps and water too). While
+  chasing, every 3.2 s it **fades out of time for 1 s** and reappears about 3.2 m away, on the
+  far side of the player if there is safe space there.
+  - A shimmering ring marks where it will return.
+  - It never reappears within its own reach of the player.
+- **While faded** it is a faint afterimage. It cannot be struck, it cannot attack, and it does
+  not hold the attack token (so it never stalls another enemy's turn).
+- **Echo Sight** (Aaron) reveals it: a faded wisp is drawn clearly with a violet halo and can be struck.
+  A strike knocks it back into time.
+- **Look** (procedural): a pale glowing core in a soft halo with three orbiting motes, bobbing gently.
+- **Era**: both.
+- **Stats**: 2 HP · chase 2.2 m/s · notices you within 8 m.
+- **Attack: Echo Pulse**: 1 damage, 1.1 m reach all around it.
+  - Telegraph 0.7 s: the halo swells and turns magenta.
+  - Active 0.2 s, recover 0.6 s.
+- **What it teaches**: keep track of a target that moves around you (the "minor distraction"),
+  and use an ability, Echo Sight, in combat.
+
+## Advanced enemies (reserved — not designed, cannot spawn)
+
+Crystal Stalker, Chronari Drone, Rift Hound and Memory Phantom are listed in
+`PLANNED_ENEMIES` for Level 8 and later (Milestone 4). `validateEncounter` rejects any enemy that is not implemented.
