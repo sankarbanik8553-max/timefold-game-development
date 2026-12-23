@@ -45,6 +45,15 @@ import { chapterForLevel } from '../config/levels';
 import type { CollectibleKind } from '../levels/LevelData';
 import { ABILITIES, TEMPORAL_FIELD } from '../config/abilities';
 import type { AbilityPhase } from '../ui/UI';
+import { CombatManager, type CombatEvent, type CombatSnapshot } from '../combat/CombatManager';
+import { encountersForLevel } from '../levels/data/encounters';
+import { WARNING_TIME } from '../enemies/EnemySpawner';
+import { EnemyViews } from '../enemies/EnemyView';
+import { CombatEffects } from '../effects/CombatEffects';
+import { CombatHUD } from '../ui/CombatHUD';
+
+/** Save flag for an encounter cleared at least once (its one-time reward is claimed). */
+const encounterFlag = (id: string): string => `encounter:${id}`;
 
 type GameState = 'menu' | 'playing' | 'paused' | 'complete';
 const PORTRAIT_QUERY = '(orientation: portrait)';
@@ -80,6 +89,8 @@ export interface DebugHandle {
   };
   /** Start this level directly (E2E): 'new' resets progress, 'play' keeps it. */
   start: (mode: StartMode) => void;
+  /** Combat state for E2E tests (enemies, vitality, encounters, HUD banner). */
+  combat: () => CombatSnapshot & { banner: string; views: number; attackButton: boolean };
 }
 
 /** Recharge for the instant, targeted abilities (Aerin, Nyra). */
@@ -134,6 +145,10 @@ export class Game {
   private readonly portrait = window.matchMedia(PORTRAIT_QUERY);
   private tmpV = new THREE.Vector3();
   private post: PostFX | null = null;
+  private combat!: CombatManager;
+  private enemyViews!: EnemyViews;
+  private combatFx!: CombatEffects;
+  private combatHud!: CombatHUD;
   /** ?noadapt disables adaptive quality (for reproducible screenshots in software rendering). */
   private readonly noAdapt = new URLSearchParams(location.search).has('noadapt');
 
@@ -234,6 +249,10 @@ export class Game {
     this.fx = new TimeShiftEffect(this.container);
     this.abilityFx = new AbilityEffects(this.scene, TEMPORAL_FIELD.radius);
     this.echoFx = new EchoSightEffect(this.container);
+    // Combat (Enemy Milestone 1): only levels with encounters get attack, vitality and enemies
+    this.combat = new CombatManager(this.levelDef, this.preview ? [] : encountersForLevel(this.levelDef.id));
+    this.enemyViews = new EnemyViews(this.scene);
+    this.combatFx = new CombatEffects(this.scene);
     this.ui = new UI(this.container, s, {
       onNewGame: () => void this.newGame(),
       onContinue: () => this.continueGame(),
@@ -246,6 +265,7 @@ export class Game {
       onMainMenu: () => this.toMenu(),
     });
     this.ui.chapterLabel = `Ch.${this.levelDef.chapter}`;
+    this.combatHud = new CombatHUD(this.container, this.combat.vitality.max);
     this.ui.setCharacter('aaron', this.preview);
     this.ui.configureMenu(this.preview
       ? { preview: true, altLabel: '← Chapter 1 · The Ancient Forest', onAlt: () => this.goToLevel(null) }
@@ -374,6 +394,7 @@ export class Game {
     this.field.reset();
     this.field.usesThisLevel = 0;
     this.instantCd = 0;
+    this.startCombat(Boolean(resume && trig));
     // Character system (spec §8): every level starts as Aaron with 3 switches.
     // Preview companions are lent per session; campaign recruits come from the save.
     this.roster = new CharacterRoster(this.save.data.unlockedCharacters);
@@ -417,6 +438,7 @@ export class Game {
     this.ui.showPause(false);
     this.ui.hideCharacterSelect();
     this.ui.showHud(false);
+    this.combatHud.setVisible(false);
     this.ui.showInteract(null);
     this.ui.hideLore(false);
     this.echo.reset();
@@ -516,6 +538,7 @@ export class Game {
     if (this.state === 'playing') this.instantCd = Math.max(0, this.instantCd - dt);
     this.abilityFx.update(this.state === 'paused' ? 0 : dt, this.elapsed, this.player.renderPosition, this.field.strength);
     this.echoFx.setStrength(this.echo.strength);
+    this.renderCombat(this.state === 'paused' ? 0 : dt);
     this.post?.setEcho(this.echo.strength);
 
     if (this.state === 'menu') {
@@ -556,6 +579,16 @@ export class Game {
       return;
     }
 
+    // Combat: the player's swing, encounters, enemies (no-op in levels without encounters)
+    if (this.combat.enabled) {
+      const events = this.combat.update(dt, {
+        attackPressed: inp.pressed('attack'),
+        player: { x: p.x, y: p.y, facing: this.player.facing, character: this.roster.active, era: this.time.era },
+        field: this.field.active ? { active: true, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius } : null,
+      });
+      if (this.handleCombat(events)) return;
+    }
+
     // Echo Sight: tick, then let mechanisms reveal/solidify (never inside Aaron)
     const wasActive = this.echo.active;
     this.echo.update(dt);
@@ -578,6 +611,7 @@ export class Game {
       this.checkpoint = { id: hit.checkpoint.id, x: hit.checkpoint.x, y: hit.checkpoint.y, era: this.time.era };
       if (!this.preview) this.save.data.checkpoint = { level: this.levelDef.id, id: hit.checkpoint.id };
       this.persistMech();
+      this.combat.vitality.heal(); // waystones restore vitality
       if (hit.checkpoint.id !== 'cp-start') {
         this.audio.play('checkpoint');
         this.ui.toast(this.roster.available.length > 1 ? 'Waystone reached · C to switch characters' : 'Checkpoint reached', 'success');
@@ -956,7 +990,109 @@ export class Game {
     this.field.reset();
     this.level.mech.setEcho(0, false, cp.x, cp.y);
     this.level.mech.resetPartialPuzzles();
+    this.resetCombatForRespawn();
     this.ui.toast('The Time Core pulls you back…', 'info');
+  }
+
+  // ------------------------------------------------------------------ combat (Enemy Milestone 1)
+  private encounterFlags(): Set<string> {
+    const flags = this.save.data.storyFlags;
+    return new Set(this.combat.encounters.defs.map((d) => d.id).filter((id) => flags[encounterFlag(id)] === true));
+  }
+
+  /** New run of the level. A resumed run keeps encounters it had already cleared. */
+  private startCombat(resumed: boolean): void {
+    const claimed = this.preview ? new Set<string>() : this.encounterFlags();
+    this.combat.encounters.claimed = claimed;
+    this.combat.startLevel(resumed ? claimed : []);
+    this.combatFx.clearWarnings();
+    this.combatHud.hideEncounter();
+    this.combatHud.setVisible(this.combat.enabled);
+    this.touch?.setCombat(this.combat.enabled);
+  }
+
+  private resetCombatForRespawn(): void {
+    if (!this.combat.enabled) return;
+    this.combat.respawn();
+    this.combatFx.clearWarnings();
+    this.combatHud.hideEncounter();
+  }
+
+  /** Turn combat events into sound, light and HUD. Returns true when the player went down (respawned). */
+  private handleCombat(events: CombatEvent[]): boolean {
+    const calm = this.save.data.settings.reduceMotion;
+    for (const e of events) {
+      switch (e.type) {
+        case 'swing':
+          this.audio.play('swing');
+          this.combatFx.swing(e.x, e.y, e.facing, e.weapon.basic.range, e.weapon.color);
+          break;
+        case 'warning':
+          this.audio.play('enemyWarn');
+          this.combatFx.warn(e.x, e.y, WARNING_TIME);
+          this.abilityFx.burst(e.x, e.y + 0.6, 0x7ee8ff, 18, 1.6, 0.09, 1.1);
+          if (!calm) this.cam.addShake(0.08); // faint ground tremor
+          break;
+        case 'telegraph':
+          this.audio.play('enemyTelegraph');
+          break;
+        case 'enemyAttack':
+          this.audio.play('enemyLunge');
+          break;
+        case 'enemyHit':
+          this.audio.play('enemyHit');
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + 0.45, 0x7ee8ff, 14, 2.6, 0.08, 0.5);
+          if (!calm) this.cam.addShake(0.05);
+          break;
+        case 'enemyDefeated':
+          this.audio.play('enemyDefeat');
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + 0.45, 0xbff6ff, 34, 3.2, 0.1, 1.0);
+          this.combatHud.setRemaining(this.combat.encounters.remaining(e.enemy.encounter));
+          break;
+        case 'playerHurt': {
+          this.audio.play('playerHurt');
+          const away = Math.sign(this.player.position.x - e.fromX) || 1;
+          this.player.move.vx = away * 7;
+          this.player.move.vy = Math.max(this.player.move.vy, 4.5);
+          if (!calm) this.cam.addShake(0.2);
+          break;
+        }
+        case 'playerDown':
+          this.respawn();
+          return true;
+        case 'started':
+          this.combatHud.showEncounter(e.def.name, e.def.objective, e.def.spawns.length);
+          this.ui.showHint(matchMedia('(pointer: coarse)').matches
+            ? 'Shadowlings! Tap the blade button to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.'
+            : 'Shadowlings! Press F (or J) to strike. When one flares magenta it is about to lunge — step away, or shift to the Past where they cannot reach you.', 7);
+          break;
+        case 'cleared':
+          this.audio.play('encounterClear');
+          this.combatHud.showCleared(`${e.def.name} · cleared`);
+          if (e.firstTime && !this.preview) {
+            this.save.data.storyFlags[encounterFlag(e.def.id)] = true;
+            void this.save.save();
+          }
+          break;
+        case 'abandoned':
+          this.combatFx.clearWarnings();
+          this.combatHud.hideEncounter();
+          break;
+      }
+    }
+    return false;
+  }
+
+  /** Per rendered frame: enemy views, combat light, HUD, mercy flicker. */
+  private renderCombat(dt: number): void {
+    if (!this.combat.enabled) return;
+    this.enemyViews.sync(this.combat.enemies.active, this.elapsed, this.save.data.settings.reduceMotion);
+    this.combatFx.update(dt, this.elapsed);
+    this.combatHud.update(dt);
+    const v = this.combat.vitality;
+    this.combatHud.setVitality(v.hp, v.invulnerable > 0);
+    this.touch?.setAttackReady(this.combat.attack.readiness);
+    this.player.model.root.visible = !(this.state === 'playing' && v.invulnerable > 0 && Math.floor(this.elapsed * 16) % 2 === 0);
   }
 
   private completeLevel(): void {
@@ -1109,6 +1245,12 @@ export class Game {
         };
       },
       start: (mode) => this.startGame(mode),
+      combat: () => ({
+        ...this.combat.snapshot(),
+        banner: this.combatHud.bannerText,
+        views: this.enemyViews.count,
+        attackButton: this.touch?.root.classList.contains('combat') ?? false,
+      }),
       mech: () => {
         const m = this.level.mech;
         const near = m.nearest(this.player.position.x, this.player.position.y);

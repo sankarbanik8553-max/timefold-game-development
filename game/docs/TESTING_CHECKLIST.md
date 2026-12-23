@@ -4,6 +4,20 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
+## Latest full run — 2026-12-23, Enemy Milestone 1 (all executed here, SwiftShader Chromium)
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | ✅ clean |
+| `npm test` (Vitest): 18 files, **255 / 255** | ✅ — new: `combat.test.ts` 37 (registry, no enemies in L1–2, state machine, AI, telegraph ≥ 0.5 s, Level 3 ground probe, spawner distance/warning, pool + cap, attack token, weapons, vitality, encounter rules incl. Ruby/L12 and one-time rewards, full fights) and `thornwoodCombat.test.ts` 1 (real Level 3 sim: route walked through the active fight to the goal, nothing blocks it) |
+| `npm run build` | ✅ |
+| `npm run smoke:combat` (new), **25 / 25** | ✅ — L1 and L2 have no combat; L3 shows vitality HUD; warning column before spawn; spawn ≥ 6 m away; wind-up telegraph drawn; lunge costs a pip; real F presses defeat both Shadowlings and clear the encounter; views pooled; no restart after clear; Past makes them dormant and harmless; knock-down → waystone, full vitality, re-armed; touch: blade button only in L3, ≥ 48 px, no overlap, tap swings; vitality panel overlaps no other HUD panel; no page errors (re-run after the clear-view HUD change) |
+| Existing suites re-run after the combat and clear-view HUD changes | ✅ smoke 42/42 · touch 27/27 · sculpted 12/12 · trials 27/27 · campaign 27/27 · loading 25/25 |
+| Physical Android device | ❌ **not tested** — touch checks use Pixel 7 landscape emulation only |
+| Save compatibility | ✅ by design + unit tests: only a new `storyFlags` key; the existing save tests pass unchanged |
+
+Note: SwiftShader draws ~3–4 frames/s in this container, so game time runs slower than wall time in the
+browser tests; that says nothing about speed on real devices.
+
 ## Latest full run — 2026-12-17, Milestone 4 + painted pop-ups, portraits and icons
 | Check | Result |
 |---|---|

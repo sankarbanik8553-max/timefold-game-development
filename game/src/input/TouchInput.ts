@@ -35,6 +35,7 @@ export class TouchInput implements InputSource {
         <button class="tbtn tbtn-time" data-action="timeShift" aria-label="Time Shift">${paintedIcon('time-shift')}</button>
         <button class="tbtn tbtn-interact" data-action="interact" aria-label="Interact">${paintedIcon('interact')}</button>
         <button class="tbtn tbtn-jump" data-action="jump" aria-label="Jump">${paintedIcon('jump')}</button>
+        <button class="tbtn tbtn-attack" data-action="attack" aria-label="Attack">${ICONS.attack}<span class="tbtn-cd"></span></button>
       </div>
       <div class="touch-top">
         <button class="tbtn-small" data-action="characterSelect" aria-label="Characters">${paintedIcon('characters')}</button>
@@ -118,6 +119,23 @@ export class TouchInput implements InputSource {
     b.style.setProperty('--ab', color);
     b.setAttribute('aria-label', phase === 'locked' ? `${name} (not yet awakened)` : name);
     setPaintedIcon(b, ABILITY_NAME_ICON[name] ?? 'echo-sight');
+  }
+
+  /** The attack button only exists in levels with encounters (Levels 1–2 never show it). */
+  setCombat(enabled: boolean): void {
+    this.root.classList.toggle('combat', enabled);
+  }
+
+  /** Attack readiness 0..1 drawn as a sweep on the button. */
+  setAttackReady(readiness: number): void {
+    const b = this.root.querySelector<HTMLElement>('.tbtn-attack');
+    if (!b) return;
+    const v = readiness >= 1 ? '1' : readiness.toFixed(2);
+    if (b.dataset.ready !== v) {
+      b.dataset.ready = v;
+      b.style.setProperty('--ready', v);
+      b.classList.toggle('recharging', readiness < 1);
+    }
   }
 
   setVisible(v: boolean): void {

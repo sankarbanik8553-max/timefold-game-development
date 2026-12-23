@@ -16,6 +16,7 @@
     "smoke:campaign": "node scripts/campaign-test.mjs",
     "smoke:sculpted": "node scripts/sculpted-test.mjs",
     "smoke:loading": "node scripts/loading-test.mjs",
+    "smoke:combat": "node scripts/combat-test.mjs",
     "package:itch": "npm run build && node scripts/package-itch.mjs"
   },
   "dependencies": {

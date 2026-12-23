@@ -22,6 +22,8 @@ export const ICONS = {
   /** Fullscreen: four corners. */
   fullscreen: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
   /** Interact: hand pointer. */
+  /** Basic attack: a blade with an energy arc (line icon; no painted version yet). */
+  attack: svg('<path d="M5 19L16.5 7.5" stroke-width="2.6"/><path d="M14.5 5.5l4-1-1 4" stroke-width="2"/><path d="M4 15.5a9 9 0 0 0 4.5 4.5" stroke-width="1.6"/><path d="M7.5 16.5l-2 2"/>'),
   interact: svg('<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7l-2.2-3.5a1.5 1.5 0 0 1 2.4-1.8L9 15"/>'),
 };
 

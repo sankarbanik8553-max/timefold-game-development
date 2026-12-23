@@ -1,5 +1,47 @@
 # Development Status
 
+## Clear-view HUD (2026-12-23, user request with a Free Fire reference screenshot)
+✅ During play nothing solid covers the game any more:
+- The character, era, echo, objective, vitality and encounter panels, and the interact prompt, are frosted glass:
+  - a 28 % tint;
+  - a 10 px backdrop blur;
+  - a thin white border.
+- Touch buttons are translucent glass rings with bright icons.
+- Story cards and hints no longer appear as framed cards at the top centre. They are one slim glass strip at the bottom centre:
+  - it closes by itself;
+  - there is no "tap to close" line;
+  - on phones it shows 2 lines and the small heading is hidden.
+- Menus, pause, character select and level-complete keep their solid painted frames, because the player opens them on purpose.
+- This is CSS only, in the "Clear-view HUD" block at the end of `src/ui/styles.css`.
+
+## Enemy, Combat & Boss system: Milestone 1 (2026-12-23)
+✅ The combat foundation, the Shadowling enemy, and one playable encounter in **Level 3, Thornwood**
+("Shadows in the Root Yard", behind the root door). See `ENEMY_BIBLE.md`, `COMBAT_SYSTEM.md` and `ENCOUNTER_DESIGN.md`.
+- New modules:
+  - `src/enemies/`: Config, Registry, StateMachine (9 states), Health, AI, Spawner, Manager, Combat, View.
+  - `src/combat/`: CombatManager, WeaponManager, AttackSystem, DamageSystem, AbilityCombat, EncounterManager, BossManager.
+  - `src/effects/CombatEffects.ts`, `src/ui/CombatHUD.ts`, `src/levels/data/encounters.ts`.
+- Changes to existing code (additive only):
+  - an `attack` action: F/J, gamepad B, and a touch blade button;
+  - combat synth sounds in `AudioSystem`;
+  - combat CSS;
+  - `Game.ts` hooks (startCombat, handleCombat, renderCombat; respawn and waystone heal vitality).
+- Levels 1–2 have no enemies and no combat interface. Level 3 has the first enemy.
+- Fairness: 1.2 s spawn warning ≥ 6 m away; a 0.65 s telegraph with a reach strip; one attacker at a time;
+  pooled enemies with a cap of 4; enemies have no colliders; the encounter is optional and is abandoned
+  when the player walks 8 m past it.
+- Defeat returns the player to the waystone with full vitality and nothing lost.
+- Time Shift makes Shadowlings dormant in the Past. Kael's field slows them.
+- The cleared flag is saved as `storyFlags["encounter:l3-root-yard"]`. The save schema is unchanged.
+- Not done:
+  - Thorn Crawler and Echo Wisp (planned only);
+  - character specials (listed, not built);
+  - bosses (data only);
+  - weapon models and attack animations;
+  - recorded combat sounds;
+  - Rubies (none before Level 12 by rule).
+
+
 ## Cinematic loading screen (2026-12-18, user request with a loading-screen reference image)
 ✅ The plain "Loading…" bar is replaced by a cinematic 16:9 loading screen, built as a working interface:
 - **Art** — a text-free painting (Aaron from behind: teal jacket, red scarf, cyan Time Core; floating islands,

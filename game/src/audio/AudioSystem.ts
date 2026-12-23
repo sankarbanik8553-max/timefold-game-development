@@ -16,7 +16,16 @@ import { takePreloaded } from '../core/preload';
 export type Sfx =
   | 'jump' | 'land' | 'shiftPast' | 'shiftPresent' | 'deny' | 'checkpoint' | 'solve' | 'ui'
   | 'echoOn' | 'echoOff' | 'awaken' | 'stone' | 'wrong' | 'door' | 'collect' | 'dormant'
-  | 'switch' | 'recruit' | 'grow' | 'power' | 'fieldOn' | 'fieldOff';
+  | 'switch' | 'recruit' | 'grow' | 'power' | 'fieldOn' | 'fieldOff'
+  | CombatSfx;
+
+/**
+ * Combat sounds (Enemy Milestone 1). No recorded files exist for these yet, so they
+ * are never fetched: they always play the synthesised placeholder below. Listed as
+ * missing assets in ASSET_MANIFEST.md.
+ */
+export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear';
+export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear'];
 
 export const SFX_NAMES: readonly Sfx[] = [
   'jump', 'land', 'shiftPast', 'shiftPresent', 'deny', 'checkpoint', 'solve', 'ui',
@@ -362,6 +371,15 @@ export class AudioSystem {
       case 'power': tone('sawtooth', 60, 220, 0.8, 0.08); tone('square', 880, 880, 0.08, 0.06, 0.7); tone('sine', 440, 660, 0.5, 0.12, 0.75); break;
       case 'fieldOn': tone('sine', 300, 150, 0.8, 0.2); tone('sine', 602, 301, 0.9, 0.1, 0.05); break;
       case 'fieldOff': tone('sine', 150, 300, 0.4, 0.1); break;
+      // combat placeholders (synth only, see COMBAT_SFX)
+      case 'swing': tone('triangle', 900, 300, 0.12, 0.12); tone('sine', 1800, 600, 0.1, 0.05, 0.01); break;
+      case 'enemyHit': tone('sine', 660, 990, 0.1, 0.22); tone('triangle', 1320, 1980, 0.14, 0.08, 0.02); break;
+      case 'enemyDefeat': [880, 1175, 1568].forEach((f, i) => tone('sine', f, f * 1.5, 0.35, 0.12, i * 0.06)); tone('sine', 220, 110, 0.5, 0.12); break;
+      case 'enemyWarn': tone('sine', 90, 60, 1.1, 0.3); tone('triangle', 440, 520, 0.9, 0.05, 0.2); break;
+      case 'enemyTelegraph': tone('sawtooth', 180, 420, 0.5, 0.06); tone('sine', 360, 840, 0.55, 0.1); break;
+      case 'enemyLunge': tone('square', 300, 90, 0.16, 0.08); break;
+      case 'playerHurt': tone('sine', 300, 120, 0.3, 0.3); tone('square', 140, 90, 0.2, 0.06, 0.03); break;
+      case 'encounterClear': [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.4, 0.18, i * 0.12)); break;
     }
   }
 }

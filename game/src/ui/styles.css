@@ -383,6 +383,11 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 .tbtn .ico { width: 46%; height: 46%; pointer-events: none; }
 .tbtn-jump .ico { width: 42%; height: 42%; }
 .tbtn-time .ico { filter: drop-shadow(0 0 4px rgba(34,211,238,0.8)); }
+.tbtn-attack { width: 62px; height: 62px; right: 146px; bottom: 84px; border-color: rgba(126,232,255,0.75); color: #dffaff; display: none; overflow: hidden; }
+.touch-controls.combat .tbtn-attack { display: flex; }
+.tbtn-attack .ico { width: 52%; height: 52%; }
+.tbtn-attack .tbtn-cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(transparent calc(var(--ready, 1) * 360deg), rgba(4,10,24,0.55) 0); }
 .tbtn-ability { width: 54px; height: 54px; right: 84px; bottom: 90px; color: #e5d4ff; border-color: rgba(123,63,228,0.7); }
 .touch-top { position: absolute; top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); display: flex; gap: 8px; }
 .tbtn-small { pointer-events: auto; touch-action: none; width: 42px; height: 42px; border-radius: 8px; border: 1px solid var(--gold-soft); background: var(--panel);
@@ -522,3 +527,67 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 .hud-collect .find-label, .hud-collect .find-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .complete .stats .find-ico { display: grid; width: 34px; height: 34px; margin: 0 auto 2px; }
 @media (max-height: 460px) { .complete .stats .find-ico { width: 24px; height: 24px; } }
+
+/* ---------------------------------------------------------------- Combat HUD (Enemy Milestone 1) */
+.combat-hud { position: absolute; inset: 0; pointer-events: none; }
+.combat-hud.hidden { display: none; }
+.hud-vitality { position: absolute; left: calc(168px + var(--safe-l)); top: calc(88px + var(--safe-t)); padding: 6px 10px 7px; display: flex; flex-direction: column; gap: 4px; }
+.vit-label { font-size: 9px; letter-spacing: 0.25em; color: var(--gold); }
+.vit-pips { display: flex; gap: 5px; }
+.vit-pip { width: 13px; height: 13px; transform: rotate(45deg); border: 1.5px solid var(--cyan); background: radial-gradient(circle, #bff6ff, var(--cyan) 60%, #0b6f86); box-shadow: 0 0 6px var(--cyan-soft); transition: background 0.25s, box-shadow 0.25s; }
+.vit-pip.empty { background: rgba(7, 18, 38, 0.8); border-color: rgba(34, 211, 238, 0.35); box-shadow: none; }
+.hud-vitality.low .vit-pip:not(.empty) { border-color: var(--gold); background: radial-gradient(circle, #fff1c9, var(--gold) 65%, #7a5a16); animation: vitLow 0.9s ease-in-out infinite; }
+.hud-vitality.mercy .vit-pips { opacity: 0.7; }
+@keyframes vitLow { 50% { box-shadow: 0 0 10px var(--gold); } }
+.hud-encounter { position: absolute; left: 50%; top: calc(12px + var(--safe-t)); transform: translateX(-50%); display: flex; gap: 12px; align-items: baseline;
+  padding: 7px 16px; border-color: rgba(126, 232, 255, 0.55); white-space: nowrap; animation: fadeDown 0.35s ease-out; }
+.hud-encounter.hidden { display: none; }
+.enc-name { font-family: var(--display); letter-spacing: 0.08em; font-size: 13px; color: #dffaff; }
+.enc-goal { font-size: 12px; color: var(--text); opacity: 0.85; }
+.enc-left { font-size: 12px; color: var(--gold); font-weight: 700; }
+.hud-encounter.cleared { border-color: var(--gold); box-shadow: 0 0 16px var(--gold-soft); }
+.hud-encounter.cleared .enc-name { color: var(--gold); }
+.hurt-flash { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 90px rgba(255, 70, 150, 0.55); }
+.hurt-flash.on { animation: hurtFlash 0.5s ease-out; }
+@keyframes hurtFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.reduce-motion .hurt-flash.on { animation-duration: 0.25s; }
+@media (max-height: 400px) { .hud-vitality { top: calc(86px + var(--safe-t)); left: calc(168px + var(--safe-l)); transform: scale(0.85); transform-origin: top left; } .hud-encounter { transform: translateX(-50%) scale(0.88); transform-origin: top center; } }
+@media (max-width: 720px) { .enc-goal { display: none; } }
+
+/* ---------- Clear-view HUD (user request, 2026-12-23)
+   During play nothing solid sits over the game: panels and buttons are frosted
+   glass, and story cards and hints are a slim strip low on the screen that fades
+   by itself, not a framed card in the middle. Menus, pause and level-complete
+   keep their solid look: the player opens those on purpose. */
+.hud .panel, .combat-hud .panel, .interact-prompt {
+  background: rgba(10, 22, 40, 0.28); border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.hud .hud-core.past { background: rgba(60, 40, 10, 0.3); }
+.hud-encounter.cleared { box-shadow: 0 0 10px var(--gold-soft); }
+
+/* story cards + hints: one slim glass strip, bottom centre (top centre on phones,
+   between the HUD corners), no ornate frame */
+.lore-card, .lore-card.ornate, .hint, .hint.ornate {
+  border: 1px solid rgba(255, 255, 255, 0.16); border-image: none; border-radius: 10px;
+  background: rgba(8, 18, 34, 0.34); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+.lore-card, .lore-card.ornate { top: auto; bottom: calc(14px + var(--safe-b)); width: min(520px, 56vw); padding: 7px 14px 6px; }
+.hint, .hint.ornate { bottom: calc(14px + var(--safe-b)); padding: 6px 14px; font-size: 13px; max-width: min(520px, 56vw); }
+.lore-card .lore-title { font-size: 14px; margin: 0 0 2px; }
+.lore-card .lore-text { font-size: 12px; line-height: 1.4; }
+.lore-card .lore-close { display: none; }
+@media (pointer: coarse) {
+  .lore-card, .lore-card.ornate, .hint, .hint.ornate { top: auto; bottom: calc(10px + var(--safe-b)); width: auto; max-width: min(400px, 38vw); }
+  .lore-card .lore-kind { display: none; }
+  .lore-card .lore-title { font-size: 13px; }
+  .lore-card .lore-text { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+/* touch buttons: translucent glass rings, icons stay bright */
+.tbtn { background: rgba(14, 28, 50, 0.26); border: 1.5px solid rgba(255, 255, 255, 0.38);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.tbtn-time { border-color: rgba(126, 232, 255, 0.6); }
+.tbtn.pressed { background: rgba(34, 211, 238, 0.22); border-color: var(--cyan); }

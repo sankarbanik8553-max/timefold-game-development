@@ -1,0 +1,82 @@
+# Combat System
+
+Milestone 1 of the Enemy, Combat & Boss system. Combat is **light and optional**: TIMEFOLD stays a
+puzzle-platformer, and fights add tension without becoming the main activity.
+
+## Modules
+
+| Folder / file | Role |
+|---|---|
+| `src/enemies/EnemyConfig.ts` | Stat types; `SHADOWLING`; `MIN_TELEGRAPH = 0.5 s` |
+| `src/enemies/EnemyRegistry.ts` | Implemented vs planned enemies; tier bands; no enemies in L1–2 |
+| `src/enemies/EnemyStateMachine.ts` | 9 states, legal transition table |
+| `src/enemies/EnemyHealth.ts` | HP with a short hit guard (one swing = one hit) |
+| `src/enemies/EnemyAI.ts` | `Enemy`: per-state behaviour, ground-safe movement, hurt/attack boxes |
+| `src/enemies/EnemySpawner.ts` | Delayed spawns with a 1.2 s warning; never within 6 m of the player |
+| `src/enemies/EnemyManager.ts` | Pool, cap of 4 active enemies, attack token, cleanup |
+| `src/enemies/EnemyCombat.ts` | Resolves enemy attacks against the player (one landing per attack) |
+| `src/enemies/EnemyView.ts` | Procedural Shadowling mesh, telegraph visuals, health bar, pooled views |
+| `src/combat/CombatManager.ts` | Ties all of it together per level; returns events to `Game` |
+| `src/combat/WeaponManager.ts` | One weapon per character (data), base attack timings |
+| `src/combat/AttackSystem.ts` | Swing phases: windup → active → recover |
+| `src/combat/DamageSystem.ts` | Player hitbox; `PlayerVitality` (5 pips, 1.1 s mercy after a hit) |
+| `src/combat/AbilityCombat.ts` | How Time Shift and Kael's field affect enemies |
+| `src/combat/EncounterManager.ts` | Encounter lifecycle and `validateEncounter` rules |
+| `src/combat/BossManager.ts` | Boss list (data only) |
+| `src/effects/CombatEffects.ts` | Swing arc, spawn-warning light columns (pooled) |
+| `src/ui/CombatHUD.ts` | Vitality pips, encounter banner, hurt flash |
+| `src/levels/data/encounters.ts` | Encounter definitions (Level 3: *Shadows in the Root Yard*) |
+
+## Player side
+
+- **Attack**: F or J on a keyboard, button B (index 1) on a gamepad, and a round blade button on touch screens.
+  The button is shown only in levels that have encounters. Its ring fills as the attack becomes ready again.
+- **Weapons**:
+  - Aaron: Chrono Blade.
+  - Aerin: Living Vine Staff (reach 1.8 m; everyone else has 1.55 m).
+  - Kael: Temporal Twin Blades.
+  - Nyra: Energy Gauntlets.
+  - All four use the same base attack: windup 0.06 s, active 0.12 s, recover 0.24 s, 1 damage, no energy cost.
+  - The weapon is drawn as an energy arc in the character's colour. No character has a weapon
+    model or an attack animation yet.
+- **Specials (planned, not implemented)**:
+  - Aaron: Time Pulse, Temporal Guard, Time Strike.
+  - Aerin: Vine Snare, Thorn Burst, Nature Shield.
+  - Kael: Time Slash, Slow Field, Temporal Counter.
+  - Nyra: Shock Pulse, Turret Module, Energy Barrier.
+- **Vitality**:
+  - 5 pips (the HUD panel sits under the portrait).
+  - A hit costs 1 pip, knocks the player back, and gives 1.1 s of mercy (the model flickers).
+  - Waystones refill vitality.
+  - At 0 pips, the Time Core pulls the player back to the last waystone with full vitality. The fight's
+    enemies vanish and the encounter re-arms. Nothing is lost and progress is not reset.
+- Combat is **off** in Levels 1–2: there is no attack, no vitality panel, no button, and F does nothing.
+
+## Time Shift and abilities
+
+- **Time Shift**: Shadowlings exist only in the Present. Shifting to the Past makes them dormant:
+  frozen, see-through and harmless. This makes Time Shift a defensive tool, and lets players who
+  struggle with combat simply avoid it.
+- **Kael's field**: enemies inside the field run at 35 % speed.
+- **Echo Sight**: no combat effect yet. Echo Wisps (L5) are planned to use it.
+
+## Rules enforced in code (`validateEncounter`, tested)
+
+- No encounters in Levels 1–2.
+- Only implemented enemies, and only in levels their tier allows.
+- Spawns must lie inside the arena and inside the level.
+- `maxActive` is never above the global cap of 4.
+- Rubies are never a reward before Level 12, and never for a mandatory encounter.
+- One-time rewards are saved as `storyFlags["encounter:<id>"]`, so they cannot be farmed.
+- An encounter can never block progress:
+  - enemies have no colliders;
+  - every encounter so far is optional;
+  - moving more than 8 m past the arena ends the fight, which re-arms later.
+
+## Performance
+
+- Views and enemies are pooled.
+- At most 4 enemies are active.
+- Geometry is shared between all Shadowlings.
+- Warning columns are pooled.
+- The cap is enforced: a spawn over the cap is re-queued.

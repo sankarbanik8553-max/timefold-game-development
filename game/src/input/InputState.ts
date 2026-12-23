@@ -18,7 +18,7 @@ export class InputManager {
   private sources: InputSource[] = [];
   private prev = new Set<Action>();
   private curr = new Set<Action>();
-  private static readonly ACTIONS: Action[] = ['left', 'right', 'up', 'down', 'jump', 'interact', 'ability', 'timeShift', 'characterSelect', 'pause'];
+  private static readonly ACTIONS: Action[] = ['left', 'right', 'up', 'down', 'jump', 'interact', 'ability', 'timeShift', 'characterSelect', 'pause', 'attack'];
   moveX = 0;
   moveY = 0;
   enabled = true;
