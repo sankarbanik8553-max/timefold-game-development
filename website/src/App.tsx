@@ -5,6 +5,7 @@ import { MapPage } from './pages/MapPage';
 import { ChaptersPage } from './pages/ChaptersPage';
 import { ComingSoonPage } from './pages/ComingSoonPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { MissionsPage } from './pages/MissionsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { finishBoot } from './services/boot/bootScreen';
 import { LobbyPage } from './pages/LobbyPage';
@@ -31,9 +32,10 @@ export function App() {
       {route.page === 'chapters' && <ChaptersPage />}
       {route.page === 'settings' && <SettingsPage />}
       {route.page === 'profile' && <ProfilePage />}
+      {route.page === 'missions' && <MissionsPage />}
       {route.page === 'characters' && <CharacterScreen id={route.id} />}
       {(route.page === 'progress' || route.page === 'lore' || route.page === 'archives') && <ComingSoonPage page={route.page} />}
-      {route.page !== 'lobby' && route.page !== 'profile' && <MiniMap route={route} />}
+      {route.page !== 'lobby' && route.page !== 'profile' && route.page !== 'missions' && <MiniMap route={route} />}
       {route.page !== 'lobby' && <footer className="foot">TIMEFOLD website · Map art, portraits, icons and voices by ElevenLabs, 3D characters by Meshy (AI-generated) · Progress comes from the game's save in this browser</footer>}
     </div>
   );

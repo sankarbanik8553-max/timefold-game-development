@@ -535,3 +535,20 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 
 /* a long panel scrolls, but its way out stays in view */
 .modal [data-s='close'], .modal [data-c='close'], .modal [data-x='close'] { position: sticky; bottom: -8px; z-index: 1; margin: 6px 0 0; }
+
+/* ---------- Past Self and stars */
+.hud-past { margin-top: 3px; font-size: 11px; color: #8ff0ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-past.losing { color: #ffcf8a; }
+.hud-past.hidden { display: none; }
+.complete .stars { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 6px; padding: 0; }
+.complete .stars li { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 11px; line-height: 1.3; color: var(--muted); }
+.complete .stars b { font-size: 12.5px; color: #dfe6ff; }
+.complete .stars img { width: 46px; height: 46px; filter: grayscale(1) brightness(0.4); }
+.complete .stars .got img { filter: drop-shadow(0 0 8px rgba(255, 205, 110, 0.6)); }
+.complete .stars .fresh img { animation: star-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.complete .stars .fresh:nth-child(2) img { animation-delay: 0.2s; } .complete .stars .fresh:nth-child(3) img { animation-delay: 0.4s; }
+@keyframes star-in { from { transform: scale(2.4) rotate(-40deg); opacity: 0; } }
+.reduce-motion .complete .stars .fresh img { animation: none; }
+.complete .best { margin: 0 0 8px; font-size: 13px; color: var(--gold); }
+@media (max-height: 460px) { .complete .stars img { width: 32px; height: 32px; } .complete .stars li span { display: none; }
+  .complete .stars ~ .best { margin-bottom: 4px; } .complete:has(.stars) .complete-seal, .complete:has(.stars) .complete-chapter { display: none; } }

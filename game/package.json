@@ -21,6 +21,7 @@
     "smoke:guardian": "node scripts/guardian-test.mjs",
     "smoke:canyons": "node scripts/canyons-test.mjs",
     "smoke:advanced": "node scripts/advanced-test.mjs",
+    "smoke:pastself": "node scripts/pastself-test.mjs",
     "smoke:screens": "node scripts/screens-test.mjs",
     "package:itch": "npm run build && node scripts/package-itch.mjs",
     "logo": "python3 scripts/make-logo.py",

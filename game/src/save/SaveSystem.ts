@@ -1,3 +1,4 @@
+import { sanitizeRun, type PastRun } from '../time/PastSelf';
 import { defaultSave, sanitizeSave, type SaveData } from './SaveData';
 
 /** Storage backend abstraction so tests (and Capacitor later) can swap it. */
@@ -85,8 +86,18 @@ export class SaveSystem {
     return this.pending;
   }
 
+  /** The best run of a level, kept beside the save so the save itself stays small. */
+  async loadRun(levelId: string): Promise<PastRun | null> {
+    try { return sanitizeRun(await this.storage.read(`run:${levelId}`)); } catch { return null; }
+  }
+
+  async storeRun(levelId: string, run: PastRun): Promise<void> {
+    try { await this.storage.write(`run:${levelId}`, run); } catch (e) { console.warn('[save] run not stored', e); }
+  }
+
   async resetProgress(): Promise<void> {
     const settings = this.data.settings;
+    for (const id of Object.keys(this.data.records)) await this.storage.remove(`run:${id}`).catch(() => undefined);
     this.data = defaultSave();
     this.data.settings = settings;
     await this.save();

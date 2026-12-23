@@ -8,6 +8,11 @@
 | 4 | Editing, export/import, mobile polish | Not started |
 | 5 | Connect to the game | ✅ Play Game / Play Level open the game at the chosen level |
 
+## Missions page (2026-12-23)
+✅ `#/missions`, first in the lobby menu: rank, stars and best time per level, and a button to play each open level from its start.
+The profile shows rank and stars; Settings can turn Past Self off. All read from the game's save. The game side is in
+`game/docs/GAMEPLAY_SYSTEMS.md`.
+
 ## Milestone 1 — delivered
 Interactive painted map with drag/pinch/wheel/buttons, region focus, info panels, back navigation,
 responsive layout down to phones, honest Coming Soon pages, Chapters page, Settings (sound),

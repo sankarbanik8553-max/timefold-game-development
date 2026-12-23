@@ -1,5 +1,16 @@
 # Development Status
 
+## Past Self, stars and ranks (2026-12-23, user request: "more features… something unique")
+✅ **Past Self** (the unique one): the best run of every level is remembered on the device. Playing the level again from its start,
+that run appears as a glowing echo of the player to race. One line in the objective panel says who is ahead. It cannot be touched and
+blocks nothing. It can be turned off in Settings (game and lobby).
+✅ **Three stars per level**: Explorer (find everything), Unbroken (finish from the start without being pulled back), Outrun yourself.
+✅ **Ranks** from the stars of all levels: Wanderer, Trailfinder, Timekeeper, Echo Knight, Chronarch.
+✅ **Results screen**: stars, best time, and a button to race the run just made. The lobby has a **Missions** page.
+- Stars buy nothing and unlock nothing: no currency, no farming, no paid rolls.
+- The echo passes in front of nothing, but it can walk through a door that is still closed in the current run.
+- Not done: sharing a run with a friend (needs a server), a test on a real phone.
+
 ## New title and loading screen (2026-12-23, user request with a Free Fire video)
 ✅ The game's loading screen shows the new key art over the whole screen: the logo in the corner, one tip, one thin gold bar with
 what is loading and how far. The frame, hourglass, arrows, dots and portal are gone. Tapping the tip shows the next one.

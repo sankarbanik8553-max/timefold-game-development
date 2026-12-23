@@ -1,3 +1,7 @@
+import { PastSelfView } from '../effects/PastSelfView';
+import { finishRun, type MissionOutcome } from '../progression/missions';
+import type { LevelRecord } from '../save/SaveData';
+import { PastSelf, RunRecorder } from '../time/PastSelf';
 import * as THREE from 'three';
 import { CharacterModel } from '../characters/CharacterModel';
 import { SculptedModel } from '../characters/SculptedModel';
@@ -97,6 +101,8 @@ export interface DebugHandle {
     level: number; timeCore: boolean; echoUnlocked: boolean; completed: number[]; achievements: string[];
     timeShards: number; secrets: [number, number]; found: Record<CollectibleKind, [number, number]>; checkpointLevel: string | null;
   };
+  /** Past Self and stars for E2E tests. */
+  past: () => { active: boolean; visible: boolean; opacity: number; x: number; lead: number | null; falls: number; whole: boolean; time: number; record: LevelRecord | null };
   /** Start this level directly (E2E): 'new' resets progress, 'play' keeps it. */
   start: (mode: StartMode) => void;
   /** Combat state for E2E tests (enemies, vitality, encounters, HUD banner). */
@@ -135,6 +141,13 @@ export class Game {
   private lastTime = 0;
   private elapsed = 0;
   private levelTime = 0;
+  // Past Self and stars
+  private recorder = new RunRecorder();
+  private past: PastSelf | null = null;
+  private pastView: PastSelfView | null = null;
+  private falls = 0;
+  private farthest = 0;
+  private wholeRun = false;
   private quality: GraphicsQuality = 'medium';
   private checkpoint = { id: 'cp-start', x: 0, y: 1, era: 'present' as Era };
   private objectiveIndex = 0;
@@ -440,6 +453,10 @@ export class Game {
     this.fx.setEra(false);
     this.audio.setEra(false);
     this.levelTime = 0;
+    this.falls = 0;
+    this.wholeRun = !trig && !this.preview;
+    this.recorder.reset();
+    this.loadPastSelf(mode === 'new');
     if (trig) {
       this.checkpoint = { id: trig.id, x: trig.x, y: trig.y, era: 'present' };
       this.objectiveIndex = this.objectiveFromState(trig.objective ?? 0);
@@ -584,6 +601,7 @@ export class Game {
     this.abilityFx.update(this.state === 'paused' ? 0 : dt, this.elapsed, this.player.renderPosition, this.field.strength);
     this.echoFx.setStrength(this.echo.strength);
     this.renderCombat(this.state === 'paused' ? 0 : dt);
+    this.renderPastSelf(this.state === 'playing' ? dt : 0);
     this.post?.setEcho(this.echo.strength);
 
     if (this.state === 'menu') {
@@ -623,6 +641,10 @@ export class Game {
     this.player.fixedUpdate(dt, inp, carry);
     this.physics.step();
     this.levelTime += dt;
+    if (this.wholeRun) {
+      const q = this.player.position;
+      this.recorder.update(this.levelTime, { x: q.x, y: q.y, facing: this.player.facing, era: this.time.era, character: this.roster.active, grounded: this.player.move.grounded });
+    }
 
     const p = this.player.position;
     if (p.y < KILL_PLANE_Y) {
@@ -1059,7 +1081,26 @@ export class Game {
     this.player.model.setCorePulse(Math.max(0, 1 - e) * (e < 1 ? 1 : 0));
   }
 
+  /** The echo of the best run: only on whole runs, so both start together. */
+  private loadPastSelf(fresh: boolean): void {
+    this.past = null;
+    this.ui.setPastSelf(null);
+    const id = this.levelDef.id;
+    if (fresh || !this.wholeRun || !this.save.data.records[id]?.best) return;
+    void this.save.loadRun(id).then((run) => { if (run && this.wholeRun) this.past = new PastSelf(run); });
+  }
+
+  private renderPastSelf(dt: number): void {
+    const on = this.past !== null && this.state !== 'menu' && this.save.data.settings.pastSelf;
+    if (!on && !this.pastView) return;
+    this.pastView ??= new PastSelfView(this.scene);
+    const p = this.player.renderPosition;
+    this.pastView.update(dt, on ? this.past!.pose(this.levelTime) : null, p);
+    this.ui.setPastSelf(on && this.state === 'playing' ? this.past!.lead(this.levelTime, this.farthest = Math.max(this.levelTime < 0.2 ? p.x : this.farthest, p.x)) : null);
+  }
+
   private respawn(): void {
+    this.falls++;
     const cp = this.checkpoint;
     // restore the era the checkpoint was reached in, so the route is always valid
     if (this.time.era !== cp.era) {
@@ -1311,6 +1352,7 @@ export class Game {
     this.state = 'complete';
     this.player.frozen = true;
     this.audio.play('solve');
+    let missions: MissionOutcome | undefined;
     const next = this.preview ? undefined : nextBuiltLevel(CAMPAIGN_LEVELS, this.levelDef.number);
     if (!this.preview) {
       const d = this.save.data;
@@ -1320,6 +1362,9 @@ export class Game {
       if (this.levelDef.id === 'proto-forest-gate') d.storyFlags['proto-forest-gate-solved'] = true;
       d.checkpoint = null;
       delete d.levelState[this.levelDef.id];
+      missions = finishRun(this.levelDef, d, { time: this.levelTime, falls: this.falls, whole: this.wholeRun });
+      const run = missions.newBest ? this.recorder.finish(this.levelTime) : null;
+      if (run) void this.save.storeRun(this.levelDef.id, run);
       this.checkAchievements();
     }
     this.touch?.setVisible(false);
@@ -1338,6 +1383,8 @@ export class Game {
         outro: [this.combat.guardian?.def.lore.text, this.levelDef.outro].filter(Boolean).join(' '), chapterEnding: this.levelDef.chapterEnding,
         nextLabel: next ? `Next · Level ${next.number}: ${next.name}` : undefined,
         onNext: next ? () => this.goToLevel(next.number, 'play') : undefined,
+        missions,
+        onAgain: this.preview ? undefined : () => this.goToLevel(this.levelDef.number, 'play'),
       },
       () => this.toMenu(),
     );
@@ -1453,6 +1500,14 @@ export class Game {
           level: this.levelDef.number, timeCore: this.hasCore, echoUnlocked: this.echo.unlocked,
           completed: [...d.completedLevels], achievements: [...d.achievements], timeShards: d.timeShards,
           secrets: lp.secrets, found: lp.found, checkpointLevel: d.checkpoint?.level ?? null,
+        };
+      },
+      past: () => {
+        const v = this.pastView;
+        return {
+          active: this.past !== null, visible: v?.root.visible ?? false, opacity: v?.opacity ?? 0, x: v?.root.position.x ?? 0,
+          lead: this.past ? this.past.lead(this.levelTime, this.farthest) : null,
+          falls: this.falls, whole: this.wholeRun, time: this.levelTime, record: this.save.data.records[this.levelDef.id] ?? null,
         };
       },
       start: (mode) => this.startGame(mode),

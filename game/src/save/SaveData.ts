@@ -1,4 +1,5 @@
 import type { CharacterId } from '../config/characters';
+import type { StarId } from '../progression/missions';
 import type { GraphicsQuality } from '../config/graphics';
 
 /** v2: sculpted characters became the default style (v1 saves are moved over once). */
@@ -14,7 +15,12 @@ export interface Settings {
   textSpeed: number; // characters/sec multiplier
   /** 'sculpted' = rigged Meshy models (default); 'classic' = procedural box characters. */
   characterStyle: 'classic' | 'sculpted';
+  /** Show the echo of the best run while replaying a level. */
+  pastSelf: boolean;
 }
+
+/** Best whole run (seconds) and the stars earned in one level. */
+export interface LevelRecord { best: number | null; stars: StarId[] }
 
 export interface SaveData {
   version: number;
@@ -24,6 +30,8 @@ export interface SaveData {
   collectibles: Record<string, boolean>;
   achievements: string[];
   timeShards: number;
+  /** Per level id. */
+  records: Record<string, LevelRecord>;
   storyFlags: Record<string, boolean>;
   /** Per-level mechanism state (used murals, solved puzzles) so Continue resumes consistently. */
   levelState: Record<string, LevelMechState>;
@@ -46,6 +54,7 @@ export function defaultSettings(): Settings {
     reduceMotion: false,
     textSpeed: 1,
     characterStyle: 'sculpted',
+    pastSelf: true,
   };
 }
 
@@ -58,6 +67,7 @@ export function defaultSave(): SaveData {
     collectibles: {},
     achievements: [],
     timeShards: 0,
+    records: {},
     storyFlags: {},
     levelState: {},
     settings: defaultSettings(),
@@ -75,6 +85,21 @@ function sanitizeLevelState(v: unknown): Record<string, LevelMechState> {
     if (!st || typeof st !== 'object') continue;
     const o = st as Record<string, unknown>;
     out[k] = { used: strList(o.used), solved: strList(o.solved) };
+  }
+  return out;
+}
+
+const STAR_IDS: readonly StarId[] = ['explorer', 'unbroken', 'racer'];
+function sanitizeRecords(v: unknown): Record<string, LevelRecord> {
+  const out: Record<string, LevelRecord> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [k, r] of Object.entries(v as Record<string, unknown>)) {
+    if (!r || typeof r !== 'object') continue;
+    const { best, stars } = r as { best?: unknown; stars?: unknown };
+    out[k] = {
+      best: typeof best === 'number' && Number.isFinite(best) && best > 0 ? best : null,
+      stars: Array.isArray(stars) ? STAR_IDS.filter((s) => stars.includes(s)) : [],
+    };
   }
   return out;
 }
@@ -109,6 +134,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     collectibles: r.collectibles && typeof r.collectibles === 'object' ? { ...r.collectibles } : {},
     achievements: Array.isArray(r.achievements) ? r.achievements.filter((a) => typeof a === 'string') : [],
     timeShards: Math.floor(clamp(r.timeShards, 0, 1e6, 0)),
+    records: sanitizeRecords(r.records),
     storyFlags: r.storyFlags && typeof r.storyFlags === 'object' ? { ...r.storyFlags } : {},
     levelState: sanitizeLevelState(r.levelState),
     settings: {
@@ -120,6 +146,7 @@ export function sanitizeSave(raw: unknown): SaveData {
       reduceMotion: typeof s.reduceMotion === 'boolean' ? s.reduceMotion : false,
       textSpeed: clamp(s.textSpeed, 0.5, 3, 1),
       characterStyle: !fromV1 && s.characterStyle === 'classic' ? 'classic' : 'sculpted',
+      pastSelf: s.pastSelf !== false,
     },
     updatedAt: clamp(r.updatedAt, 0, Number.MAX_SAFE_INTEGER, 0),
   };

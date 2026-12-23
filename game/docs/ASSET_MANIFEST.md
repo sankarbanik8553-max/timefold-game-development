@@ -109,6 +109,9 @@ they were simplified and their textures made WebP (1024 px; the fist, Stalker an
 (`src/enemies/SculptedEnemy.ts`). The procedural bodies remain as the fallback when a file cannot be loaded.
 Check Meshy's terms before commercial release.
 
+## Star icon (2026-12-23)
+`public/ui/star.webp`: from the mission icon sheet described in `website/docs/ASSET_MANIFEST.md`.
+
 ## Chapter 3 art (ElevenLabs `gpt-image-2.5-sunburst`, 2026-12-23)
 
 | File | Generation | Credits |

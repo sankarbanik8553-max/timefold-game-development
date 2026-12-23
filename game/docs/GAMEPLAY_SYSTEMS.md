@@ -114,3 +114,12 @@ Nothing mandatory depends on collectibles (§13.4).
   altar; flag `time-core-found`. **Echo Sight**: learned at the Level 2 mural; Levels 3+ start with it.
 - Level complete: saves the level, awards badges, shows finds per kind, the level's outro or the chapter
   ending, and **Next Level** when the next level is built.
+
+## Past Self, stars and ranks (`src/time/PastSelf.ts`, `src/progression/missions.ts`, `src/effects/PastSelfView.ts`)
+- `RunRecorder` samples position, facing, era, character and ground contact ten times a second of level time; runs over 30 minutes are
+  not remembered. Only **whole** runs count: started from the level's beginning, not resumed from a waystone.
+- A run is stored under its own key `run:<levelId>` in the same IndexedDB store, only when it is a new best time. New Game removes it.
+- `PastSelf.lead(time, x)` compares the furthest point reached so far with when the past self first got that far.
+- `finishRun` judges the stars and updates `save.records[levelId] = { best, stars }`. Earned stars are never taken away.
+  Outrun yourself needs an earlier run, so it can be earned from the second run on.
+- Setting `pastSelf` (default on). The website mirrors the rules in `website/src/data/missions.ts`; a test keeps them equal.

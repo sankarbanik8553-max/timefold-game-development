@@ -31,7 +31,8 @@ export const CloseIcon = ({ className }: P) => svg(<><path d="M6 6l12 12M18 6L6 
 export const MenuIcon = ({ className }: P) => svg(<><path d="M4 7h16M4 12h16M4 17h16" /></>, className);
 
 /** Painted menu icons (ElevenLabs art, public/ui/menu). Decorative: the button around them carries the name. */
-export type ArtName = 'map' | 'chapters' | 'party' | 'settings' | 'sound-on' | 'sound-off' | 'fullscreen' | 'shard' | 'discoveries' | `badge-${string}`;
+export type ArtName = 'map' | 'chapters' | 'party' | 'settings' | 'sound-on' | 'sound-off' | 'fullscreen' | 'shard' | 'discoveries' | `badge-${string}`
+  | 'missions' | 'star' | 'rank' | 'rank-top' | `star-${string}`;
 export const ArtIcon = ({ name, size = 26, className }: { name: ArtName; size?: number; className?: string }) => (
   <img className={`art-icon${className ? ` ${className}` : ''}`} src={`ui/menu/${name}.webp`} alt="" width={size} height={size} draggable={false} />
 );

@@ -156,3 +156,24 @@
 .pf-badges li:not(.got) strong { color: var(--text-2); font-weight: 500; }
 @media (max-width: 760px) and (orientation: portrait) { .pf-grid { grid-template-columns: minmax(0, 1fr); } .pf-avatar { width: 140px; } }
 @media (max-height: 520px) and (orientation: landscape) { .pf-grid { grid-template-columns: 190px minmax(0, 1fr); } .pf-avatar { aspect-ratio: 5 / 3; object-position: center 20%; } }
+
+/* ---------- Missions */
+.ms-rank { display: flex; align-items: center; gap: 14px; }
+.ms-rank > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ms-rank strong { font-size: 20px; color: var(--gold); }
+.ms-rank span { font-size: 13.5px; color: var(--text-2); }
+.ms-how { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 16px; }
+.ms-how li { display: flex; align-items: center; gap: 10px; }
+.ms-how span, .ms-name { display: flex; flex-direction: column; min-width: 0; }
+.ms-how small, .ms-name small { font-size: 12.5px; line-height: 1.35; color: var(--text-2); }
+.ms-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.ms-list li { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; min-width: 0; }
+.ms-n { width: 22px; font-size: 20px; font-weight: 700; color: var(--gold); text-align: center; }
+.ms-name { flex: 1; }
+.ms-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-stars { display: flex; }
+.ms-stars .art-icon:not(.got) { filter: grayscale(1) brightness(0.4); }
+.ms-go { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 10px; font-size: 20px; color: #2a1c02; background: linear-gradient(#ffe08a, #e2a93b); }
+.ms-list .locked .ms-go { background: none; color: var(--text-2); }
+.ms-list .locked .ms-n, .ms-list .locked strong { color: var(--text-2); }
+@media (max-width: 420px) { .ms-list { grid-template-columns: minmax(0, 1fr); } }

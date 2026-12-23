@@ -4,6 +4,7 @@ import { isOwned, stateFromSave } from '../characters/CharacterUnlockSystem';
 import { RUBY_INTRO_LEVEL } from '../characters/CharacterData';
 import { REGIONS } from '../data/regions';
 import { BADGES } from '../data/badges';
+import { MISSIONS, rank, starCount } from '../data/missions';
 import { useGameSave } from '../services/game/useGameSave';
 import { journey, NAME_MAX, saveProfile, useProfile } from '../services/profile/profile';
 import { ArtIcon, CloseIcon, LockIcon } from '../components/navigation/icons';
@@ -21,6 +22,7 @@ export function ProfilePage() {
   const party = CHARACTERS.filter((c) => isOwned(c, stateFromSave(view)));
   const avatar = party.find((c) => c.id === profile.avatar) ?? characterById('aaron')!;
   const j = journey(view);
+  const stars = starCount(view.records);
   const chaptersDone = REGIONS.filter((r) => {
     for (let n = r.firstLevel; n <= r.lastLevel; n++) if (!view.completedLevels.includes(n)) return false;
     return true;
@@ -63,6 +65,8 @@ export function ProfilePage() {
 
         <section className="set-group frame" aria-labelledby="pf-journey">
           <h2 id="pf-journey">Journey</h2>
+          <div className="stat"><span>Rank</span><strong data-testid="pf-rank">{rank(stars).name}</strong></div>
+          <div className="stat"><span><ArtIcon name="star" size={20} /> Stars</span><strong>{stars} of {j.built * MISSIONS.length}</strong></div>
           <div className="stat"><span>Levels completed</span><strong data-testid="pf-levels">{j.done} of {j.built}</strong></div>
           <div className="bar"><i style={{ width: `${(j.done / j.built) * 100}%` }} /></div>
           <div className="stat"><span>Chapters completed</span><strong>{chaptersDone} of {REGIONS.length}</strong></div>

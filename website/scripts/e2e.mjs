@@ -39,7 +39,8 @@ const clashes = (page) => page.evaluate(() => {
   return bad;
 });
 /** A saved game, written the way the game writes it. */
-const SAVE = { version: 2, completedLevels: [1, 2, 3], unlockedCharacters: ['aaron', 'aerin'], timeShards: 7, collectibles: { a: true, b: true, c: false }, achievements: ['time-core', 'aerin'] };
+const SAVE = { version: 2, completedLevels: [1, 2, 3], unlockedCharacters: ['aaron', 'aerin'], timeShards: 7, collectibles: { a: true, b: true, c: false }, achievements: ['time-core', 'aerin'],
+  records: { 'ch1-waking-grove': { best: 83.44, stars: ['explorer', 'unbroken', 'racer'] }, 'proto-forest-gate': { best: 190, stars: ['unbroken'] } } };
 const putSave = (page, save) => page.evaluate((v) => new Promise((res, rej) => {
   const rq = indexedDB.open('timefold');
   rq.onsuccess = () => { const db = rq.result; const t = db.transaction('saves', 'readwrite'); t.objectStore('saves').put(v, 'slot1'); t.oncomplete = () => { db.close(); res(); }; t.onerror = () => rej(t.error); };
@@ -97,7 +98,7 @@ try {
   await page.screenshot({ path: `${SHOTS}/00-lobby.png` });
   check('home is the lobby with a 3D scene', !!(await page.$('[data-testid="lobby-scene"] canvas')));
   const menu = await page.$$eval('.lb-menu button', (e) => e.map((x) => x.textContent.trim()));
-  check('lobby menu: World Map, Chapters, Characters', JSON.stringify(menu) === '["World Map","Chapters","Characters"]', JSON.stringify(menu));
+  check('lobby menu: Missions, World Map, Chapters, Characters', JSON.stringify(menu) === '["Missions","World Map","Chapters","Characters"]', JSON.stringify(menu));
   check('no icon rail or mini-map on the lobby', !(await page.$('.side-nav')) && !(await page.$('[data-testid="minimap"]')));
   check('lobby controls do not touch each other', (await clashes(page)).length === 0, (await clashes(page)).join(', '));
   check('TIMEFOLD logo image shown', await page.$eval('.brand-logo', (i) => i.complete && i.naturalWidth > 0));
@@ -433,6 +434,17 @@ try {
   check('profile shows the real save', /3 of 8/.test(pf) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
   await page.waitForFunction(() => document.getElementById('boot').hidden);
   await page.screenshot({ path: `${SHOTS}/19-profile.png` });
+  check('profile shows the rank and stars', /Trailfinder/.test(await page.textContent('[data-testid="pf-rank"]')) && /4 of 24/.test(pf), pf.slice(0, 200));
+
+  // Missions: stars, best times and rank from the same save
+  await page.goto(`${BASE}#/`);
+  await page.click('[data-testid="lobby-missions"]');
+  await page.waitForSelector('.missions-page');
+  const row = (n) => page.locator(`[data-mission-level="${n}"]`);
+  check('missions: rank and stars from the real save', (await page.textContent('[data-testid="ms-rank"]')) === 'Trailfinder' && /4 of 24 stars · 6 more for Timekeeper/.test(await page.textContent('[data-testid="ms-stars"]')));
+  check('missions: Level 1 shows three stars and its time', await row(1).locator('.ms-stars .got').count() === 3 && /Past Self 1:23\.4/.test(await row(1).innerText()), await row(1).innerText());
+  check('missions: a level without a run says so; a locked one cannot be started', /No Past Self yet/.test(await row(3).innerText()) && /Complete Level 4 first/.test(await row(5).innerText()) && await row(5).locator('button').count() === 0);
+  await page.screenshot({ path: `${SHOTS}/21-missions.png` });
   await page.goto(`${BASE}#/`);
   await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
   check('with Aerin in the party: two party buttons, next is Level 4', (await page.$$('[data-testid="lobby-roster"] [data-char]')).length === 2
@@ -472,6 +484,9 @@ try {
   check('mobile lobby: character panel is a bottom sheet', sheet.l <= 10 && sheet.r <= 10 && sheet.b <= 10, JSON.stringify(sheet));
   await m.screenshot({ path: `${SHOTS}/17-mobile-lobby-panel.png` });
   await m.tap('[data-testid="panel-close"]');
+  await m.goto(`${BASE}#/missions`);
+  await m.waitForSelector('.missions-page');
+  check('missions: nothing runs off the side on mobile', await m.evaluate(() => [...document.querySelectorAll('.missions-page .frame, .ms-go')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5)));
   await m.goto(`${BASE}#/profile`);
   await m.waitForSelector('.profile-page');
   check('profile: nothing runs off the side on mobile', await m.evaluate(() => [...document.querySelectorAll('.profile-page .frame')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5)));

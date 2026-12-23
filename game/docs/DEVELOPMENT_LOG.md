@@ -277,3 +277,8 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
 - All nine recorded idle clips stand about 42 degrees turned away; the lobby now centres each clip on the player from its own data.
 - The old cyan lamp tinted faces blue; it is a soft warm light now.
 - `smoke:loading` was rewritten where it tested the removed arrows and dots: tap, keyboard and going round all five tips are checked instead.
+
+## 2026-12-23 — Past Self, stars, ranks, results
+- From Free Fire: missions, ranks and a clear results screen. Left out on purpose: battle royale, currencies, crates and paid rolls.
+- The echo was first drawn with added light and went pale green over grass; it is plain translucent cyan (gold in the Past) now.
+- On an 800×360 phone the results hid the time behind the buttons; the seal and chapter line give way to the stars there.

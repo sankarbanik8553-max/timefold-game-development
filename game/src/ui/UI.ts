@@ -1,3 +1,4 @@
+import { MISSIONS, type MissionOutcome } from '../progression/missions';
 import { goToLobby, openedFromLobby } from '../platform/native';
 import { wordingFor } from './device';
 import { CHARACTERS, CHARACTER_ORDER, type CharacterId } from '../config/characters';
@@ -86,6 +87,7 @@ export class UI {
   private echoRing: SVGCircleElement;
   private echoLabel: HTMLDivElement;
   private collectText: HTMLDivElement;
+  private pastText: HTMLDivElement;
   private lore: HTMLDivElement;
   private loreTimer = 0;
   /** On touch screens the hint and lore card share the top centre: hints wait for the card. */
@@ -139,6 +141,7 @@ export class UI {
         <div class="hud-obj-text">—</div>
         <div class="hud-switches">Character switches: 3 / 3</div>
         <div class="hud-collect"></div>
+        <div class="hud-past hidden"></div>
       </div>`;
     this.root.appendChild(this.hud);
     this.portrait = this.hud.querySelector('.hud-portrait')!;
@@ -148,6 +151,7 @@ export class UI {
     this.objectiveText = this.hud.querySelector('.hud-obj-text')!;
     this.switchesText = this.hud.querySelector('.hud-switches')!;
     this.collectText = this.hud.querySelector('.hud-collect')!;
+    this.pastText = this.hud.querySelector('.hud-past')!;
     this.echoBox = this.hud.querySelector('.hud-echo')!;
     this.echoRing = this.echoBox.querySelector('.core-fg')!;
     this.echoLabel = this.echoBox.querySelector('.echo-label')!;
@@ -223,6 +227,7 @@ export class UI {
         <label>Characters
           <select data-s="characterStyle"><option value="sculpted">Sculpted</option><option value="classic">Classic box</option></select>
         </label>
+        <label class="row">Past Self (the echo of your best run) <input type="checkbox" data-s="pastSelf"></label>
         <label class="row">Reduce Motion (accessibility) <input type="checkbox" data-s="reduceMotion"></label>
         <div class="controls-ref">
           <b>Keyboard</b> A/D or ←/→ move · Space jump · T or Shift Time Shift · E interact · Q ability · F or J strike · C characters · Esc pause<br>
@@ -529,6 +534,16 @@ export class UI {
     this.charKeys = null;
   }
 
+  /** Seconds ahead (+) or behind (-) the Past Self; null hides the line. */
+  setPastSelf(lead: number | null): void {
+    const el = this.pastText;
+    const text = lead === null ? '' : `Past Self · ${Math.abs(lead).toFixed(1)} s ${lead >= 0 ? 'behind you' : 'ahead'}`;
+    if (el.textContent === text) return;
+    el.textContent = text;
+    el.classList.toggle('hidden', lead === null);
+    el.classList.toggle('losing', lead !== null && lead < 0);
+  }
+
   showLevelComplete(
     levelName: string,
     seconds: number,
@@ -539,6 +554,7 @@ export class UI {
       switches?: number; preview?: boolean;
       number?: number; chapter?: string; outro?: string; chapterEnding?: LoreEntry;
       nextLabel?: string; onNext?: () => void;
+      missions?: MissionOutcome; onAgain?: () => void;
     },
     onContinue: () => void,
   ): void {
@@ -556,6 +572,18 @@ export class UI {
       .map(([n, v]) => `<div>${paintedIcon(findIcon[n], 'find-ico')}<b>${v![0]}/${v![1]}</b><span>${n}</span></div>`)
       .join('');
     const esc = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+    const m = extra.missions;
+    const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+    const starHtml = m ? `
+        <ul class="stars">${MISSIONS.map((x) => `
+          <li class="${m.stars.includes(x.id) ? 'got' : ''}${m.fresh.includes(x.id) ? ' fresh' : ''}" data-star="${x.id}">
+            <img src="${uiArt('star.webp')}" alt="${m.stars.includes(x.id) ? 'Earned' : 'Not earned'}" draggable="false"><b>${x.name}</b><span>${x.text}</span>
+          </li>`).join('')}</ul>
+        <p class="best">${m.newBest
+          ? m.previousBest === null
+            ? 'Your Past Self now remembers this run. Play again to race it.'
+            : `New best time! ${(m.previousBest - m.best!).toFixed(1)} s faster than your Past Self.`
+          : m.best !== null ? `Your Past Self's time: ${clock(m.best)}` : 'Play from the start to record your Past Self.'}</p>` : '';
     const ending = extra.chapterEnding;
     const title = extra.preview ? 'Trials Complete' : ending ? 'Chapter Complete' : 'Level Complete';
     const sub = extra.number ? `Level ${extra.number} · ${levelName}` : levelName;
@@ -568,6 +596,7 @@ export class UI {
         <h2>${title}</h2>
         <p class="complete-name">${esc(sub)}</p>
         ${extra.chapter ? `<p class="muted complete-chapter">Chapter · ${esc(extra.chapter)}</p>` : ''}
+        ${starHtml}
         <div class="stats">
           <div><b>${mm}:${ss}</b><span>Time</span></div>
           <div><b>${shifts}</b><span>Time Shifts</span></div>
@@ -581,6 +610,7 @@ export class UI {
           : esc(extra.outro ?? (extra.onNext ? 'The way ahead is open.' : 'The next chapter is still being built — your progress is saved.'))}</p>
         <div class="complete-actions">
           ${extra.onNext ? `<button class="btn btn-primary" data-x="next">${esc(extra.nextLabel ?? 'Next Level')}</button>` : ''}
+          ${extra.onAgain ? '<button class="btn" data-x="again" aria-label="Race your Past Self">Race<span class="long"> your Past Self</span></button>' : ''}
           <button class="btn ${extra.onNext ? '' : 'btn-primary'}" data-x="go" aria-label="Return to Menu"><span class="long">Return to </span>Menu</button>
         </div>
       </div>`;
@@ -588,6 +618,10 @@ export class UI {
     this.complete.querySelector('[data-x="go"]')!.addEventListener('click', () => {
       this.hide(this.complete);
       onContinue();
+    });
+    this.complete.querySelector('[data-x="again"]')?.addEventListener('click', () => {
+      this.menuH.onUiSound();
+      extra.onAgain!();
     });
     this.complete.querySelector('[data-x="next"]')?.addEventListener('click', () => {
       this.menuH.onUiSound();

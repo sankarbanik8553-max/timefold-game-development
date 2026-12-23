@@ -67,3 +67,7 @@ ElevenLabs flow `U0zfK4c4RupqmAQ5eGVM`, 833 credits in all.
 | `public/ui/loading/title-back.webp` | the same key art with Aaron's area blurred out in Python, so he can move over it | – |
 | `public/ui/lobby-bg.webp` | `gpt-image-2`, generation `jkJ54XBs4Hw3TjLXjCG8` | 185 |
 | `public/ui/menu/*.webp` (9 icons, 6 badges, 112 px) | one sheet, `gpt-image-2`, generation `uuCGvIIBJ3sSp8Sy9R8s`, cut apart in Python | 185 |
+
+## Mission icons (2026-12-23)
+Same flow, one sheet: `gpt-image-2`, generation `L6awhPsNmFhPVSMKxHfE`, 185 credits. Seven of its eight icons are used, cut apart in Python (128 px):
+`public/ui/menu/{missions,star,star-explorer,star-unbroken,star-racer,rank,rank-top}.webp` and `game/public/ui/star.webp`.

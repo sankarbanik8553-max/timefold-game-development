@@ -53,7 +53,7 @@ const mat = (color: number, opts: Partial<THREE.MeshPhysicalMaterialParameters> 
 const rbox = (w: number, h: number, d: number) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.28);
 
 /** Visual-only size boost (feet stay planted; physics capsule unchanged). */
-const VISUAL_SCALE = 1.2;
+export const VISUAL_SCALE = 1.2;
 
 export class CharacterModel {
   private static styleNow: CharacterStyle = 'sculpted';

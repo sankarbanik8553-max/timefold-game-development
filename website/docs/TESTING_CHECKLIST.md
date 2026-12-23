@@ -57,3 +57,7 @@ smoke 42/42, touch 27/27 (adds: portrait covers the game, takes touches, pauses;
 - [ ] Hearing the sounds on real speakers (files verified for presence and level only)
 - [ ] Screen reader pass (labels exist; not tested with NVDA/VoiceOver)
 - [ ] Keyboard-only pass
+
+## Missions page (2026-12-23, executed)
+Unit 61/61, end-to-end 140/140. New checks: the rules match the game's; damaged records are dropped; rank, stars and times come from a real
+save; locked levels cannot be started; nothing runs off the side on an upright phone. Screenshot `21-missions.png`.

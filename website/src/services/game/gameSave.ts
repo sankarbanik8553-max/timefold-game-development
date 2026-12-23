@@ -17,6 +17,8 @@ export const SAVE_VERSION = 2;
 /** Session hand-off the game reads on start (src/levels/campaign.ts AUTOSTART_KEY). */
 export const AUTOSTART_KEY = 'timefold:autostart';
 
+import { MISSIONS, type LevelRecord } from '../../data/missions';
+
 /** Built campaign levels: number → the game's level id (src/levels/campaign.ts CAMPAIGN_LEVELS). */
 export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
   { number: 1, id: 'ch1-waking-grove' },
@@ -40,6 +42,8 @@ export interface GameSettings {
   reduceMotion: boolean;
   textSpeed: number;
   characterStyle: 'classic' | 'sculpted';
+  /** Show the echo of the best run while replaying a level. */
+  pastSelf: boolean;
 }
 
 export interface GameSaveView {
@@ -53,18 +57,20 @@ export interface GameSaveView {
   discoveries: number;
   /** Ids of earned badges (game/src/progression/achievements.ts). */
   achievements: string[];
+  /** Best time and stars per level id. */
+  records: Record<string, LevelRecord>;
   settings: GameSettings;
 }
 
 export function defaultSettings(): GameSettings {
   return {
     musicVolume: 0.7, sfxVolume: 0.8, graphics: 'auto', cameraSensitivity: 1,
-    showTouchControls: 'auto', reduceMotion: false, textSpeed: 1, characterStyle: 'sculpted',
+    showTouchControls: 'auto', reduceMotion: false, textSpeed: 1, characterStyle: 'sculpted', pastSelf: true,
   };
 }
 
 export const NO_SAVE: GameSaveView = {
-  exists: false, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, timeShards: 0, discoveries: 0, achievements: [],
+  exists: false, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, timeShards: 0, discoveries: 0, achievements: [], records: {},
   settings: defaultSettings(),
 };
 
@@ -84,7 +90,23 @@ export function sanitizeSettings(raw: unknown, fromV1 = false): GameSettings {
     reduceMotion: typeof s.reduceMotion === 'boolean' ? s.reduceMotion : false,
     textSpeed: clamp(s.textSpeed, 0.5, 3, 1),
     characterStyle: !fromV1 && s.characterStyle === 'classic' ? 'classic' : 'sculpted',
+    pastSelf: s.pastSelf !== false,
   };
+}
+
+function sanitizeRecords(v: unknown): Record<string, LevelRecord> {
+  const all = (v && typeof v === 'object' ? v : {}) as Record<string, { best?: unknown; stars?: unknown } | null>;
+  const out: Record<string, LevelRecord> = {};
+  for (const { id } of BUILT_GAME_LEVELS) {
+    const r = all[id];
+    if (!r || typeof r !== 'object') continue;
+    const stars = Array.isArray(r.stars) ? r.stars : [];
+    out[id] = {
+      best: typeof r.best === 'number' && Number.isFinite(r.best) && r.best > 0 ? r.best : null,
+      stars: MISSIONS.map((m) => m.id).filter((s) => stars.includes(s)),
+    };
+  }
+  return out;
 }
 
 /** Same validation as the game's sanitizeSave, for the fields the website reads. Never throws. */
@@ -107,6 +129,7 @@ export function sanitizeView(raw: unknown): GameSaveView {
     timeShards: Number.isInteger(r.timeShards) ? Math.max(0, r.timeShards as number) : 0,
     discoveries: r.collectibles && typeof r.collectibles === 'object' ? Object.values(r.collectibles).filter((x) => x === true).length : 0,
     achievements: Array.isArray(r.achievements) ? [...new Set(r.achievements.filter((a): a is string => typeof a === 'string'))] : [],
+    records: sanitizeRecords(r.records),
     settings: sanitizeSettings(r.settings, fromV1),
   };
 }
@@ -200,7 +223,7 @@ export async function writeGameSettings(patch: Partial<GameSettings>): Promise<G
     ? { ...(raw as Record<string, unknown>) }
     : {
         version: SAVE_VERSION, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, collectibles: {},
-        achievements: [], timeShards: 0, storyFlags: {}, levelState: {}, settings: defaultSettings(), updatedAt: 0,
+        achievements: [], timeShards: 0, records: {}, storyFlags: {}, levelState: {}, settings: defaultSettings(), updatedAt: 0,
       };
   const fromV1 = typeof base.version !== 'number' || (base.version as number) < 2;
   const settings = sanitizeSettings({ ...sanitizeSettings(base.settings, fromV1), ...patch });

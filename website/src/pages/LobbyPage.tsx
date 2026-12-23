@@ -29,6 +29,7 @@ export function lobbyQuality(g: GraphicsSetting): Quality {
 type StageState = 'loading' | 'ready' | 'nowebgl';
 
 const MENU: { to: Route; label: string; icon: ArtName; id: string }[] = [
+  { to: { page: 'missions' }, label: 'Missions', icon: 'missions', id: 'lobby-missions' },
   { to: { page: 'map' }, label: 'World Map', icon: 'map', id: 'lobby-map' },
   { to: { page: 'chapters' }, label: 'Chapters', icon: 'chapters', id: 'lobby-chapters' },
   { to: { page: 'characters' }, label: 'Characters', icon: 'party', id: 'lobby-characters' },

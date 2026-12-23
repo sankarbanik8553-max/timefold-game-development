@@ -93,6 +93,12 @@ export function SettingsPage() {
           <Seg name="characterStyle" value={s.characterStyle} onChange={(v) => save({ characterStyle: v })}
             options={[{ value: 'sculpted', label: 'Sculpted 3D' }, { value: 'classic', label: 'Classic' }]} />
         </div>
+        <div className="set-row">
+          <span className="set-label">Past Self when replaying a level</span>
+          <Seg name="pastSelf" value={s.pastSelf ? 'on' : 'off'} onChange={(v) => save({ pastSelf: v === 'on' })}
+            options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
+          <p className="muted">The glowing echo of your best run, which you can race. It never blocks you.</p>
+        </div>
       </section>
 
       <section className="set-group frame" aria-labelledby="set-controls">
