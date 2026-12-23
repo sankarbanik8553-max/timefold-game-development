@@ -49,10 +49,10 @@
       @media (orientation: portrait) {
         .bt-art > img, .bt-video { object-position: 31% 42%; }
         /* upright, only a strip of the entrance fits: follow Aaron, then the fist, then the title picture */
-        #boot.intro .bt-video.on { animation: bt-follow 2.4s linear both; }
+        #boot.intro .bt-video.on { animation: bt-follow 3.6s linear both; }
         @keyframes bt-follow {
-          0% { object-position: 62% 42%; } 22%, 34% { object-position: 47% 42%; } 47%, 62.4% { object-position: 58% 42%; }
-          62.5%, 100% { object-position: 31% 42%; }
+          0% { object-position: 62% 42%; } 25%, 37% { object-position: 47% 42%; } 52%, 69.3% { object-position: 58% 42%; }
+          69.4%, 100% { object-position: 31% 42%; }
         }
         .bt-logo { top: auto; right: auto; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); width: min(38vw, 220px); transform: translateX(-50%); }
         .bt-foot { width: 84vw; bottom: calc(48px + env(safe-area-inset-bottom)); }

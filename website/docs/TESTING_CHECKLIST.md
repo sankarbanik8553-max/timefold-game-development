@@ -42,7 +42,7 @@ wallet gating, no double purchase, no negative/fractional balance, unknown id, n
 characters route; every character's GLB exists; 15 voiced lines per new character covering all 14
 categories with every audio file present; ability lines name the character's own skills; only the five
 recorded characters have dialogue.
-Lobby, title and profile (2026-12-23): the bar only moves forward and ends at 100; the title waits for a tap or key, once per visit; the title picture shows while loading, the 2.4 s entrance plays once, then the title loops;
+Lobby, title and profile (2026-12-23): the bar only moves forward and ends at 100; the title waits for a tap or key, once per visit; the title picture shows while loading, the 3.6 s entrance plays once with its sound, which stops when the lobby opens, then the title loops;
 only the chosen character is in the scene;
 no controls touch each other or leave the screen on desktop, upright phone and an 800×360 phone with a full party; nothing stands in front of the character;
 buttons are at least 40 px on phones; the profile shows a saved game's real numbers and badges; the name is tidied and survives a reload;

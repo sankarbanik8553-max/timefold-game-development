@@ -4,6 +4,7 @@
  * lobby, or with a message and a Retry button.
  */
 import { LOBBY_TIPS } from '../../data/tips';
+import { titleSoundAllowed } from '../audio/sfx';
 
 const root = () => document.getElementById('boot');
 const part = (cls: string) => root()?.querySelector<HTMLElement>(`.${cls}`) ?? null;
@@ -26,6 +27,8 @@ const INTRO = 'ui/loading/title-intro.webm';
 const LOOP = 'ui/loading/title-loop.webm';
 let intro: HTMLVideoElement | null = null;
 let loop: HTMLVideoElement | null = null;
+/** The entrance's sound, a file of its own because it rings on into the second clip. The app may play it at once; browsers may refuse before a tap. */
+let sound: HTMLAudioElement | null = null;
 
 export const bootOpen = (): boolean => open && !!root();
 
@@ -90,6 +93,28 @@ export function prepareTitle(): void {
   };
   intro = clip(INTRO, false);
   loop = clip(LOOP, true);
+  if (titleSoundAllowed()) { sound = new Audio('audio/title.mp3'); sound.preload = 'auto'; }
+}
+
+/** Starts the sound together with the picture. */
+function playTitleSound(video: HTMLVideoElement): void {
+  const a = sound;
+  if (!a) return;
+  a.currentTime = video.currentTime;
+  void a.play().then(() => {
+    // Starting took a moment: catch up with the picture.
+    if (!video.ended && Math.abs(a.currentTime - video.currentTime) > 0.06) a.currentTime = video.currentTime;
+  }).catch(() => { sound = null; });
+}
+
+/** Leaving the title or the app: fade away instead of cutting off. */
+function stopTitleSound(): void {
+  const a = sound;
+  sound = null;
+  if (!a || a.paused) return;
+  const t = window.setInterval(() => {
+    if (a.volume > 0.1) a.volume -= 0.1; else { a.pause(); clearInterval(t); }
+  }, 40);
 }
 
 function playTitle(el: HTMLElement): void {
@@ -106,9 +131,10 @@ function playTitle(el: HTMLElement): void {
     el.classList.remove('intro');
     void second.play().catch(() => second.remove());
   };
-  const skip = () => { if (!done) { first.remove(); title(); } };
+  const skip = () => { if (!done) { stopTitleSound(); first.remove(); title(); } };
   const late = window.setTimeout(skip, 5000); // the clip has not started: do not keep the player waiting
-  first.addEventListener('playing', () => clearTimeout(late), { once: true });
+  first.addEventListener('playing', () => { clearTimeout(late); if (open) playTitleSound(first); }, { once: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopTitleSound(); });
   first.addEventListener('ended', title, { once: true });
   first.addEventListener('error', skip, { once: true });
   void first.play().catch(skip);
@@ -121,6 +147,7 @@ export function finishBoot(): void {
   setBoot(1, 'Ready');
   clearTimeout(stall);
   open = false;
+  stopTitleSound();
   clearInterval(tipTimer);
   tipTimer = 0;
   el.classList.add('done');

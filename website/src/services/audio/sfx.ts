@@ -1,4 +1,4 @@
-/** Website sound effects (ElevenLabs). Off until the visitor turns sound on; never autoplays. */
+/** Website sound effects (ElevenLabs). Off until the visitor turns sound on. Only the title's own sound plays before that. */
 export type SfxName = 'tap' | 'region' | 'level' | 'locked' | 'panel' | 'zoom';
 const FILES: Record<SfxName, string> = {
   tap: 'audio/tap.mp3', region: 'audio/region.mp3', level: 'audio/level.mp3',
@@ -39,6 +39,9 @@ function startAmbience(): void {
   if (!ambience) { ambience = new Audio('audio/ambience.mp3'); ambience.loop = true; ambience.volume = 0.22; }
   void ambience.play().catch(() => {});
 }
+
+/** The title entrance has sound unless the player has switched sound off. */
+export const titleSoundAllowed = (): boolean => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 
 /** Called after the first user gesture so ambience can start if sound was left on. */
 export function resumeAfterGesture(): void { if (enabled) startAmbience(); }

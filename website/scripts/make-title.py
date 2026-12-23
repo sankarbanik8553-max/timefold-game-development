@@ -17,10 +17,11 @@ from scipy.interpolate import PchipInterpolator
 
 cv2.setNumThreads(1)
 SRC, OUT = sys.argv[1], sys.argv[2]
-W, H, FPS, LOOP, INTRO = 1280, 720, 30, 8.0, 2.4
+W, H, FPS, LOOP, INTRO = 1280, 720, 30, 8.0, 3.6
 INTRO_FPS = 60             # the entrance is fast: twice the pictures keep it smooth
-CUT = 1.5                 # when the flash hides the change from the generated clip to the layers
+CUT = 2.5                 # when the flash hides the change from the generated clip to the layers
 # (intro second, second in the two clips laid end to end): the glide never stops, it turns straight into the punch
+PACE = CUT / 1.5           # the moments below are on a 1.5 s clock; this stretches them to the real length
 TIMING = PchipInterpolator(*zip((0, 1.1), (.22, 1.85), (.48, 2.8), (.68, 3.6), (.84, 4.55), (1.0, 5.35), (1.14, 6.1), (1.26, 6.6), (1.5, 7.75)))
 TAU = 2 * math.pi
 rng = np.random.default_rng(7)
@@ -227,7 +228,7 @@ DIS = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST)
 def blurred(clip, k, speed):
     """Source picture k, smeared along its own motion as a camera would at this playing speed."""
     a = min(k, len(clip) - 2); g = [cv2.cvtColor(cv2.resize(clip[n], (W // 2, H // 2)), cv2.COLOR_BGR2GRAY) for n in (a, a + 1)]
-    fl = cv2.GaussianBlur(cv2.resize(DIS.calc(g[0], g[1], None), (W, H)) * 2, (0, 0), 5) * min(speed, 3.5) * .75
+    fl = cv2.GaussianBlur(cv2.resize(DIS.calc(g[0], g[1], None), (W, H)) * 2, (0, 0), 5) * min(speed, 3.5) * 1.0
     n = np.hypot(fl[..., 0], fl[..., 1]); fl *= (np.minimum(n, 46) / np.maximum(n, 1e-3))[..., None]
     f = clip[k].astype(np.float32) / 255; acc = np.zeros_like(f)
     for q in np.linspace(-.5, .5, 9): acc += cv2.remap(f, xx + fl[..., 0] * float(q), yy + fl[..., 1] * float(q), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
@@ -248,16 +249,17 @@ def intro(i, clip):
     t = i / INTRO_FPS
     s = t - CUT
     if s < 0:
-        k = min(len(clip) - 1, int(round(float(TIMING(t)) * 24)))
-        f = blurred(clip, k, float(TIMING(t, 1)) * 24 / INTRO_FPS)
+        q = t / PACE
+        k = min(len(clip) - 1, int(round(float(TIMING(q)) * 24)))
+        f = blurred(clip, k, float(TIMING(q, 1)) / PACE * 24 / INTRO_FPS)
         # Aaron rushes right up to the lens, the camera whips back for the punch and jumps in on the hit
-        z = 1 + .68 * smooth(.3, .74, t) ** 1.7 * (1 - smooth(.74, .98, t))
+        z = 1 + .68 * smooth(.3, .74, q) ** 1.7 * (1 - smooth(.74, .98, q))
         f = zoom(f, z, 600, 90)  # the face stays in view on wide phones, which crop the top
-        streaks(f, t, 640, 250, .55 * (1 - smooth(1.05, 1.2, t)))
-        h = t - 1.14
+        streaks(f, t * .75, 640, 250, .55 * (1 - smooth(1.05, 1.2, q)))
+        h = t - 1.14 * PACE
         if h > 0:
             kick = math.exp(-9 * h)
-            f = zoom(f, 1.03 + .10 * kick + .26 * smooth(1.3, CUT, t) ** 2, 790, 345)
+            f = zoom(f, 1.03 + .10 * kick + .26 * smooth(1.3 * PACE, CUT, t) ** 2, 790, 345)
             f = cv2.warpAffine(f, np.float32([[1, 0, 11 * kick * math.sin(95 * h)], [0, 1, 9 * kick * math.cos(80 * h)]]), (W, H), borderMode=cv2.BORDER_REPLICATE)
         k = smooth(CUT - .12, CUT, t)
         f += (np.exp(-(np.hypot(xx - 790, yy - 345) / (60 + 420 * k)) ** 2) * k * 1.1)[..., None] * np.array([1., .92, .66], np.float32)

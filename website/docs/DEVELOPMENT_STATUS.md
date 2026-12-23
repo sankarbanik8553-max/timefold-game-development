@@ -42,9 +42,9 @@ The user found the lobby crowded and the opening screen plain. Layout ideas come
 - **Title screen** (`#boot` in `index.html`, `services/boot/bootScreen.ts`): the key art fills the screen while the lobby loads.
   The thin gold bar follows real steps: script, save, scene, then the bytes of the character's model. Then **Tap to begin**: a tap or key opens the lobby.
   It appears once per visit; returning from a level goes straight to the lobby.
-  - **Title animation:** when the lobby is ready a 2.4 s entrance plays: Aaron flies in to the lens, breaks the Time Stone with a fist, and a ball of
+  - **Title animation:** when the lobby is ready a 3.6 s entrance plays: Aaron flies in to the lens, breaks the Time Stone with a fist, and a ball of
     light bursts into the key art. A second clip then loops there with "Tap to begin", Aaron and the stones floating. A tap at any time opens the lobby.
-    The clips are silent. If they cannot play, or reduced motion is on, the key art shows instead (its layers drift unless motion is reduced).
+    Its sound (fly-in, punch, burst, music hit) starts with it unless sound was switched off; browsers may keep it silent before the first tap, the Android app may not. If they cannot play, or reduced motion is on, the key art shows instead (its layers drift unless motion is reduced).
   - It never traps the player: after 20 s without progress the lobby opens anyway, and missing scripts give a message with Try again.
   - There is no account and no log-in.
 - **Lobby** (`LobbyPage.tsx`, `lobby/LobbyStage.ts`): one character in full view on a painted plaza. Player card top left, small system buttons top right,

@@ -80,6 +80,10 @@ try {
       if (b) new MutationObserver(() => window.__bar.push(Number(b.getAttribute('aria-valuenow')))).observe(b, { attributes: true });
     });
   });
+  await page.addInitScript(() => { // what the title sound does, and how far it is from the picture
+    const play = HTMLAudioElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { if (this.tagName === 'AUDIO') (window.__sounds ??= []).push(this); return play.call(this); };
+  });
   await page.goto(BASE);
   check('while loading, the title picture is up', await page.isVisible('.bt-hero') && await page.isVisible('.bt-bar'));
   await page.waitForSelector('#boot.ready', { timeout: 90000 });
@@ -92,7 +96,12 @@ try {
   })).catch((e) => ({ err: String(e) }));
   const burst = await runs('#boot.intro .bt-video.on');
   await page.screenshot({ path: `${SHOTS}/18a-title-intro.png` });
-  check('the intro comes first, 2.4 seconds long: plays once, silent', burst.file === 'title-intro.webm' && burst.moves && Math.abs(burst.secs - 2.4) < 0.1 && burst.w === 1280 && burst.muted && !burst.loop, JSON.stringify(burst));
+  check('the intro comes first, 3.6 seconds long: plays once', burst.file === 'title-intro.webm' && burst.moves && Math.abs(burst.secs - 3.6) < 0.1 && burst.w === 1280 && burst.muted && !burst.loop, JSON.stringify(burst));
+  const snd = await page.evaluate(() => {
+    const a = window.__sounds?.[0], v = document.querySelector('.bt-video');
+    return { n: window.__sounds?.length, file: a?.currentSrc.split('/').pop(), on: a && !a.paused, secs: a?.duration, apart: a && !v.ended ? +(a.currentTime - v.currentTime).toFixed(2) : null };
+  });
+  check('the entrance has its sound, in step with the picture', snd.n === 1 && snd.file === 'title.mp3' && snd.on && snd.secs > 6 && (snd.apart === null || Math.abs(snd.apart) < 0.25), JSON.stringify(snd));
   await page.waitForSelector('#boot:not(.intro)', { timeout: 40000 });
   await page.waitForTimeout(1500);
   const idle = await runs('.bt-video.on:last-of-type');
@@ -101,6 +110,8 @@ try {
   check('title picture is moving', !t1.equals(t2));
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.getElementById('boot').hidden, null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  check('the title sound stops when the lobby opens', await page.evaluate(() => window.__sounds[0].paused));
   check('a key (or tap) opens the lobby', await page.evaluate(() => document.getElementById('boot').hidden));
 
   // Home is the Chrono Sanctum lobby: one character in full view and the controls along the edges.

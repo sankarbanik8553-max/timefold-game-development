@@ -64,7 +64,7 @@ export function SettingsPage() {
           <span className="set-label">Website sounds and voices</span>
           <Seg name="sound" value={sound ? 'on' : 'off'} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
             onChange={(v) => { setSound(v === 'on'); if (v === 'on') play('tap'); }} />
-          <p className="muted">Menu sounds and character voice lines on this website. Off by default.</p>
+          <p className="muted">Menu sounds and character voice lines on this website. Off by default; the title sound plays unless you press Off.</p>
         </div>
       </section>
 

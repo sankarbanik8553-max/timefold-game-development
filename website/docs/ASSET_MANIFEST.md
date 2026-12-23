@@ -73,15 +73,18 @@ Same flow, one sheet: `gpt-image-2`, generation `L6awhPsNmFhPVSMKxHfE`, 185 cred
 `public/ui/menu/{missions,star,star-explorer,star-unbroken,star-racer,rank,rank-top}.webp` and `game/public/ui/star.webp`.
 
 ## Title animation and the furnished lobby (2026-12-23)
-ElevenLabs flow `Nn8sL3gJIZ56SCx1Athn`, 4,327 credits charged in all (with the connector's 50% launch discount). All 1280×720.
+ElevenLabs flow `Nn8sL3gJIZ56SCx1Athn`, 4,327 credits charged in all for pictures and clips (with the connector's 50% launch discount). All 1280×720.
 The key art and the first lobby picture were the references.
 | File | Made from | Credits |
 |---|---|---|
 | `public/ui/lobby-bg.webp` | `gpt-image-2.5-sunburst`, generation `lTZUpf1Agao280bonwQW` | 216 |
-| `public/ui/loading/title-intro.webm` (2.4 s, 60 pictures a second, plays once) | two `veo-3.1-lite` clips: Aaron glides in `y9VLKVgcb6SzHvtMBvZE` and breaks the Time Stone `hchvEoIOtehSWHYfJVcM` | 364 + 364 |
+| `public/ui/loading/title-intro.webm` (3.6 s, 60 pictures a second, plays once) | two `veo-3.1-lite` clips: Aaron glides in `y9VLKVgcb6SzHvtMBvZE` and breaks the Time Stone `hchvEoIOtehSWHYfJVcM` | 364 + 364 |
 | – their first, middle and last pictures (not shipped) | `gpt-image-2.5-sunburst`: `BupsWdz1KRNgRj7IMW7I`, `UIZPbICuzilCVB8P7gJt`, `70lae6H1NGLWeNgZhTTd` | 216 + 216 + 338 |
 | `public/ui/loading/title-loop.webm` (8 s, loops) | no video model: `title-hero`, stones cut from the key art and a background without them (`gpt-image-2.5-sunburst`, `HC4r7B07Yvd9Y4jw1Cmp`), each floating on its own | 216 |
 | not used: Time Stone picture and three earlier clips | `o12OiOYvqtTPGoWmUdnC`, `OkOL9StzgWleel90hlEX`, `VInpLKT1BIhowyQ8BL5w`, `NWArJrMONuWQEa791Qo7` | 216 + 3 × 727 |
 
 `scripts/make-title.py` builds both clips (VP9, no sound). It speeds the generated clips up with motion blur and draws the speed streaks, the ball
 of light, the glass shards and all the floating in code. Speed and timing were measured from the user's Free Fire video; none of its pictures are used.
+
+Title sound `public/audio/title.mp3` (7 s): `eleven_text_to_sound_v3`, 12 takes, 96 credits; mixed by `scripts/make-title-sound.sh` from
+fly0 `UrBfLLH0FGgAP2IBQCoY`, fly1 `adsBujc5Dn24XQiUzheO`, fly2 `nrQubqZ97oLnTqrZsfZd`, hit1 `MqEU86mBtZXmMgUmHCuz`, hit2 `reG2iqTCcEVg6umE4CTM`, music `XvAGxxzlbtvE4ojuX55o`.
