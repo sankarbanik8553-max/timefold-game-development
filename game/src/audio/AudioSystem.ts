@@ -135,6 +135,12 @@ export class AudioSystem {
 
   constructor(private baseUrl: string = import.meta.env?.BASE_URL ?? './') {}
 
+  /** Silence everything while the game is hidden; carry on when it returns. */
+  setSuspended(hidden: boolean): void {
+    if (!this.ctx) return;
+    void (hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
+  }
+
   /** Must be called from a user gesture (browser autoplay policy). */
   unlock(): void {
     if (this.ctx) {

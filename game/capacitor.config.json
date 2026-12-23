@@ -1,0 +1,7 @@
+{
+  "appId": "com.timefold.game",
+  "appName": "TIMEFOLD",
+  "webDir": "dist",
+  "backgroundColor": "#071226",
+  "android": { "allowMixedContent": false }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TIMEFOLD</string>
+    <string name="title_activity_main">TIMEFOLD</string>
+    <string name="package_name">com.timefold.game</string>
+    <string name="custom_url_scheme">com.timefold.game</string>
+</resources>

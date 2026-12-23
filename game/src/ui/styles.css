@@ -71,13 +71,9 @@ button { font: inherit; color: inherit; }
 .ls-gem { position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg);
   border: 1.5px solid var(--gold); background: #0b1330; box-shadow: 0 0 8px rgba(255, 200, 100, 0.6); }
 
-/* logo + subtitle */
+/* logo (its tagline is part of the picture) */
 .ls-brand { position: absolute; left: 50%; top: calc(3.5vh + var(--safe-t)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
-.ls-logo { width: clamp(220px, 34vw, 540px); max-height: 26vh; object-fit: contain; filter: drop-shadow(0 0 22px rgba(34, 211, 238, 0.35)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
-.ls-sub { margin: 0.4vh 0 0; display: flex; align-items: center; gap: 12px; font-family: var(--display); font-weight: 600; white-space: nowrap;
-  font-size: clamp(11px, 1.55vw, 22px); letter-spacing: 0.24em; color: #f4f0e2; text-shadow: 0 0 10px rgba(0, 0, 0, 0.9), 0 0 18px rgba(34, 211, 238, 0.35); }
-.ls-rule { width: clamp(18px, 3vw, 46px); height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
-.ls-rule:last-child { transform: scaleX(-1); }
+.ls-logo { width: auto; height: 46vh; object-fit: contain; filter: drop-shadow(0 0 22px rgba(34, 211, 238, 0.35)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
 
 /* tip panel */
 .ls-tip { position: absolute; left: 39%; right: 7%; bottom: calc(22vh + var(--safe-b)); display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 0 clamp(8px, 1.4vw, 18px);
@@ -142,7 +138,7 @@ button { font: inherit; color: inherit; }
 
 /* small landscape phones: smaller logo, tip spans more width */
 @media (max-height: 480px) {
-  .ls-logo { width: clamp(180px, 27vw, 300px); max-height: 30vh; }
+  .ls-logo { height: 42vh; }
   .ls-tip { left: 30%; right: 4%; bottom: calc(21vh + var(--safe-b)); }
   .ls-tip { padding-bottom: 20px; }
   .ls-tip-text { font-size: 12px; min-height: 2.6em; }
@@ -242,20 +238,19 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 .menu { background: linear-gradient(90deg, rgba(4,10,24,0.85) 0%, rgba(4,10,24,0.35) 45%, rgba(4,10,24,0) 70%); justify-content: flex-start; }
 .menu-inner { margin-left: max(5vw, calc(20px + var(--safe-l))); width: min(340px, 80vw); overflow: visible; }
 .logo { margin-bottom: 18px; position: relative; }
-.logo h1 { margin: 0; font-family: var(--display); font-size: clamp(34px, 5.2vw, 60px); letter-spacing: 0.1em; font-weight: 700; white-space: nowrap; width: max-content;
-  background: linear-gradient(180deg, #f2feff 0%, #7fe9ff 50%, #1f9cc0 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 16px rgba(34,211,238,0.5)); }
-.logo-sub { font-family: var(--display); color: var(--gold); letter-spacing: 0.32em; font-size: clamp(10px, 1.6vw, 13px); margin-top: -4px; }
-.logo-glyph { position: absolute; left: -14px; top: -18px; width: 110px; height: 110px; border-radius: 50%; border: 2px solid rgba(212,166,64,0.35);
-  box-shadow: 0 0 30px rgba(34,211,238,0.2), inset 0 0 20px rgba(34,211,238,0.15); animation: spin 30s linear infinite; z-index: -1; }
-.logo-glyph::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 1px dashed rgba(34,211,238,0.4); }
-@keyframes spin { to { transform: rotate(360deg); } }
+.logo h1 { margin: 0; line-height: 0; }
+.logo img { width: auto; height: clamp(150px, 34vh, 300px); filter: drop-shadow(0 6px 18px rgba(0,0,0,0.55)); }
 .menu-buttons .btn { text-align: left; padding-left: 22px; }
 .menu-foot { color: var(--muted); font-size: 11px; margin-top: 12px; opacity: 0.8; }
 .menu-alt .btn { text-align: left; padding-left: 22px; font-size: 14px; border-style: dashed; }
 .menu-alt .btn-trials { border-color: rgba(176,123,255,0.7); background: linear-gradient(90deg, rgba(63,163,77,0.25), rgba(123,63,228,0.25), rgba(224,138,30,0.25)); }
 .menu-note { font-size: 11px; color: var(--muted); max-width: 320px; margin: 4px 0 0; }
-@media (max-height: 420px) { .logo { margin-bottom: 6px; } .menu-buttons .btn { padding: 8px 18px; margin: 5px 0; font-size: 14px; } .logo-glyph { display: none; } }
+@media (max-height: 520px) { /* phones: the logo stands beside the buttons instead of above them */
+  .menu-inner { position: relative; }
+  .logo { position: absolute; left: calc(100% + 24px); top: 50%; transform: translateY(-50%); margin: 0; }
+  .logo img { height: min(64vh, calc(100vw - 340px - 5vw - 44px - var(--safe-l) - var(--safe-r))); }
+}
+@media (max-height: 420px) { .menu-buttons .btn { padding: 8px 18px; margin: 5px 0; font-size: 14px; } }
 
 .settings { text-align: left; }
 .settings label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin: 10px 0; }
@@ -312,7 +307,6 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 @keyframes deny { 0%, 100% { box-shadow: none; } 40% { box-shadow: inset 0 0 80px rgba(255, 60, 80, 0.45); } }
 .reduce-motion .fx-ring.play { animation-duration: 0.01s; }
 .reduce-motion .fx-flash.play { animation: none; }
-.reduce-motion .logo-glyph { animation: none; }
 
 /* ---------------------------------------------------------------- Echo Sight FX */
 .echo-layer { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }

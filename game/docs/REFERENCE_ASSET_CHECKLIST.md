@@ -36,6 +36,6 @@ What the reference image calls for vs. what exists. **No asset below is claimed 
 ## Store / publishing
 | Asset | Gap |
 |---|---|
-| Android adaptive icon, splash | ❌ |
+| Android adaptive icon, splash | ✅ from the permanent logo |
 | itch.io cover (630×500), screenshots | screenshots exist in `docs/screenshots/` (headless renders) |
 | Google Play feature graphic (1024×500) | ❌ |

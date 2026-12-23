@@ -166,9 +166,7 @@ export class UI {
       <div class="menu-bg"></div>
       <div class="menu-inner">
         <div class="logo">
-          <div class="logo-glyph"></div>
-          <h1>TIMEFOLD</h1>
-          <div class="logo-sub">THE WORLD THAT CHANGES</div>
+          <h1><img src="./ui/loading/timefold-logo.webp" alt="TIMEFOLD — The World That Changes" width="760" height="760" /></h1>
         </div>
         <nav class="menu-buttons">
           <button data-m="new" class="btn btn-primary">New Game</button>
@@ -437,6 +435,16 @@ export class UI {
   }
   isOverlayOpen(): boolean {
     return [this.pause, this.settingsPanel, this.charSelect, this.complete, this.credits, this.chapters].some((o) => !o.classList.contains('hidden'));
+  }
+  /** Android Back: press the close button of the panel on top. False if no such panel is open. */
+  closeTopPanel(): boolean {
+    for (const panel of [this.settingsPanel, this.credits, this.chapters, this.charSelect, this.complete]) {
+      if (panel.classList.contains('hidden')) continue;
+      const close = panel.querySelector<HTMLButtonElement>('[data-s="close"], [data-c="close"], [data-x="close"], [data-x="go"]');
+      close?.click();
+      return close !== null;
+    }
+    return false;
   }
   isCharSelectOpen(): boolean {
     return !this.charSelect.classList.contains('hidden');

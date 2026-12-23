@@ -288,6 +288,7 @@ export class Game {
         this.hiddenAt = performance.now();
         if (this.state === 'playing') this.setPaused(true);
       }
+      this.audio.setSuspended(document.hidden); // no music from a hidden tab or a backgrounded app
     });
     // first user gesture unlocks audio (autoplay policy)
     const unlock = () => {
@@ -467,6 +468,18 @@ export class Game {
     }
     this.onNavigate?.(level === null ? 'Returning to Chapter 1…' : level === 'trials' ? 'Opening the Waystone Trials…' : `Opening Level ${level}…`);
     location.href = u.toString();
+  }
+
+  /**
+   * Android Back button: close the open panel, else pause / resume.
+   * False on the main menu, where the app itself should step back.
+   */
+  handleBack(): boolean {
+    if (this.ui.closeTopPanel()) return true;
+    if (this.state === 'playing') this.setPaused(true);
+    else if (this.state === 'paused') this.setPaused(false);
+    else return false;
+    return true;
   }
 
   private setPaused(p: boolean): void {

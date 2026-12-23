@@ -1,5 +1,15 @@
 # Development Status
 
+## Android app and permanent logo (2026-12-23, user request)
+✅ The game builds as an Android app with Capacitor 8 (`android/`, app id `com.timefold.game`, Android 7.0+).
+Build it with `npm run android:apk`; see `PUBLISHING_GUIDE.md`.
+- Landscape only, full screen under the camera cut-out, screen stays on during play.
+- The phone's Back button closes the open panel, else pauses or resumes; on the main menu it leaves the app.
+- Sound stops while the app (or the browser tab) is hidden, and returns with it.
+- **Permanent logo**: the owner's image is the app icon, splash screen and browser icon. The loading screen and menu
+  use the same emblem in the forest style, made with ForgeGUI. On phones the menu logo stands beside the buttons.
+- Not done: a release-signed build for Google Play, and any test on a real phone. The website still has its old logo.
+
 ## Clear-view HUD (2026-12-23, user request with a Free Fire reference screenshot)
 ✅ During play nothing solid covers the game any more:
 - The character, era, echo, objective, vitality and encounter panels, and the interact prompt, are frosted glass:
@@ -100,8 +110,8 @@ Screenshots: `docs/screenshots/20-loading-desktop.png`, `21-loading-phone.png`. 
 ✅ In portrait a full-screen "Turn your device sideways" panel covers the game and takes every touch; play
 pauses when the screen turns upright (or a level starts upright) and the Pause menu waits for Resume once it is
 sideways again. Fullscreen still asks the browser to lock landscape. Tests: unit 205/205 · smoke 42/42 ·
-touch 27/27 (4 new portrait checks; emulated, no real device). No Android project exists here yet, so no
-native orientation lock is set — add `android:screenOrientation="sensorLandscape"` when it is generated.
+touch 27/27 (4 new portrait checks; emulated, no real device). The Android app (added
+2026-12-23) locks landscape natively.
 
 _Last updated: 2026-12-17 — Milestone 4: Chapter 1 (The Ancient Forest, Levels 1–4) playable from New Game to the chapter ending._
 
@@ -235,7 +245,7 @@ crystal standing right behind him) is fixed.
 - 6 of 20 levels built. Chapters 3–8 (Levels 7–20) are next, one chapter at a time.
 
 ## Not done / not claimed
-- No APK or AAB has been built. Capacitor is not initialised; the Android SDK is not installed here.
+- A debug APK builds (2026-12-23). No release-signed APK or AAB yet: that needs a private key owned by the project owner.
 - No physical Android testing.
 - Not publish-ready: procedural placeholder art, AI audio not yet listening-checked, 6 of 20 levels built; no ruins-specific music or water ambience yet.
 - Chapters 1–2 have not been play-tested by a person; level timing and difficulty are untuned.
@@ -243,7 +253,6 @@ crystal standing right behind him) is fixed.
 
 ## Next
 Per spec §23 the next milestone is the world beyond Chapter 1 (Sunken Ruins, Levels 5–6, Kael). Before that,
-worth doing: a person playing Chapter 1 end to end on a phone; a badge gallery / world map; the Capacitor
-Android project + debug APK on a machine with the Android SDK; bundle size (separate WASM).
+worth doing: a person playing Chapter 1 end to end on a phone; a badge gallery / world map; bundle size (separate WASM).
 
-**Update:** Optional sculpted (Meshy) character models with idle/walk/run/jump animation, toggled in Settings → Characters (the box style stays the default). All characters are drawn 1.2× larger. Not tested on a phone; no APK or AAB built.
+**Update:** Optional sculpted (Meshy) character models with idle/walk/run/jump animation, toggled in Settings → Characters (the box style stays the default). All characters are drawn 1.2× larger. Not tested on a phone.

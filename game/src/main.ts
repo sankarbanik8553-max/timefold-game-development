@@ -1,3 +1,4 @@
+import { bindAndroidBack, isNativeApp } from './platform/native';
 import './ui/styles.css';
 import { Game, INIT_STEPS, sessionCharacterStyle, type InitStep } from './core/Game';
 import { LoadProgress } from './core/LoadProgress';
@@ -117,6 +118,7 @@ async function boot(): Promise<void> {
 
   game.onNavigate = (label) => screenUi.showLeaving(label);
   game.start();
+  bindAndroidBack(() => game.handleBack());
   booted = true;
   // let the first frame draw under the screen, then reveal it
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -125,7 +127,7 @@ async function boot(): Promise<void> {
 
 // Fullscreen toggle (itch.io + mobile browsers). Capacitor runs fullscreen natively.
 const fsBtn = document.getElementById('fullscreen-btn')!;
-if (!document.fullscreenEnabled) fsBtn.remove();
+if (!document.fullscreenEnabled || isNativeApp()) fsBtn.remove();
 fsBtn.addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
