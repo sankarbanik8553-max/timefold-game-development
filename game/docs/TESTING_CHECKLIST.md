@@ -4,7 +4,18 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest run — 2026-12-23, new loading screen and lobby (executed here)
+## Latest full run — 2026-12-23, Past Self, stars and Missions (all executed here, on the code of commit `cd9fccb`)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 374 / 374 (13 new) |
+| `smoke:pastself` (new) | ✅ 15/15. The test helper moves the player between places, so its times are not real play times |
+| smoke 42 · touch 27 · screens 16 · loading 25 · campaign 27 · trials 27 | ✅ all passed |
+| combat 25 · combat2 14 · guardian 16 · canyons 24 · advanced 22 · sculpted 12 | ✅ all passed |
+| Website | ✅ 61 / 61 unit, 140 / 140 end-to-end |
+| Android APK | ✅ built, signature verified (debug) · ❌ not run on a real phone |
+
+## Earlier run — 2026-12-23, new loading screen and lobby
 
 | Check | Result |
 |---|---|
