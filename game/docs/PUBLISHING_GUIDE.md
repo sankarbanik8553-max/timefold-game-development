@@ -19,7 +19,7 @@ npm ci
 npm run android:apk    # → android/app/build/outputs/apk/debug/app-debug.apk
 ```
 - Run `npm run android:sync` after any game change if you build from Android Studio instead.
-- `npm run logo` regenerates every logo and icon size (app, game and website) from `branding/timefold-logo-ingame.png` (needs Python + Pillow).
+- `npm run logo` regenerates every logo and icon size (app, game and website) from `branding/logo-hero.jpg` and `branding/logo-wordmark.png` (needs Python, Pillow and numpy).
 - **Installing a test build**: copy the APK to the phone, open it, and allow installs from that app when asked.
 - **Test builds are signed with a debug key made on the build machine.** An APK built on a different machine has a
   different key, so Android refuses it as an update: the old app must be uninstalled first, which deletes its saves.

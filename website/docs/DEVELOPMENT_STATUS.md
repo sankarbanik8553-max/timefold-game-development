@@ -8,6 +8,12 @@
 | 4 | Editing, export/import, mobile polish | Not started |
 | 5 | Connect to the game | ✅ Play Game / Play Level open the game at the chosen level |
 
+## Every page on one screen (2026-12-23, user request)
+✅ Held sideways and on computers, the map, chapters, characters, missions, profile and settings pages are exactly as tall as the screen: no page scrolling (checked at 800×360, 667×375, 1366×768 and 1920×1080). Upright phones keep stacked, scrolling pages.
+- A slim bar holds the logo, page name, map button, full screen, sound and a close button. `src/styles/fit.css` has all the rules.
+- On phones Settings has tabs, a level's facts are split into Mission and Details, and Recruit is a tab on the character page.
+- Long texts (a character's story, voice lines) scroll inside their own panel. The far-out phone map hides levels that are not built; zoom in or tap a region to see them.
+
 ## Missions page (2026-12-23)
 ✅ `#/missions`, first in the lobby menu: rank, stars and best time per level, and a button to play each open level from its start.
 The profile shows rank and stars; Settings can turn Past Self off. All read from the game's save. The game side is in
@@ -32,8 +38,8 @@ ElevenLabs art and sound, code animations respecting reduced motion, tests and d
 ## In the Android app (2026-12-23)
 The Android app (`game/android`) opens on this lobby. `npm run build:app` copies the game build in and builds the site.
 Inside the app the full-screen controls are hidden, Back closes a panel or returns to the lobby, and controls keep clear
-of the camera cut-out. The corner logo is now the round TIMEFOLD emblem (`public/ui/timefold-emblem.webp`, made by
-`game/scripts/make-logo.py`); the older wordmark file is kept but unused. Phones up to 760 px wide held sideways now
+of the camera cut-out. The corner logo is the TIMEFOLD badge (`public/ui/timefold-emblem.webp`, made by
+`game/scripts/make-logo.py`). Phones up to 760 px wide held sideways now
 get the sideways lobby layout instead of the upright one.
 
 ## Lobby, title screen and profile (2026-12-23, user request with a Free Fire video)

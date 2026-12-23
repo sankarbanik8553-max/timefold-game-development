@@ -180,7 +180,7 @@ export class UI {
       <div class="menu-bg"></div>
       <div class="menu-inner">
         <div class="logo">
-          <h1><img src="./ui/loading/timefold-logo.webp" alt="TIMEFOLD — The World That Changes" width="760" height="760" /></h1>
+          <h1><img src="./ui/loading/timefold-logo.webp" alt="TIMEFOLD" width="900" height="196" /></h1>
         </div>
         <nav class="menu-buttons">
           <button data-m="new" class="btn btn-primary">New Game</button>

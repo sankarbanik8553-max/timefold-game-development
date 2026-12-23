@@ -7,8 +7,13 @@
 - Not lost: puzzles, finds, stars, finished levels, characters. Dropped: best times and Past Self runs, because the levels are longer now.
 - Not done: a person has not judged the difficulty; it was tuned with a simulated player.
 
+## Adventure and battle music, new logo (2026-12-23, user request)
+✅ Levels play a rhythmic adventure track; when a fight begins it fades into a battle track and back about a second after the last enemy falls. If the battle file is missing, the adventure music simply plays on.
+✅ New logo: a realistic Aaron with TIMEFOLD in heavy white letters and a broken clock for the O. It is the app icon, splash, browser and store icon and the lobby badge; the title, loading and menu screens show the lettering alone because Aaron is already on them.
+- The tracks were chosen by measuring them; nobody has listened to them here.
+
 ## New music (2026-12-23, user request)
-✅ The lobby and the levels have their own calm music, generated with ElevenLabs for this project. The old, heavier theme is gone.
+✅ The lobby has its own calm music (the levels had one too until the adventure and battle tracks above), generated with ElevenLabs for this project. The old, heavier theme is gone.
 - The lobby's music starts after the title screen and is on by default; Settings has the switch and the volume.
 - Epidemic Sound was not used: its usual licence does not cover putting a track inside a game that others download.
 - Not done: nobody has listened to it here. It was chosen by measuring loudness and bass.

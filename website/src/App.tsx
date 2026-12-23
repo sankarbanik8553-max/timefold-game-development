@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { NavBar } from './components/navigation/NavBar';
-import { MiniMap } from './components/navigation/MiniMap';
 import { MapPage } from './pages/MapPage';
 import { ChaptersPage } from './pages/ChaptersPage';
 import { ComingSoonPage } from './pages/ComingSoonPage';
@@ -38,8 +37,6 @@ export function App() {
       {route.page === 'missions' && <MissionsPage />}
       {route.page === 'characters' && <CharacterScreen id={route.id} />}
       {(route.page === 'progress' || route.page === 'lore' || route.page === 'archives') && <ComingSoonPage page={route.page} />}
-      {route.page !== 'lobby' && route.page !== 'profile' && route.page !== 'missions' && <MiniMap route={route} />}
-      {route.page !== 'lobby' && <footer className="foot">TIMEFOLD website · Map art, portraits, icons and voices by ElevenLabs, 3D characters by Meshy (AI-generated) · Progress comes from the game's save in this browser</footer>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { levelByNumber, levelsOfRegion, NOT_DESIGNED } from '../../data/levels';
+import { LEVELS, levelByNumber, levelsOfRegion, NOT_DESIGNED } from '../../data/levels';
 import { regionById, regionOfLevel, STATUS_LABEL, REGIONS, TOTAL_LEVELS } from '../../data/regions';
 import { markerState, STATE_LABEL } from '../../services/progression/levelState';
 import type { Maybe } from '../../data/types';
@@ -11,7 +11,7 @@ const levelIdOf = (n: number) => BUILT_GAME_LEVELS.find((d) => d.number === n)?.
 import { launchGame, LAUNCH_ERROR } from '../../services/game/launcher';
 import { PlayIcon } from '../navigation/icons';
 import { play } from '../../services/audio/sfx';
-import { BackIcon } from '../navigation/icons';
+import { BackIcon, CheckIcon, LockIcon } from '../navigation/icons';
 import { RegionEmblem } from '../regions/RegionEmblem';
 import { iconSrc, ENGINE_EMBLEM, type IconName } from '../../data/ui';
 
@@ -39,6 +39,7 @@ function Fact({ icon, label, children }: { icon: IconName; label: string; childr
 export function InfoPanel({ region, level, onSelectLevel, onSelectRegion, onBack }: Props) {
   const { view } = useGameSave();
   const progress = { completed: view.completedLevels };
+  const [more, setMore] = useState(false);
   const [launchMsg, setLaunchMsg] = useState<string | null>(null);
   if (level !== undefined) {
     const l = levelByNumber(level);
@@ -57,15 +58,22 @@ export function InfoPanel({ region, level, onSelectLevel, onSelectRegion, onBack
           </div>
           <h2>Level {l.number}{l.name ? ` · ${l.name}` : ''}</h2>
           <div className="rule" aria-hidden="true" />
+          <div className="tabs" role="group" aria-label="Level information">
+            <button type="button" className={more ? '' : 'active'} aria-pressed={!more} onClick={() => { play('tap'); setMore(false); }}>Mission</button>
+            <button type="button" className={more ? 'active' : ''} aria-pressed={more} data-testid="level-more" onClick={() => { play('tap'); setMore(true); }}>Details</button>
+          </div>
+          <div hidden={more}>
           <p className="desc">{show(l.description)}</p>
           <dl className="facts">
-            <Fact icon="region" label="Region">{r.number} · {r.name}</Fact>
             <Fact icon="objective" label="Main objective">{show(l.objective)}</Fact>
+            <Fact icon="completion" label="Completion">{!l.developed ? 'Not built yet' : view.completedLevels.includes(l.number) ? 'Completed in your saved game' : view.exists ? 'Not completed yet' : 'No saved game in this browser yet'}</Fact>
+          </dl>
+          </div>
+          <dl className="facts" hidden={!more}>
             <Fact icon="puzzle" label="Puzzle category">{show(l.puzzleCategory)}</Fact>
             <Fact icon="abilities" label="Abilities">{list(l.abilities)}</Fact>
             <Fact icon="collectibles" label="Collectibles">{list(l.collectibles)}</Fact>
             <Fact icon="rewards" label="Rewards">{list(l.rewards)}</Fact>
-            <Fact icon="completion" label="Completion">{!l.developed ? 'Not built yet' : view.completedLevels.includes(l.number) ? 'Completed in your saved game' : view.exists ? 'Not completed yet' : 'No saved game in this browser yet'}</Fact>
           </dl>
           {!l.developed && <p className="note">This level is planned but not built yet, so it can't be played.</p>}
           {l.developed && (canPlayLevel(l.number, view)
@@ -118,21 +126,37 @@ export function InfoPanel({ region, level, onSelectLevel, onSelectRegion, onBack
     );
   }
 
-  const built = REGIONS.reduce((n, r) => n + levelsOfRegion(r.id).filter((l) => l.developed).length, 0);
+  const built = LEVELS.filter((l) => l.developed).length;
+  const done = view.completedLevels.length;
   return (
     <section className="info frame intro" aria-label="World overview" data-panel="world">
       <div className="info-main">
         <h2><img className="h-emblem" src={ENGINE_EMBLEM} alt="" width={44} height={44} /> The world of TIMEFOLD</h2>
-        <div className="rule" aria-hidden="true" />
-        <p className="desc">Eight regions and {TOTAL_LEVELS} levels, from the Ancient Forest to the Final Timeline. {built} levels are built so far; the rest are planned.
-          Tap a region to learn about it, or a numbered marker to see a level.</p>
-        <div className="region-quick">
-          {REGIONS.map((r) => (
-            <button key={r.id} type="button" onClick={() => onSelectRegion(r.id)} style={{ ['--accent' as string]: r.accent }}>
-              <RegionEmblem region={r} size={34} />{r.name}
-            </button>
-          ))}
-        </div>
+        <div className="stat"><span>Levels completed</span><strong>{done} of {built}</strong></div>
+        <div className="bar" aria-hidden="true"><i style={{ width: `${(done / built) * 100}%` }} /></div>
+        <div className="stat"><span>Levels built so far</span><strong data-testid="built-count">{built} of {TOTAL_LEVELS}</strong></div>
+        <ul className="region-list" aria-label="Regions">
+          {REGIONS.map((r) => {
+            const lv = levelsOfRegion(r.id);
+            const b = lv.filter((l) => l.developed).length;
+            return (
+              <li key={r.id}>
+                <button type="button" onClick={() => onSelectRegion(r.id)} style={{ ['--accent' as string]: r.accent }}>
+                  <RegionEmblem region={r} size={32} />
+                  <span className="rl-name">{r.name}</span>
+                  <span className="rl-range">Lv. {r.firstLevel}–{r.lastLevel}</span>
+                  <span className="rl-built" title={`${b} of ${lv.length} levels built`}>{b === lv.length ? <CheckIcon /> : <LockIcon />}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <ul className="legend" aria-label="Legend">
+          <li><span className="lm-demo state-completed">✓</span> Completed</li>
+          <li><span className="lm-demo state-current">1</span> Next</li>
+          <li><span className="lm-demo state-locked"><LockIcon /></span> Locked</li>
+          <li><span className="lm-demo state-planned">20</span> Planned</li>
+        </ul>
       </div>
     </section>
   );

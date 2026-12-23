@@ -7,6 +7,7 @@ import { bindReturn, prepareTitle, setBoot, STAGE, startTips } from './services/
 import './styles/global.css';
 import './styles/characters.css';
 import './styles/lobby.css';
+import './styles/fit.css';
 
 if (isNativeApp()) document.documentElement.classList.add('native-app');
 bindAndroidBack();

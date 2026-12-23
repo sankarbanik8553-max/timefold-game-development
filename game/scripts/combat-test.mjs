@@ -108,12 +108,16 @@ try {
   check('Level 3: combat enabled, vitality HUD shows 5 pips', c.enabled && c.hp === 5 && pips === 5, `hp ${c.hp}, pips ${pips}`);
   check('Level 3: no enemies before the root yard', c.enemies.length === 0 && c.encounters[0]?.state === 'armed', JSON.stringify(c.encounters));
 
+  const battle = () => page.evaluate(() => window.__timefold.audio().battle);
+  check('The battle music is loaded but silent before a fight', await h.until(async () => (await battle()) === 'ready', 15000) === true);
+
   // mid-level waystone (cp-door) so a knock-down respawns close by, then step into the yard
   await h.tf('teleport(54.4, 1)');
   await h.sleep(500);
   await h.tf('teleport(65.2, 1)');
   const warned = await h.until(async () => (await h.combat()).encounters[0]?.state === 'active', 8000);
   check('Entering the root yard starts the encounter', Boolean(warned));
+  check('The battle music plays during the fight', await h.until(async () => (await battle()) === 'playing', 3000) === true);
   const seal = () => h.tf("mech().doors['seal:l3-root-yard']");
   check('The way on is sealed while they stand', (await seal()) === false);
   const banner = await h.until(async () => (await h.combat()).banner, 6000);
@@ -180,6 +184,7 @@ try {
   c = await h.combat();
   check('Real F presses defeat both Shadowlings and clear the encounter', cleared, `state ${c.encounters[0].state}, swings ${c.swings}, knock-downs ${knockedDown}`);
   check('Winning opens the seal', await h.until(seal, 4000) === true);
+  check('…and gives way to the adventure music once it is won', await h.until(async () => (await battle()) === 'ready', 4000) === true);
   const clearBanner = await h.until(async () => /cleared/.test((await h.combat()).banner) ? (await h.combat()).banner : null, 5000);
   check('The banner reports the encounter cleared', Boolean(clearBanner), clearBanner ?? '');
   await h.shot('enemy-m1-03-cleared');

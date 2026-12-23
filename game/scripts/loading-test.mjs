@@ -41,7 +41,7 @@ async function openHeld(ctxOpts, url, { failAmbience = false } = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   let release;
   const held = new Promise((r) => (release = r));
-  await page.route('**/audio/music/explore-theme.mp3', async (route) => { await held; await route.continue(); });
+  await page.route('**/audio/music/adventure-theme.mp3', async (route) => { await held; await route.continue(); });
   if (failAmbience) await page.route('**/audio/ambience/forest-loop.mp3', (route) => route.fulfill({ status: 404, body: 'gone' }));
   await page.goto(url, { waitUntil: 'commit' });
   return { ctx, page, errors, release };

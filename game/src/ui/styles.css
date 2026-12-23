@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; }
 @keyframes ls-mote { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 0.9; } 80% { opacity: 0.6; } 100% { transform: translate(4vw, -85vh); opacity: 0; } }
 .ls-vignette { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(180deg, rgba(4, 8, 24, 0.25), transparent 25%, transparent 60%, rgba(4, 7, 20, 0.88)); }
-.ls-logo { position: absolute; top: calc(14px + var(--safe-t)); right: calc(20px + var(--safe-r)); width: clamp(84px, 26vh, 300px); height: auto; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55)); }
+.ls-logo { position: absolute; top: calc(14px + var(--safe-t)); right: calc(20px + var(--safe-r)); width: clamp(170px, 52vh, 420px); height: auto; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55)); }
 
 .ls-foot { position: absolute; left: 50%; bottom: calc(clamp(14px, 4vh, 60px) + var(--safe-b)); width: min(76vw, 1400px); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 4px #000; }
 .ls-tip { display: block; width: 100%; min-height: 44px; padding: 4px 8px 8px; border: 0; background: none; color: #dfe6ff; font: inherit; text-shadow: inherit; cursor: pointer; }
@@ -77,7 +77,7 @@ button { font: inherit; color: inherit; }
 
 @media (orientation: portrait) {
   .ls-art img { object-position: 31% 42%; }
-  .ls-logo { top: auto; right: auto; left: 50%; bottom: calc(170px + var(--safe-b)); width: min(38vw, 220px); transform: translateX(-50%); }
+  .ls-logo { top: auto; right: auto; left: 50%; bottom: calc(170px + var(--safe-b)); width: min(70vw, 380px); transform: translateX(-50%); }
   .ls-foot { width: 84vw; bottom: calc(48px + var(--safe-b)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -175,7 +175,7 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 .menu-inner { margin-left: max(calc(5 * var(--vw)), calc(20px + var(--safe-l))); width: min(340px, calc(80 * var(--vw))); overflow: visible; }
 .logo { margin-bottom: 18px; position: relative; }
 .logo h1 { margin: 0; line-height: 0; }
-.logo img { width: auto; height: clamp(150px, calc(34 * var(--vh)), 300px); filter: drop-shadow(0 6px 18px rgba(0,0,0,0.55)); }
+.logo img { height: auto; width: clamp(280px, calc(76 * var(--vh)), 620px); filter: drop-shadow(0 6px 18px rgba(0,0,0,0.55)); }
 .menu-buttons .btn { text-align: left; padding-left: 22px; }
 .menu-foot { color: var(--muted); font-size: 11px; margin-top: 12px; opacity: 0.8; }
 .menu-alt .btn { text-align: left; padding-left: 22px; font-size: 14px; border-style: dashed; }
@@ -184,7 +184,7 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 @media (max-height: 520px) { /* phones: the logo stands beside the buttons instead of above them */
   .menu-inner { position: relative; }
   .logo { position: absolute; left: calc(100% + 24px); top: 50%; transform: translateY(-50%); margin: 0; }
-  .logo img { height: min(calc(64 * var(--vh)), calc(calc(100 * var(--vw)) - 340px - calc(5 * var(--vw)) - 44px - var(--safe-l) - var(--safe-r))); }
+  .logo img { width: min(calc(120 * var(--vh)), calc(calc(100 * var(--vw)) - 340px - calc(5 * var(--vw)) - 44px - var(--safe-l) - var(--safe-r))); }
 }
 @media (max-height: 420px) { .menu-buttons .btn, .menu-alt .btn { padding: 10px 18px; margin: 4px 0; font-size: 15px; } .menu-foot { display: none; } }
 

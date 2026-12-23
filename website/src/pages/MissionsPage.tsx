@@ -21,7 +21,7 @@ export function MissionsPage() {
   };
   return (
     <main className="page missions-page" data-testid="missions">
-      <h1 className="page-title">Missions</h1>
+      <div className="ms-side">
       <section className="set-group frame ms-rank" aria-label="Your rank">
         <ArtIcon name={next ? 'rank' : 'rank-top'} size={56} />
         <div>
@@ -33,6 +33,8 @@ export function MissionsPage() {
       <ul className="ms-how">
         {MISSIONS.map((m) => <li key={m.id}><ArtIcon name={`star-${m.id}`} size={40} /><span><strong>{m.name}</strong><small>{m.text}</small></span></li>)}
       </ul>
+      <p className="muted small ms-note">Finish a level and the game remembers your best run. When you play it again from the start, that run appears beside you as your Past Self. Stars are for pride only: they buy nothing and lock nothing.</p>
+      </div>
       {msg && <p className="note" role="alert">{msg}</p>}
       <ol className="ms-list">
         {BUILT_GAME_LEVELS.map(({ number: n, id }) => {
@@ -54,7 +56,6 @@ export function MissionsPage() {
           );
         })}
       </ol>
-      <p className="muted small">Finish a level and the game remembers your best run. When you play it again from the start, that run appears beside you as your Past Self. Stars are for pride only: they buy nothing and lock nothing.</p>
     </main>
   );
 }

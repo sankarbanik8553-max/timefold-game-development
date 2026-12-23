@@ -1,39 +1,88 @@
 #!/usr/bin/env python3
-"""Generate every logo / icon size from branding/timefold-logo-ingame.png.
+"""Generate every logo / icon size from two masters in branding/.
 
-One logo everywhere: app icon, splash, store icon, browser icons, lobby, loading screen and menu,
-for the game and the website. branding/timefold-logo.png is the owner's original picture that this
-forest version was made from; it is kept, not used.
+logo-hero.jpg      Aaron, realistic, on teal (made with Nano Banana Pro through ElevenLabs)
+logo-wordmark.png  TIMEFOLD in white: Saira Condensed Black (SIL Open Font License), with a broken
+                   clock for the O (also Nano Banana Pro)
+App icons are the hero with the wordmark across the chest; screens that already show Aaron full
+size (title, loading, menu) use the wordmark alone. timefold-logo.png is the owner's first picture
+and timefold-logo-ingame.png the emblem used until December 2026: both kept, not used.
 
-Usage: python3 scripts/make-logo.py   (needs Pillow)
+Usage: python3 scripts/make-logo.py   (needs Pillow and numpy)
 """
 from pathlib import Path
-from PIL import Image
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / 'android/app/src/main/res'
-NAVY = (7, 18, 38, 255)  # #071226, the game's theme colour
+WEB = ROOT / '../website/public'
+N = 1024
 
 
-def master(name):
-    im = Image.open(ROOT / 'branding' / name).convert('RGBA')
-    # The "empty" corners can carry faint alpha noise: drop it so no haze shows.
-    im.putalpha(im.getchannel('A').point(lambda a: 0 if a < 12 else 255 if a > 243 else a))
+def load_hero():
+    """The hero, a little brighter so it stands out as a small icon on a phone."""
+    a = np.asarray(Image.open(ROOT / 'branding/logo-hero.jpg').convert('RGB').resize((N, N), Image.LANCZOS)) / 255
+    im = Image.fromarray((np.clip(a ** 0.78 * 1.12, 0, 1) * 255).astype('uint8'))
+    return ImageEnhance.Color(im).enhance(1.22)
+
+
+HERO = load_hero()
+WORD = Image.open(ROOT / 'branding/logo-wordmark.png').convert('RGBA')
+
+
+def shade(im, start, end, strength=0.74):
+    """Fade the lower part to near-black so the white letters read."""
+    y = np.linspace(0, 1, im.height)[:, None, None]
+    k = np.clip((y - start) / (end - start), 0, 1) ** 1.2 * strength
+    return Image.fromarray((np.asarray(im) * (1 - k) + np.array([3, 12, 18]) * k).astype('uint8'))
+
+
+def letter(im, width, bottom):
+    """Wordmark `width` px wide, centred, its foot at y = bottom, with a soft dark halo."""
+    word = WORD.resize((width, round(WORD.height * width / WORD.width)), Image.LANCZOS)
+    m = word.getchannel('A')
+    pos = ((im.width - width) // 2, bottom - m.height)
+    halo = Image.new('L', im.size, 0)
+    halo.paste(m, pos)
+    halo = halo.filter(ImageFilter.GaussianBlur(im.width / 70)).point(lambda v: int(v * 0.75))
+    im.paste((0, 6, 10), mask=halo)
+    im.paste(word, pos, word)
     return im
 
 
-logo = master('timefold-logo-ingame.png')
+def adaptive():
+    """Android's 108 dp layer at 10 px a dp. Launchers show the middle 72 dp, cut to a circle, square
+    or drop, so the hero fills a bit more than that and the letters stay inside the circle."""
+    canvas = HERO.resize((1080, 1080)).filter(ImageFilter.GaussianBlur(60))
+    size = 800
+    off = (1080 - size) // 2
+    fade = Image.new('L', (size, size), 0)
+    ImageDraw.Draw(fade).rectangle((14, 14, size - 14, size - 14), fill=255)
+    canvas.paste(HERO.resize((size, size), Image.LANCZOS), (off, off), fade.filter(ImageFilter.GaussianBlur(6)))
+    return letter(shade(canvas, 0.55, 0.78), 560, 768)
 
 
-def sized(px):
-    return logo.resize((px, px), Image.LANCZOS)
+def cut(im, shape):
+    """Rounded square or circle with see-through corners."""
+    m = Image.new('L', (im.width * 2, im.height * 2), 0)
+    d = ImageDraw.Draw(m)
+    box = (0, 0, m.width - 1, m.height - 1)
+    d.ellipse(box, fill=255) if shape == 'circle' else d.rounded_rectangle(box, m.width * 0.19, fill=255)
+    out = im.convert('RGBA')
+    out.putalpha(m.resize(im.size, Image.LANCZOS))
+    return out
 
 
-def centred(canvas, px, bg=(0, 0, 0, 0)):
-    im = Image.new('RGBA', (canvas, canvas), bg)
-    off = (canvas - px) // 2
-    im.alpha_composite(sized(px), (off, off))
-    return im
+SQUARE = letter(shade(HERO, 0.58, 0.92), 920, 950)
+LAYER = adaptive()
+ROUND = LAYER.crop((180, 180, 900, 900))
+FACE = HERO.crop((250, 20, 770, 540))  # browser-tab sizes: letters would be a smear, so just the face
+
+
+def sized(im, px):
+    return im.resize((px, px), Image.LANCZOS)
 
 
 def save(im, path, **kw):
@@ -42,28 +91,30 @@ def save(im, path, **kw):
     print(path.resolve().relative_to(ROOT.resolve().parent), im.size, f'{path.stat().st_size // 1024} KB')
 
 
-save(sized(480), ROOT / '../website/public/ui/timefold-emblem.webp', quality=88, method=6)  # lobby
-save(sized(760), ROOT / 'public/ui/loading/timefold-logo.webp', quality=88, method=6)
-for px in (32, 192):
-    save(sized(px), ROOT / f'public/icons/icon-{px}.png', optimize=True)
-# Website icons: small ones see-through; home-screen and share sizes on navy (iOS turns see-through black).
-WEB = ROOT / '../website/public/icons'
-for px in (32, 48, 192):
-    save(sized(px), WEB / f'app-icon-{px}.png', optimize=True)
-for px in (180, 512):
-    save(centred(px, round(px * 0.96), NAVY).convert('RGB'), WEB / f'app-icon-{px}.png', optimize=True)
-save(centred(1024, 983, NAVY).convert('RGB'), WEB / 'app-icon-1024.jpg', quality=90)
+# Inside the game and the lobby
+save(sized(cut(SQUARE, 'square'), 256), WEB / 'ui/timefold-emblem.webp', quality=90, method=6)
+wide = WORD.resize((900, round(WORD.height * 900 / WORD.width)), Image.LANCZOS)
+for path in (WEB / 'ui/timefold-wordmark.webp', ROOT / 'public/ui/loading/timefold-logo.webp'):
+    save(wide, path, quality=90, method=6)
 
-save(centred(512, 500, NAVY).convert('RGB'), ROOT / 'branding/play-store-icon-512.png', optimize=True)
+# Browser icons
+for px in (32, 192):
+    save(sized(cut(FACE if px < 100 else SQUARE, 'square'), px), ROOT / f'public/icons/icon-{px}.png', optimize=True)
+for px in (32, 48, 192):
+    save(sized(cut(FACE if px < 100 else SQUARE, 'square'), px), WEB / f'icons/app-icon-{px}.png', optimize=True)
+for px in (180, 512):  # home screens round the corners themselves
+    save(sized(SQUARE, px), WEB / f'icons/app-icon-{px}.png', optimize=True)
+save(SQUARE, WEB / 'icons/app-icon-1024.jpg', quality=90)
+save(sized(SQUARE, 512), ROOT / 'branding/play-store-icon-512.png', optimize=True)
 
 for name, k in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
     d = RES / f'mipmap-{name}'
-    # Adaptive icon: 108 dp layer; launchers may crop to a 66 dp circle, so the logo stays inside it.
-    save(centred(round(108 * k), round(66 * k)), d / 'ic_launcher_foreground.png', optimize=True)
+    save(sized(LAYER, round(108 * k)), d / 'ic_launcher_foreground.png', optimize=True)
     # Android 7 and older use these directly.
-    n = round(48 * k)
-    save(sized(n), d / 'ic_launcher.png', optimize=True)
-    save(sized(n), d / 'ic_launcher_round.png', optimize=True)
+    save(sized(cut(SQUARE, 'square'), round(48 * k)), d / 'ic_launcher.png', optimize=True)
+    save(sized(cut(ROUND, 'circle'), round(48 * k)), d / 'ic_launcher_round.png', optimize=True)
 
-# Splash icon: 288 dp canvas, of which the system shows a 192 dp circle.
-save(centred(864, 530), RES / 'drawable-xxhdpi/splash_logo.png', optimize=True)
+# Splash: 288 dp canvas, of which the system shows a 192 dp circle.
+splash = Image.new('RGBA', (864, 864), (0, 0, 0, 0))
+splash.alpha_composite(sized(cut(ROUND, 'circle'), 540), (162, 162))
+save(splash, RES / 'drawable-xxhdpi/splash_logo.png', optimize=True)

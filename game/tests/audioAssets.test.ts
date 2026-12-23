@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AMBIENCE_FILE, MUSIC_FILE, SFX_NAMES, sfxFile } from '../src/audio/AudioSystem';
+import { AMBIENCE_FILE, BATTLE_FILE, MUSIC_FILE, SFX_NAMES, sfxFile } from '../src/audio/AudioSystem';
 
 // Vite's glob import (no Node typings needed). `?raw` gives the file contents as
 // a string; for a binary MP3 that is only used for the header and a size check.
@@ -20,7 +20,7 @@ describe('audio assets', () => {
   });
 
   it('ships the music and ambience loops', () => {
-    for (const f of [MUSIC_FILE, AMBIENCE_FILE]) {
+    for (const f of [MUSIC_FILE, BATTLE_FILE, AMBIENCE_FILE]) {
       const body = get(f);
       expect(body, f).toBeDefined();
       expect(body.startsWith('ID3')).toBe(true);
@@ -29,7 +29,7 @@ describe('audio assets', () => {
   });
 
   it('ships no stray audio files the game never loads', () => {
-    const expected = new Set([...SFX_NAMES.map(sfxFile), MUSIC_FILE, AMBIENCE_FILE].map((p) => `../public/${p}`));
+    const expected = new Set([...SFX_NAMES.map(sfxFile), MUSIC_FILE, BATTLE_FILE, AMBIENCE_FILE].map((p) => `../public/${p}`));
     expect(Object.keys(files).filter((k) => !expected.has(k))).toEqual([]);
   });
 });

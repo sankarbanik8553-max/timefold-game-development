@@ -34,6 +34,7 @@ export function CharacterRecruitment({ c, state }: { c: CharacterRecord; state: 
         {!check.ok && <p className="rec-why" data-testid="unlock-reason">{BLOCK_TEXT[check.reason]}</p>}
         <details className="rec-how">
           <summary>How to obtain Rubies</summary>
+          <p>Rubies are found from Level {RUBY_INTRO_LEVEL}. No real money is involved.</p>
           <ul>
             <li>Solve optional extra puzzles</li>
             <li>Find hidden rooms and secret treasures</li>

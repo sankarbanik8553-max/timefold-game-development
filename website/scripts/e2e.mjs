@@ -585,6 +585,30 @@ try {
   await sp.screenshot({ path: `${SHOTS}/21-phone-lobby.png` });
   await sctx.close();
 
+  // ---------- Every page fits one screen ----------
+  const fits = async ([name, width, height, touch]) => {
+    const fctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const fp = await fctx.newPage();
+    await fp.goto(BASE);
+    await enter(fp);
+    const bad = [];
+    for (const route of ['map', 'map/region/final-timeline', 'map/level/3', 'characters', 'missions', 'profile', 'settings', 'chapters']) {
+      await fp.evaluate((r) => { location.hash = `#/${r}`; }, route);
+      await fp.waitForTimeout(700);
+      const b = await fp.evaluate(() => {
+        const main = document.querySelector('main').getBoundingClientRect();
+        const cards = [...document.querySelectorAll('.ms-list li, .chapter-card, .pf-grid > *, .info, .map-frame, .char-card, .set-grid')].filter((e) => e.offsetParent);
+        const low = Math.max(main.bottom, ...cards.map((e) => e.getBoundingClientRect().bottom));
+        return { page: document.scrollingElement.scrollHeight - innerHeight, wide: document.scrollingElement.scrollWidth - innerWidth, low: Math.round(low - innerHeight) };
+      });
+      if (b.page > 1 || b.wide > 1 || b.low > 1) bad.push(`${route} ${JSON.stringify(b)}`);
+    }
+    check(`${name} (${width}×${height}): all pages fit the screen, no page scrolling`, bad.length === 0, bad.join(' | '));
+    await fctx.close();
+  };
+  await Promise.all([['phone sideways', 800, 360, true], ['small phone sideways', 667, 375, true]].map(fits));
+  await Promise.all([['laptop', 1366, 768, false], ['desktop', 1920, 1080, false]].map(fits));
+
   // ---------- The opening screen never traps the player ----------
   const wctx = await browser.newContext({ viewport: { width: 800, height: 360 } });
   const wp = await wctx.newPage();

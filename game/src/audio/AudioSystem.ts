@@ -45,7 +45,9 @@ const SFX_TRIM: Partial<Record<Sfx, number>> = {
   echoOff: 0.55, dormant: 0.6, collect: 0.8, fieldOff: 0.8,
 };
 
-export const MUSIC_FILE = 'audio/music/explore-theme.mp3';
+export const MUSIC_FILE = 'audio/music/adventure-theme.mp3';
+/** Plays instead of the adventure music while a fight is on. Loaded only by levels that have fights. */
+export const BATTLE_FILE = 'audio/music/battle-theme.mp3';
 export const AMBIENCE_FILE = 'audio/ambience/forest-loop.mp3';
 export const sfxFile = (name: Sfx): string => `audio/sfx/${name}.mp3`;
 
@@ -115,6 +117,7 @@ export interface AudioState {
   sfxFailed: number;
   music: 'file' | 'synth' | 'loading' | 'off';
   ambience: 'file' | 'loading' | 'off' | 'failed';
+  battle: 'ready' | 'playing' | 'off';
   era: 'past' | 'present';
   lastPlayed: { name: Sfx; via: 'file' | 'synth' } | null;
 }
@@ -127,6 +130,12 @@ export class AudioSystem {
   private bedShelf: BiquadFilterNode | null = null;
   private musicSub: GainNode | null = null;
   private ambSub: GainNode | null = null;
+  private exploreGain: GainNode | null = null;
+  private battleGain: GainNode | null = null;
+  private battleLoop: LoopPlayer | null = null;
+  private wantBattle = false;
+  private wantBattleFile = false;
+  private calmTimer: ReturnType<typeof setTimeout> | null = null;
   private synthPad: { osc: OscillatorNode[]; filter: BiquadFilterNode } | null = null;
   private buffers = new Map<string, AudioBuffer>();
   private failed = new Set<string>();
@@ -174,6 +183,11 @@ export class AudioSystem {
     this.ambSub = ctx.createGain();
     this.ambSub.gain.value = 0.6;
     this.musicSub.connect(this.bedShelf);
+    this.exploreGain = ctx.createGain();
+    this.exploreGain.connect(this.musicSub);
+    this.battleGain = ctx.createGain();
+    this.battleGain.gain.value = 0;
+    this.battleGain.connect(this.musicSub);
     this.ambSub.connect(this.bedShelf);
     this.applyEraFilter(true);
     this.applyVolumes();
@@ -210,6 +224,48 @@ export class AudioSystem {
     await Promise.all(SFX_NAMES.map((n) => this.loadOne(sfxFile(n))));
     await Promise.all([this.loadOne(MUSIC_FILE), this.loadOne(AMBIENCE_FILE)]);
     if (this.wantBed) this.startBed();
+    if (this.wantBattleFile) await this.loadBattle();
+  }
+
+  /** The level has fights: have their music decoded before the first one. */
+  prepareBattle(): void {
+    this.wantBattleFile = true;
+    if (this.ctx && this.wantBed && this.musicMode === 'file') void this.loadBattle();
+  }
+
+  private async loadBattle(): Promise<void> {
+    if (!this.buffers.has(BATTLE_FILE) && !this.failed.has(BATTLE_FILE)) await this.loadOne(BATTLE_FILE);
+    if (this.wantBattle) this.startBattle();
+  }
+
+  /** A fight begins or ends: the two tracks cross-fade. Call it every frame; it acts on changes only. */
+  setBattle(on: boolean): void {
+    if (on === this.wantBattle) return;
+    this.wantBattle = on;
+    if (this.calmTimer) { clearTimeout(this.calmTimer); this.calmTimer = null; }
+    if (on) this.startBattle();
+    else this.calmTimer = setTimeout(() => this.endBattle(), 1200); // let the last blow land first
+  }
+
+  private fade(g: GainNode | null, to: number, seconds: number): void {
+    if (g && this.ctx) g.gain.setTargetAtTime(to, this.ctx.currentTime, seconds / 3);
+  }
+
+  private startBattle(): void {
+    const buf = this.buffers.get(BATTLE_FILE);
+    if (!this.ctx || !this.battleGain || !buf || !this.exploreGain) return; // no file: the adventure music plays on
+    if (!this.battleLoop) {
+      this.battleLoop = new LoopPlayer(this.ctx, buf, this.battleGain, 3);
+      this.battleLoop.start();
+    }
+    this.fade(this.exploreGain, 0, 1);
+    this.fade(this.battleGain, 1, 0.6);
+  }
+
+  private endBattle(): void {
+    this.fade(this.battleGain, 0, 2.5);
+    this.fade(this.exploreGain, 1, 3);
+    this.calmTimer = setTimeout(() => { this.battleLoop?.stop(); this.battleLoop = null; this.calmTimer = null; }, 4000);
   }
 
   applyVolumes(): void {
@@ -243,7 +299,7 @@ export class AudioSystem {
     const music = this.buffers.get(MUSIC_FILE);
     const amb = this.buffers.get(AMBIENCE_FILE);
     if (music) {
-      const l = new LoopPlayer(ctx, music, this.musicSub, 5);
+      const l = new LoopPlayer(ctx, music, this.exploreGain ?? this.musicSub, 5);
       l.start();
       this.loops.push(l);
       this.musicMode = 'file';
@@ -338,6 +394,7 @@ export class AudioSystem {
       sfxFailed: SFX_NAMES.filter((n) => this.failed.has(sfxFile(n))).length,
       music: this.musicMode,
       ambience: this.ambMode,
+      battle: this.battleLoop && this.wantBattle ? 'playing' : this.buffers.has(BATTLE_FILE) ? 'ready' : 'off',
       era: this.past ? 'past' : 'present',
       lastPlayed: this.lastPlayed,
     };

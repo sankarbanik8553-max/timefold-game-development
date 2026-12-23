@@ -19,9 +19,8 @@ export function ChaptersPage() {
     if (!r.ok) setMsg(LAUNCH_ERROR[r.reason]);
   };
   return (
-    <main className="page">
-      <h1 className="page-title">Chapters</h1>
-      <p className="page-lead">Eight chapters, one per region. Tap a bright level number to play it, or open a chapter on the world map.
+    <main className="page chapters-page">
+      <p className="page-lead tall-only">Eight chapters, one per region. Tap a bright level number to play it, or open a chapter on the world map.
         {view.exists ? ` Your saved game: ${view.completedLevels.length} level${view.completedLevels.length === 1 ? '' : 's'} completed.` : ' No saved game in this browser yet — Level 1 is open.'}</p>
       {msg && <p className="note" role="alert" data-testid="chapters-msg">{msg}</p>}
       <div className="chapter-grid">
@@ -37,7 +36,7 @@ export function ChaptersPage() {
               <div className="cc-body">
                 <h2>{r.name}</h2>
                 <p className="range">Levels {r.firstLevel} – {r.lastLevel} · {built} of {lv.length} built</p>
-                <p>{r.summary}</p>
+                <p className="cc-sum">{r.summary}</p>
                 <div className="level-chips small">
                   {lv.map((l) => {
                     const st = markerState(l, progress);
@@ -48,7 +47,7 @@ export function ChaptersPage() {
                       : <span key={l.number} className={`lchip state-${st}`} title={STATE_LABEL[st]}>{l.number}</span>;
                   })}
                 </div>
-                <button type="button" className="cta" onClick={() => { play('region'); navigate({ page: 'map', region: r.id }); }}>
+                <button type="button" className="cta cc-map" aria-label={`View ${r.name} on the map`} onClick={() => { play('region'); navigate({ page: 'map', region: r.id }); }}>
                   View on map »
                 </button>
               </div>

@@ -7,8 +7,7 @@ import { BADGES } from '../data/badges';
 import { MISSIONS, rank, starCount } from '../data/missions';
 import { useGameSave } from '../services/game/useGameSave';
 import { journey, NAME_MAX, saveProfile, useProfile } from '../services/profile/profile';
-import { ArtIcon, CloseIcon, LockIcon } from '../components/navigation/icons';
-import { navigate } from '../utils/router';
+import { ArtIcon, LockIcon } from '../components/navigation/icons';
 import { play } from '../services/audio/sfx';
 
 /** The player's card, progress, party and badges. All numbers come from the game's save on this device. */
@@ -35,12 +34,6 @@ export function ProfilePage() {
 
   return (
     <main className="page profile-page" data-testid="profile">
-      <div className="pf-head">
-        <h1 className="page-title">Profile</h1>
-        <button type="button" className="lp-close" aria-label="Close profile, back to the lobby" data-testid="profile-close"
-          onClick={() => { play('tap'); navigate({ page: 'lobby' }); }}><CloseIcon /></button>
-      </div>
-
       <div className="pf-grid">
         <section className="set-group frame pf-card" aria-label="Player card">
           <img className="pf-avatar" src={avatar.portrait} alt={`Your picture: ${avatar.name}`} width={320} height={320} />
@@ -91,7 +84,7 @@ export function ProfilePage() {
           </ul>
         </section>
       </div>
-      <p className="muted small">Your name, picture and progress stay on this device only. There is no account, and nothing is sent anywhere.</p>
+      <p className="muted small tall-only">Your name, picture and progress stay on this device only. There is no account, and nothing is sent anywhere.</p>
     </main>
   );
 }

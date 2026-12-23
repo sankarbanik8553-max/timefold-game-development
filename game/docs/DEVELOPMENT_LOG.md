@@ -291,3 +291,9 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
   begun attack can no longer be cancelled, and enemies recover sooner.
 - A scaled Chronari Drone locked its aim too close to the shot; its wind-up now always leaves the full lock time to dodge.
 - Tests that asserted "fights are optional" were rewritten to assert the new rule: the fight cannot be run past, and can be won.
+
+## 2026-12-23 — Battle music, realistic logo, lobby pages on one screen
+- Calm level music did not suit fights. Two tracks now cross-fade; `Game.fighting` (an active encounter or an awake guardian) decides.
+- Logo: a first painted hero looked like a cartoon beside other games' icons. The second is realistic, on one colour, with plain white letters.
+  The letters are set by script, not drawn by the image model, so they stay sharp and spelled right at every size.
+- The menu logo was sized by height for a round badge; a wide wordmark filled the screen. It is sized by width now.

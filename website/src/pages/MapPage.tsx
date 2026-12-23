@@ -1,6 +1,5 @@
 import { WorldMap } from '../components/world-map/WorldMap';
 import { InfoPanel } from '../components/panels/InfoPanel';
-import { WorldOverview } from '../components/progress/WorldOverview';
 import { levelByNumber } from '../data/levels';
 import { regionOfLevel } from '../data/regions';
 import { navigate } from '../utils/router';
@@ -21,14 +20,10 @@ export function MapPage({ region, level }: { region?: string; level?: number }) 
     if (level !== undefined) navigate({ page: 'map', region: regionOfLevel(level)?.id });
     else navigate({ page: 'map' });
   };
-  const activeRegion = level !== undefined ? regionOfLevel(level)?.id : region;
   return (
     <main className="map-page">
-      <WorldOverview selected={activeRegion} onSelectRegion={selectRegion} />
-      <div className="map-col">
-        <WorldMap selectedRegion={region} selectedLevel={level} onSelectRegion={selectRegion} onSelectLevel={selectLevel} onZoom={() => play('zoom')} />
-        <InfoPanel region={region} level={level} onSelectLevel={selectLevel} onSelectRegion={selectRegion} onBack={back} />
-      </div>
+      <WorldMap selectedRegion={region} selectedLevel={level} onSelectRegion={selectRegion} onSelectLevel={selectLevel} onZoom={() => play('zoom')} />
+      <InfoPanel region={region} level={level} onSelectLevel={selectLevel} onSelectRegion={selectRegion} onBack={back} />
     </main>
   );
 }

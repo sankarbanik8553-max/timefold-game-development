@@ -18,6 +18,8 @@ function Seg<T extends string>({ name, value, options, onChange }: { name: strin
   );
 }
 
+const TABS = ['Audio', 'Graphics', 'Controls', 'Comfort', 'About'] as const;
+
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /**
@@ -32,6 +34,9 @@ export function SettingsPage() {
   const { view, ready } = useGameSave();
   const [s, setLocal] = useState<GameSettings>(view.settings);
   const [status, setStatus] = useState('');
+  // Short screens (phones) show one group at a time; larger ones show them all side by side.
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Audio');
+  const on = (t: (typeof TABS)[number]) => `set-group frame${tab === t ? ' on' : ''}`;
   useEffect(() => { if (ready) setLocal(view.settings); }, [ready, view.settings]);
 
   const save = async (patch: Partial<GameSettings>) => {
@@ -46,10 +51,13 @@ export function SettingsPage() {
 
   return (
     <main className="page settings-page" data-testid="settings">
-      <h1 className="page-title">Settings</h1>
+      <div className="set-tabs" role="group" aria-label="Settings groups">
+        {TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} data-set-tab={t} onClick={() => { play('tap'); setTab(t); }}>{t}</button>)}
+      </div>
       <p className="set-status" role="status" data-testid="settings-status">{status}</p>
+      <div className="set-grid">
 
-      <section className="set-group frame" aria-labelledby="set-audio">
+      <section className={on('Audio')} aria-labelledby="set-audio">
         <h2 id="set-audio">Audio</h2>
         <div className="set-row">
           <label htmlFor="music">Music volume · {pct(s.musicVolume)}</label>
@@ -69,7 +77,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="set-group frame" aria-labelledby="set-gfx">
+      <section className={on('Graphics')} aria-labelledby="set-gfx">
         <h2 id="set-gfx">Graphics</h2>
         <div className="set-row">
           <span className="set-label">Quality</span>
@@ -79,7 +87,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="set-group frame" aria-labelledby="set-display">
+      <section className={on('Graphics')} aria-labelledby="set-display">
         <h2 id="set-display">Display</h2>
         {!isNativeApp() && <><div className="set-row">
           <span className="set-label">Full screen (this website)</span>
@@ -102,7 +110,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="set-group frame" aria-labelledby="set-controls">
+      <section className={on('Controls')} aria-labelledby="set-controls">
         <h2 id="set-controls">Controls</h2>
         <div className="set-row">
           <span className="set-label">On-screen touch controls</span>
@@ -116,7 +124,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="set-group frame" aria-labelledby="set-lang">
+      <section className={on('About')} aria-labelledby="set-lang">
         <h2 id="set-lang">Language</h2>
         <div className="set-row">
           <span className="set-label">Language</span>
@@ -125,7 +133,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="set-group frame" aria-labelledby="set-a11y">
+      <section className={on('Comfort')} aria-labelledby="set-a11y">
         <h2 id="set-a11y">Accessibility</h2>
         <div className="set-row">
           <span className="set-label">Reduce motion</span>
@@ -139,7 +147,12 @@ export function SettingsPage() {
             onChange={(e) => setLocal({ ...s, textSpeed: Number(e.target.value) })} onPointerUp={() => save({ textSpeed: s.textSpeed })} onKeyUp={() => save({ textSpeed: s.textSpeed })} />
         </div>
       </section>
-      <p className="muted small">Settings and progress are stored in this browser on this device only; they do not sync between devices.</p>
+      <section className={on('About')} aria-labelledby="set-about">
+        <h2 id="set-about">About</h2>
+        <p className="muted small">Settings and progress are stored on this device only; they do not sync between devices.</p>
+        <p className="muted small">Map art, portraits, icons, music and voices by ElevenLabs, 3D characters by Meshy (AI-generated).</p>
+      </section>
+      </div>
     </main>
   );
 }

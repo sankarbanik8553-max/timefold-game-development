@@ -309,6 +309,7 @@ export class Game {
       this.level.hideGoalCore();
     }
     this.enemyViews = new EnemyViews(this.scene);
+    if (this.combat.encounters.defs.length) this.audio.prepareBattle();
     preloadSculpts(this.combat.encounters.defs.flatMap((d) => d.spawns.map((s) => s.enemy)));
     this.postViews = this.combat.posts.map((d) => new ControlPostView(d));
     for (const v of this.postViews) this.scene.add(v.root);
@@ -605,6 +606,7 @@ export class Game {
     this.player.render(this.state === 'playing' ? dt : 0, alpha);
     this.time.update(this.state === 'playing' ? dt : 0);
     this.updateEraVisuals();
+    if (this.state !== 'paused') this.audio.setBattle(this.fighting);
     this.level.update(this.state === 'paused' ? 0 : dt, this.elapsed, this.player.renderPosition.x);
     this.env.update(this.elapsed, this.player.renderPosition, this.cam.camera.position);
     this.ui.update(dt);
@@ -637,6 +639,12 @@ export class Game {
     }
     if (this.post) this.post.render(this.elapsed, this.save.data.settings.reduceMotion);
     else this.renderer.render(this.scene, this.cam.camera);
+  }
+
+  /** Any fight going on, guardian included? */
+  private get fighting(): boolean {
+    const g = this.combat.guardian;
+    return this.state === 'playing' && (this.combat.encounters.activeRun() !== undefined || (g !== null && g.fighting));
   }
 
   private fixedUpdate(dt: number): void {

@@ -3,6 +3,8 @@ import { navigate } from '../../utils/router';
 import { play } from '../../services/audio/sfx';
 import { ArtIcon, type ArtName } from './icons';
 import { SystemButtons } from './SystemButtons';
+import { MiniMap } from './MiniMap';
+import { CloseIcon } from './icons';
 
 // Exactly three sections, Settings on top. The lobby has its own menu, so this rail is on every other page.
 const ITEMS: { page: NavPage; label: string; icon: ArtName }[] = [
@@ -11,16 +13,24 @@ const ITEMS: { page: NavPage; label: string; icon: ArtName }[] = [
   { page: 'characters', label: 'Characters', icon: 'party' },
 ];
 
-/** Thin icon rail on the left (names show as tooltips and to screen readers) and the brand/sound header. */
+const TITLE: Partial<Record<NavPage, string>> = { map: 'World Map', chapters: 'Chapters', characters: 'Characters', settings: 'Settings', profile: 'Profile', missions: 'Missions' };
+
+/** Thin icon rail on the left (names show as tooltips and to screen readers) and one slim bar on top: logo, page name, map, sound and close. */
 export function NavBar({ route }: { route: Route }) {
   return (
     <>
       <header className="top">
         <a className="brand" href="#/" onClick={() => play('tap')} aria-label="TIMEFOLD — The World That Changes, back to the lobby" data-testid="brand">
-          <img className="brand-logo" src="ui/timefold-emblem.webp" alt="TIMEFOLD" width={480} height={480} />
-          <span className="brand-sub">The World That Changes</span>
+          <img className="brand-logo" src="ui/timefold-emblem.webp" alt="TIMEFOLD" width={256} height={256} />
         </a>
+        {TITLE[route.page] && <h1 className="page-title">{TITLE[route.page]}</h1>}
+        <span className="top-gap" />
+        <MiniMap route={route} />
         <SystemButtons />
+        {route.page !== 'map' && (
+          <button type="button" className="sound-toggle page-close" aria-label="Close, back to the lobby" title="Back to the lobby" data-testid="page-close"
+            onClick={() => { play('tap'); navigate({ page: 'lobby' }); }}><CloseIcon /></button>
+        )}
       </header>
       <nav id="side-nav" className="side-nav frame" aria-label="Main">
         {ITEMS.map(({ page, label, icon }) => (

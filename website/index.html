@@ -33,7 +33,7 @@
       .bt-motes i { position: absolute; bottom: -8px; width: 3px; height: 3px; border-radius: 50%; background: #ffe7a8; box-shadow: 0 0 8px 2px rgba(255, 190, 80, .7); opacity: 0; animation: bt-mote 11s linear infinite; }
       .bt-motes i:nth-child(even) { background: #bff6ff; box-shadow: 0 0 8px 2px rgba(34, 211, 238, .8); }
       @keyframes bt-mote { 12% { opacity: .9; } 80% { opacity: .6; } 100% { transform: translate(6vw, -90vh); opacity: 0; } }
-      .bt-logo { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); width: clamp(84px, 26vh, 190px); height: auto; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .55)); }
+      .bt-logo { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); width: clamp(170px, 52vh, 420px); height: auto; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .55)); }
       .bt-foot { position: absolute; left: 50%; bottom: calc(clamp(14px, 4vh, 40px) + env(safe-area-inset-bottom)); width: min(76vw, 900px); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 4px #000; }
       .bt-tip { margin: 0 0 10px; min-height: 1.4em; color: #dfe6ff; }
       .bt-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .2); overflow: hidden; }
@@ -54,7 +54,7 @@
           0% { object-position: 62% 42%; } 25%, 37% { object-position: 47% 42%; } 52%, 69.3% { object-position: 58% 42%; }
           69.4%, 100% { object-position: 31% 42%; }
         }
-        .bt-logo { top: auto; right: auto; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); width: min(38vw, 220px); transform: translateX(-50%); }
+        .bt-logo { top: auto; right: auto; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); width: min(70vw, 380px); transform: translateX(-50%); }
         .bt-foot { width: 84vw; bottom: calc(48px + env(safe-area-inset-bottom)); }
       }
       @media (prefers-reduced-motion: reduce) { #boot * { animation: none !important; } .bt-motes { display: none; } }
@@ -69,7 +69,7 @@
       </div>
       <div class="bt-motes" aria-hidden="true"><i style="left:6%"></i><i style="left:17%;animation-delay:3s"></i><i style="left:29%;animation-delay:6s"></i><i style="left:41%;animation-delay:1.5s"></i><i style="left:53%;animation-delay:8s"></i><i style="left:64%;animation-delay:4.4s"></i><i style="left:76%;animation-delay:2.2s"></i><i style="left:88%;animation-delay:7s"></i></div>
       <div class="bt-shade" aria-hidden="true"></div>
-      <img class="bt-logo" src="ui/timefold-emblem.webp" alt="TIMEFOLD — The World That Changes" width="480" height="480" />
+      <img class="bt-logo" src="ui/timefold-wordmark.webp" alt="TIMEFOLD" width="900" height="196" />
       <div class="bt-foot">
         <p class="bt-tip"></p>
         <div class="bt-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bt-fill"></div></div>

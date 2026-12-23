@@ -18,7 +18,7 @@ export function CharacterScreen({ id }: { id?: string }) {
     play('panel');
     navigate({ page: 'characters', id: to });
     // On phones the showcase sits below the roster: bring it into view after picking a card.
-    if (reveal && window.matchMedia('(max-width: 760px)').matches) {
+    if (reveal && window.matchMedia('(max-width: 760px) and (orientation: portrait)').matches) {
       requestAnimationFrame(() => document.querySelector('[data-testid="showcase"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     }
   };
@@ -26,14 +26,6 @@ export function CharacterScreen({ id }: { id?: string }) {
     <main className="char-screen">
       <div className="char-col-left">
         <CharacterRoster characters={CHARACTERS} state={state} filter={filter} onFilter={(f) => { play('tap'); setFilter(f); }} selected={c.id} onSelect={(to) => go(to, true)} />
-        <aside className="panel frame ruby-info" aria-label="Ruby recruitment">
-          <img src="ui/skills/ruby.png" alt="" width={64} height={64} />
-          <div>
-            <h4>Ruby Recruitment</h4>
-            <p>Rubies are rare Chronari crystals found from Level 12 (Echo Caverns) in optional puzzles, hidden rooms and mystery encounters. They recruit special characters. No real money is involved.</p>
-          </div>
-        </aside>
-        <p className="muted small state-note">{view.exists ? 'Party from your saved game in this browser.' : "No saved game in this browser yet: showing a new player's party."} Rubies arrive in Level 12.</p>
       </div>
       <CharacterViewer c={c} onPrev={() => go(neighbour(c.id, -1).id)} onNext={() => go(neighbour(c.id, 1).id)} />
       <CharacterDetails key={c.id} c={c} state={state} />

@@ -49,7 +49,7 @@ export function WorldMap({ selectedRegion, selectedLevel, onSelectRegion, onSele
     <div className="map-frame frame">
       <div className="map-viewport" ref={viewportRef} data-testid="map-viewport">
         <div
-          className={`map-content${view.animate ? ' animate' : ''}`}
+          className={`map-content${view.animate ? ' animate' : ''}${view.s < 0.45 ? ' far' : ''}`}
           style={{ width: MAP_WIDTH, height: MAP_HEIGHT, transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, ['--marker-scale' as string]: markerScale, ['--label-scale' as string]: labelScale }}
         >
           <img className="map-art" src="map/world-map.jpg" alt="Painted world map of TIMEFOLD: eight floating regions joined by a glowing path" draggable={false} />

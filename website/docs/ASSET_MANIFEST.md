@@ -54,8 +54,8 @@ Running total for the website ≈ 2,600.
 ## Logo and app icon (2026-12-18)
 | Output | Source | Model | Credits |
 |---|---|---|---|
-| public/ui/timefold-logo.webp (760×372, transparent; black removed with alpha = max channel) — wordmark in the corner and inside screens | ElevenLabs generation, variant 1 of 4 | gpt-image-2 | ≈369 (4 × ~92) |
-| public/icons/app-icon-{1024.jpg,512,192,180,48,32.png} and public/ui/timefold-emblem.webp — the TIMEFOLD emblem (favicon, apple-touch-icon, manifest, corner logo); replaced the earlier ElevenLabs icon on 2026-12-23 | ForgeGUI generation from the owner's logo picture; sizes made by game/scripts/make-logo.py | ForgeGUI | not recorded |
+| public/ui/timefold-wordmark.webp (900×196, see-through) — TIMEFOLD with a broken clock for the O, on the title screen | made by `game/scripts/make-logo.py`; sources in `game/docs/ASSET_MANIFEST.md` | Nano Banana Pro + Saira Condensed | — |
+| public/icons/app-icon-{1024.jpg,512,192,180,48,32.png} and public/ui/timefold-emblem.webp — Aaron with the wordmark (favicon sizes: his face only) | made by `game/scripts/make-logo.py` | Nano Banana Pro through ElevenLabs | — |
 
 Running total for the website ≈ 3,620.
 

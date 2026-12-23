@@ -23,7 +23,8 @@ export function usePanZoom(W: number, H: number) {
     const { w, h } = size.current;
     const contain = Math.min(w / W, h / H);
     const cover = Math.max(w / W, h / H);
-    return { min: contain, initial: Math.min(cover, contain * 2.2), max: Math.max(MAX_SCALE, cover * 1.5) };
+    // The whole map when it nearly fills the window; a tall narrow window starts closer in.
+    return { min: contain, initial: cover / contain < 1.7 ? contain : Math.min(cover, contain * 2.2), max: Math.max(MAX_SCALE, cover * 1.5) };
   }, [W, H]);
 
   const clampView = useCallback((s: number, x: number, y: number, animate: boolean): View => {

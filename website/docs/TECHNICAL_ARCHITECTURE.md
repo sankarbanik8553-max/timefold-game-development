@@ -17,7 +17,7 @@ src/
                audio/lobbyMusic.ts lobby music: two players that cross-fade
   components/  world-map/WorldMap.tsx      art, path SVG, labels, markers, controls
                panels/InfoPanel.tsx        world / region / level / missing panels
-               progress/WorldOverview.tsx  journey overview, region list, legend
+               panels/InfoPanel.tsx      map side panel: progress, region list, legend, region and level facts
                navigation/NavBar.tsx, icons.tsx
                characters/                 Characters section (see CHARACTER_SELECTION_DESIGN.md)
   pages/       MapPage, ChaptersPage, ComingSoonPage, SettingsPage

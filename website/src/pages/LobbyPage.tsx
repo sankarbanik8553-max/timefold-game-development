@@ -144,7 +144,7 @@ export function LobbyPage() {
           </span>
         </button>
         <div className="lb-sys">
-          <img className="brand-logo" src="ui/timefold-emblem.webp" alt="TIMEFOLD" width={480} height={480} />
+          <img className="brand-logo" src="ui/timefold-emblem.webp" alt="TIMEFOLD" width={256} height={256} />
           <SystemButtons />
           <button type="button" className="sound-toggle" aria-label="Settings" title="Settings" data-testid="lobby-settings"
             onClick={() => { play('tap'); navigate({ page: 'settings' }); }}><ArtIcon name="settings" /></button>

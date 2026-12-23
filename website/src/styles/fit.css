@@ -1,0 +1,262 @@
+/*
+ * One screen, no page scrolling. Held sideways (every phone in the game, every computer) each page
+ * is exactly as tall as the window: a slim bar, then its parts side by side. Upright phones keep
+ * the stacked, scrolling pages.
+ */
+[hidden] { display: none !important; }
+.top { gap: 10px; }
+.brand { padding: 0; }
+.brand-logo { height: 54px; }
+.top .page-title { margin: 0; white-space: nowrap; }
+.top-gap { flex: 1; }
+.top .sound-toggle { margin-left: 0; }
+.page-close svg { width: 22px; height: 22px; }
+.set-tabs { display: none; }
+.set-tabs button, .info .tabs button { min-height: 40px; }
+.legend { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; color: var(--text-2); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.map-viewport::before { content: ''; position: absolute; inset: -20px; background: url('/map/world-map.jpg') center / cover; filter: blur(14px) brightness(0.45); }
+
+@media (orientation: portrait) {
+  .map-page { grid-template-columns: minmax(0, 1fr); }
+  .char-screen .tabs [data-tab='Recruit'] { display: none; }
+  .app { padding-bottom: 100px; }
+}
+
+@media (orientation: landscape) {
+  .app:not(.is-lobby) {
+    height: calc(100vh / var(--z, 1)); height: calc(100dvh / var(--z, 1)); min-height: 0; overflow: hidden;
+    padding-top: 10px; padding-bottom: 12px; gap: 10px;
+  }
+  .app:not(.is-lobby) > main { flex: 1; min-height: 0; margin: 0 auto; }
+  .app .page { max-width: 1400px; }
+
+  /* the map button is part of the bar */
+  .top .minimap, .top .minimap-close { position: relative; right: auto; bottom: auto; flex: none; box-shadow: none; z-index: 1; }
+  .top .minimap { width: 128px; height: 46px; border-radius: 12px; }
+  .top .minimap img { height: 100%; }
+  .top .minimap-label { top: 0; font-size: 13px; background: rgba(4, 9, 23, 0.5); }
+
+  /* map */
+  .app .map-page { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 27vw, 350px); gap: 12px; }
+  .app .map-frame, .app .map-page .info { min-height: 0; height: 100%; }
+  .app .map-viewport { height: 100%; min-height: 0; }
+  .app .map-hint { display: none; }
+  .app .map-page .info { display: block; overflow-y: auto; padding: 14px 16px; }
+  .app .map-page .info::after { display: none; }
+  .app .map-page .info-art, .app .map-page .rule { display: none; }
+  .app .map-page .facts { grid-template-columns: minmax(0, 1fr); }
+  .app .map-page .info h2 { font-size: 21px; }
+
+  /* missions */
+  .app .missions-page { display: grid; grid-template-columns: clamp(220px, 27%, 340px) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .app .ms-how { grid-template-columns: minmax(0, 1fr); }
+  .app .ms-list { height: 100%; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 118px); }
+  .missions-page > .note { grid-column: 1 / -1; grid-row: 1; margin: 0; }
+
+  /* profile */
+  .app .profile-page { display: flex; flex-direction: column; gap: 10px; }
+  .app .pf-grid { flex: 1; min-height: 0; grid-template-columns: minmax(170px, 1fr) minmax(0, 1.7fr) minmax(0, 1.7fr); gap: 12px; align-items: start; }
+  .app .pf-card { grid-row: auto; }
+  .app .pf-grid .set-group { margin: 0; }
+  .app .pf-badges ul { grid-template-columns: minmax(0, 1fr); }
+
+  /* settings */
+  .app .settings-page { max-width: 1400px; display: flex; flex-direction: column; }
+  .app .settings-page .set-status { margin: 0; }
+  .app .set-grid { min-height: 0; columns: 3; column-gap: 14px; }
+  .app .set-grid .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .app .set-grid .set-row .muted { grid-column: 1; margin: 2px 0 0; }
+  .app .set-grid .set-group { break-inside: avoid; margin: 0 0 12px; padding: 12px 16px; }
+
+  /* chapters */
+  .app .chapters-page { display: flex; flex-direction: column; gap: 8px; }
+  .app .chapters-page .page-lead { margin: 0; }
+  .app .chapter-grid { flex: 1; min-height: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .app .chapter-card { min-height: 0; }
+  .app .cc-art .chip.status-planned { background: rgba(4, 9, 23, 0.78); }
+  .app .cc-art { flex: 1; min-height: 0; aspect-ratio: auto; }
+  .app .cc-body { flex: none; padding-top: 28px; gap: 5px; }
+  .app .cc-body h2 { font-size: 18px; }
+  .app .cc-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .app .cc-map { min-height: 36px; font-size: 14px; }
+
+  /* characters */
+  .app .char-screen { width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch; }
+  .app .char-col-left, .app .char-screen .roster, .app .char-screen .showcase, .app .char-screen .details { min-height: 0; height: 100%; grid-column: auto; }
+  .app .char-screen .roster { display: flex; flex-direction: column; }
+  .app .char-screen .roster h3, .app .char-screen .det-head, .app .char-screen .details > .rule { display: none; }
+  .app .char-grid { flex: 1; min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .app .char-card { aspect-ratio: auto; min-height: 0; }
+  .app .char-screen .stage, .app .char-screen .stage.has-model { min-height: 0; padding-top: 16px; }
+  .app .char-screen .stage-portrait { width: auto; height: 60%; min-height: 0; }
+  .app .char-screen .details { display: flex; flex-direction: column; }
+  .app .char-screen .tabs { flex: none; }
+  .app .char-screen .tab-body { flex: 1; min-height: 0; overflow-y: auto; }
+  .app .char-screen .recruit { flex: none; }
+  .app .char-screen .ov-skills { display: none; }
+}
+@media (orientation: landscape) and (min-height: 621px) {
+  .char-screen .tabs [data-tab='Recruit'] { display: none; }
+  .char-screen .details[data-now='Recruit'] .tab-body { display: none; }
+}
+
+/* Phones held sideways */
+@media (orientation: landscape) and (max-height: 620px) {
+  .tall-only, .ms-note { display: none; }
+  .app:not(.is-lobby) { padding-top: 6px; padding-bottom: 8px; gap: 6px; }
+  .app .side-nav { top: 6px; }
+  .app .brand-logo { height: 42px; }
+  .app .top .page-title { font-size: 22px; }
+  .app .top .sound-toggle { width: 42px; height: 42px; }
+  .app .top .minimap, .app .top .minimap-close { height: 42px; min-height: 42px; }
+  .app .top .minimap { width: 112px; }
+  .app .top .minimap-label { font-size: 12px; }
+  .app .frame::after, .app .panel.frame::before, .app .info.frame::before { display: none; }
+
+  .app .map-page { grid-template-columns: minmax(0, 1fr) clamp(250px, 36vw, 310px); gap: 8px; }
+  .app .map-frame { padding: 3px; }
+  /* the whole map is small here: only the levels that exist; zoom in or tap a region for the rest */
+  .app .map-content.far :is(.state-planned, .state-comingSoon) { display: none; }
+  .app .map-controls { top: auto; right: 8px; bottom: 8px; flex-direction: row; }
+  .app .map-controls button { width: 40px; height: 40px; }
+  .app .map-page .info { padding: 8px 10px; font-size: 13px; line-height: 1.35; }
+  .app .map-page .info h2 { font-size: 16px; margin: 2px 0 4px; gap: 6px; }
+  .app .map-page .info h2 .range { font-size: 11.5px; padding: 1px 7px; }
+  .app .map-page .h-emblem { width: 26px; height: 26px; }
+  .app .map-page .stat { padding: 1px 0; }
+  .app .map-page .bar { margin: 3px 0; height: 6px; }
+  .app .map-page .desc { font-size: 12.5px; margin: 0 0 6px; }
+  .app .map-page .back { min-height: 40px; font-size: 13px; }
+  .app .map-page .legend, .app .map-page .identity { display: none; }
+  .app .region-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .app .region-list button { grid-template-columns: 26px minmax(0, 1fr); gap: 0 6px; min-height: 44px; padding: 2px 4px; border-color: var(--gold-dim); }
+  .app .region-list .emblem { width: 26px !important; height: 26px !important; grid-row: span 2; }
+  .app .region-list .rl-name { font-size: 12px; align-self: end; }
+  .app .region-list .rl-range { font-size: 10.5px; align-self: start; }
+  .app .region-list .rl-built { display: none; }
+  .app .map-page .tabs { margin-bottom: 6px; }
+  .app .map-page .tabs button { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+  .app .map-page .facts { gap: 4px; }
+  .app .map-page .fact { min-height: 0; padding: 3px 6px 3px 34px; }
+  .app .map-page .fact-icon { width: 24px; height: 24px; left: 5px; }
+  .app .map-page .facts dt { font-size: 10px; }
+  .app .map-page .facts dd { font-size: 12px; margin: 0; }
+  .app .map-page .note { margin-top: 6px; padding: 5px 8px; font-size: 12px; }
+  .app .map-page .play-level { margin-top: 6px; min-height: 40px; }
+  .app .map-page .level-chips { gap: 5px; }
+  .app .map-page .built-line { font-size: 12px; margin: 0 0 5px; }
+
+  .app .missions-page { gap: 10px; }
+  .app .ms-rank { padding: 8px 10px; margin: 0 0 8px; gap: 8px; }
+  .app .ms-rank .art-icon { width: 40px; height: 40px; }
+  .app .ms-rank strong { font-size: 16px; }
+  .app .ms-rank span { font-size: 11.5px; }
+  .app .ms-how { gap: 5px; margin: 0; }
+  .app .ms-how .art-icon { width: 30px; height: 30px; }
+  .app .ms-how strong { font-size: 13px; }
+  .app .ms-how small, .app .ms-name small { font-size: 11px; line-height: 1.25; }
+  .app .ms-list { gap: 6px; grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  .app .ms-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 40px; grid-template-rows: auto auto; align-content: center; padding: 2px 6px 2px 8px; gap: 2px 8px; }
+  .app .ms-n, .app .ms-go { grid-row: 1 / 3; align-self: center; }
+  .app .ms-n { grid-column: 1; }
+  .app .ms-go { grid-column: 3; }
+  .app .ms-name { grid-column: 2; grid-row: 1; }
+  .app .ms-stars { grid-column: 2; grid-row: 2; }
+  .app .ms-n { width: 16px; font-size: 16px; }
+  .app .ms-name strong { font-size: 12.5px; line-height: 1.15; white-space: normal; }
+  .app .ms-stars .art-icon { width: 17px; height: 17px; }
+  .app .ms-go { width: 40px; height: 40px; }
+
+  .app .pf-grid { gap: 8px; grid-template-columns: minmax(150px, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr); align-items: stretch; }
+  .app .pf-grid .set-group { padding: 8px 10px; }
+  .app .pf-grid h2 { font-size: 15px; margin: 0 0 2px; }
+  .app .pf-avatar { height: clamp(80px, 29vh, 130px); aspect-ratio: auto; object-position: 50% 20%; }
+  .app .pf-name { margin-top: 4px; }
+  .app .pf-name label { font-size: 12px; }
+  .app .pf-name div { margin-top: 0; }
+  .app .pf-name .lp-btn { padding: 0 8px; }
+  .app .pf-card .set-status { margin: 2px 0; min-height: 0; font-size: 11px; line-height: 1.2; }
+  .app .pf-pick { gap: 4px; }
+  .app .pf-pick button { width: 40px; height: 40px; }
+  .app .pf-grid .stat { font-size: 13px; padding: 1.5px 0; }
+  .app .pf-grid .bar { margin: 2px 0; height: 6px; }
+  .app .pf-grid .stat .art-icon { width: 16px; height: 16px; }
+  .app .pf-badges ul { gap: 3px; }
+  .app .pf-badges .art-icon { width: 32px; height: 32px; }
+  .app .pf-badges strong { font-size: 13px; line-height: 1.2; }
+  .app .pf-badges small { font-size: 11px; line-height: 1.2; display: block; }
+
+  .app .settings-page { display: grid; grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .app .set-tabs { display: flex; flex-direction: column; gap: 6px; }
+  .app .set-tabs button { min-height: 44px; border-radius: 10px; border: 1px solid var(--gold-dim); background: rgba(8, 17, 44, 0.7); color: var(--text-2); }
+  .app .set-tabs button[aria-pressed='true'] { color: #fff; border-color: var(--gold); background: rgba(226, 189, 98, 0.2); }
+  .app .set-grid { grid-column: 2; grid-row: 1; columns: auto; overflow-y: auto; }
+  .app .settings-page .set-status { grid-column: 2; grid-row: 2; min-height: 16px; font-size: 12px; }
+  .app .set-grid .set-group:not(.on) { display: none; }
+  .app .set-grid .set-group { margin-bottom: 6px; padding: 6px 12px; }
+  .app .set-group h2 { font-size: 15px; margin: 0 0 2px; }
+  .app .set-grid .set-row { grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); padding: 3px 0; gap: 0 12px; font-size: 13.5px; }
+  .app .set-grid .set-row .muted { grid-column: 2; margin: 0; font-size: 11.5px; line-height: 1.25; }
+  .app .set-grid .set-group > .muted.small { margin: 2px 0; font-size: 11.5px; }
+
+  .app .chapter-grid { gap: 8px; }
+  .app .cc-art { position: absolute; inset: 0; border: 0; border-radius: var(--radius); }
+  .app .cc-art::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(4, 9, 23, 0.15), rgba(4, 9, 23, 0.93) 62%); }
+  .app .cc-art .chip, .app .cc-sum { display: none; }
+  .app .cc-num { left: 6px; top: 6px; bottom: auto; z-index: 1; }
+  .app .cc-num .emblem { width: 34px !important; height: 34px !important; }
+  .app .cc-body { position: relative; z-index: 1; flex: 1; justify-content: flex-end; padding: 6px 8px; gap: 2px; }
+  .app .cc-body h2 { font-size: 14px; }
+  .app .cc-body .range { font-size: 11px; }
+  .app .cc-body .level-chips { gap: 3px; }
+  .app .cc-body .lchip.state-planned, .app .cc-body .lchip.state-comingSoon { display: none; }
+  .app .cc-map { position: absolute; top: 4px; right: 4px; margin: 0; min-height: 40px; padding: 0 10px; font-size: 0; }
+  .app .cc-map::before { content: 'Map »'; font-size: 12.5px; }
+
+  .app .char-screen { gap: 8px; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 1.3fr); }
+  .app .char-screen .panel { padding: 6px 8px; }
+  .app .char-screen .filters { display: none; }
+  .app .char-grid { gap: 5px; }
+  .app .chc-name { font-size: 11.5px; bottom: 17px; left: 5px; right: 3px; }
+  .app .chc-status { font-size: 9.5px; bottom: 3px; left: 5px; right: 2px; }
+  .app .char-card.locked .chc-status > svg, .app .char-screen .stage-name .tier { display: none; }
+  .app .char-screen .stage, .app .char-screen .stage.has-model { padding: 6px 44px 4px; }
+  .app .char-screen .stage-name h2 { font-size: 17px; }
+  .app .char-screen .stage-name p { font-size: 11.5px; margin: 0 0 2px; }
+  .app .char-screen .stage-nav { width: 40px; height: 40px; left: 4px; }
+  .app .char-screen .stage-nav.next { left: auto; right: 4px; }
+  .app .char-screen .model-status { display: none; }
+  .app .char-screen .subtitle { padding: 4px 8px; line-height: 1.2; }
+  .app .char-screen .subtitle q { font-size: 11.5px; }
+  .app .char-screen .stage-controls { flex-wrap: nowrap; padding: 4px; gap: 4px; }
+  .app .char-screen .view-modes { flex-wrap: nowrap; gap: 3px; }
+  .app .char-screen .view-modes button, .app .char-screen .voice-btn { min-height: 36px; padding: 2px 6px; font-size: 11px; line-height: 1.15; }
+  .app .char-screen .voice-btn small { display: none; }
+  .app .char-screen .tabs { margin-bottom: 6px; justify-content: space-between; }
+  .app .char-screen .tabs button { padding: 4px 3px; min-height: 38px; font-size: 11.5px; letter-spacing: -0.01em; }
+  .app .char-screen .desc, .app .char-screen .story p { font-size: 12.5px; line-height: 1.35; margin-bottom: 6px; }
+  .app .det-facts { grid-template-columns: 1fr 1fr; margin: 0; }
+  .app .det-facts > div { padding: 3px 7px; }
+  .app .det-facts dt { font-size: 9.5px; }
+  .app .det-facts dd { font-size: 12px; margin: 0; line-height: 1.25; }
+  .app .char-screen .skill { grid-template-columns: 38px minmax(0, 1fr); padding: 5px; gap: 7px; }
+  .app .char-screen .skill img { width: 36px; height: 36px; }
+  .app .char-screen .skill h4 { font-size: 13px; }
+  .app .char-screen .skill p { font-size: 12px; line-height: 1.3; }
+  .app .char-screen .recruit { margin: 0; padding: 8px 10px; font-size: 13px; }
+  .app .char-screen .details:not([data-now='Recruit']) .recruit, .app .char-screen .details[data-now='Recruit'] .tab-body { display: none; }
+}
+
+/* The narrowest phones, held sideways */
+@media (orientation: landscape) and (max-height: 620px) and (max-width: 760px) {
+  .app .region-list .rl-name { font-size: 11px; line-height: 1.05; white-space: normal; }
+  .app .missions-page { grid-template-columns: 185px minmax(0, 1fr); }
+  .app .ms-list .locked .ms-name small { display: none; }
+  .app .map-page .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .app .cc-num .emblem { width: 28px !important; height: 28px !important; }
+  .app .cc-body h2 { font-size: 13px; }
+  .app .cc-body .range { font-size: 10px; letter-spacing: -0.02em; white-space: nowrap; }
+  .app .cc-body .level-chips { flex-wrap: nowrap; }
+  .app .cc-body .lchip { min-width: 28px; width: 28px; height: 36px; padding: 0; border-radius: 12px; font-size: 12px; }
+}
