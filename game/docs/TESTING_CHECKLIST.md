@@ -4,7 +4,19 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-23, Enemy Milestone 3, phones and desktops (all executed here)
+## Latest full run — 2026-12-23, Chapter 3 and sculpted monsters (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 23 files, 336 / 336. New: Levels 7–8 played from start to goal with real physics, as Aaron alone and with each companion; the enemy limit; model files (one mesh, size and triangle limits) |
+| New: `smoke:canyons` (Levels 7–8 with real key presses, reload, sculpted monsters, fallback without the model files, phone hint and button) | ✅ 24/24 |
+| Other browser suites | ✅ smoke 42/42 · touch 27/27 · loading 25/25 · trials 27/27 · campaign 27/27 · sculpted 12/12 · combat 25/25 · combat2 14/14 · guardian 16/16 · screens 16/16. combat2 first failed 2 checks because the test looked for the wisp one level too high in the scene; the test was corrected, its limits were not changed. Trials needs the machine to itself: it failed checks beside another suite and passed alone |
+| Website | ✅ 48 / 48 unit, 118 / 118 end-to-end |
+| `./gradlew assembleDebug` | ✅ debug APK built, signature verified |
+| Real Android phone, speed with the new models | ❌ not done |
+| Difficulty for a person | ❌ not play-tested; only simulated players |
+
+## Earlier full run — 2026-12-23, Enemy Milestone 3, phones and desktops (all executed here)
 
 | Check | Result |
 |---|---|

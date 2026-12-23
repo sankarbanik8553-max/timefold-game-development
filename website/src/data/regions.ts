@@ -9,8 +9,8 @@ export const TOTAL_LEVELS = 50;
  * The eight regions and their fixed level allocation (design brief v4.0, §3).
  * Do not change the ranges without the creator's approval.
  *
- * `status` is the creator's development status. Sunken Ruins is marked developed because
- * Levels 5–6 are built and playable in the game (game/, Milestone 5a).
+ * `status` is the creator's development status. Sunken Ruins and Crystal
+ * Canyons are marked developed because Levels 5–8 are built and playable in the game (game/).
  */
 export const REGIONS: readonly Region[] = [
   {
@@ -28,7 +28,7 @@ export const REGIONS: readonly Region[] = [
     label: { x: 640, y: 610, w: 210, h: 52 }, focus: { x: 560, y: 400, w: 560, h: 300 }, image: 'regions/sunken-ruins.jpg',
   },
   {
-    id: 'crystal-canyons', number: 3, name: 'Crystal Canyons', firstLevel: 7, lastLevel: 8, status: 'comingSoon',
+    id: 'crystal-canyons', number: 3, name: 'Crystal Canyons', firstLevel: 7, lastLevel: 8, status: 'developed',
     identity: ['Glowing crystals', 'Floating platforms', 'Purple and cyan energy', 'Suspended rock formations'],
     summary: 'Canyons of living crystal and floating stone.',
     accent: '#c58cff',

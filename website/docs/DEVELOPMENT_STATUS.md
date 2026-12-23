@@ -70,7 +70,7 @@ touch, and play pauses; turning back to landscape shows the Pause menu with Resu
 - The lobby's choice of centre character is display only; the game picks its own starting character.
 - The talk animation is a body and hand gesture; there is no lip sync. Aaron, Aerin, Kael and Nyra have no recorded voice.
 - Ability animations do not exist yet; the Animations tab plays the model's idle/walk/run/jump/talk clips.
-- The prompt said Levels 1–4 are built; the game actually has Levels 1–6, so 1–6 are playable.
+- The prompt said Levels 1–4 are built; the game actually has Levels 1–8, so 1–8 are playable.
 - Rubies and Ruby purchases are not implemented (locked until Level 12; no real-money purchases).
 - Progress lives in this browser only and does not sync between devices. There is no account system.
 - The game is served from the same site only after `npm run game:sync`; without it Play Game says the game build is missing.

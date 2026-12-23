@@ -77,6 +77,20 @@ const DEVELOPED: Record<number, LevelDetails> = {
     collectibles: ['1 Time Shard', '1 Memory Fragment', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
     rewards: ['Kael joins the party', 'Chapter ending'],
   },
+  7: {
+    name: 'The Prism Road', objective: 'Follow the light through the canyon',
+    description: 'A road once lit by beams of light, now broken and overgrown with crystal. The old lamps still burn, if someone shows the light where to go.',
+    puzzleCategory: 'Light beams and prisms', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional routes)', 'Temporal Control (Kael, optional routes)'],
+    collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: undefined,
+  },
+  8: {
+    name: 'The Stillpoint', objective: 'Wake the laboratory between two ages',
+    description: 'A Chronari laboratory where someone tried to make one moment last for ever. The chapter finale.',
+    puzzleCategory: 'Light beams across two ages', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional routes)', 'Temporal Control (Kael, optional routes)'],
+    collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['Chapter ending'],
+  },
 };
 
 function buildLevels(): Level[] {

@@ -1,6 +1,7 @@
 import type { Presence } from '../time/TimeState';
 import type { CharacterId } from '../config/characters';
 import type { EnvironmentId } from '../environments/themes';
+import type { Dir } from '../puzzles/LightBeam';
 
 /** Visual style for a solid block; environment builders map these to meshes. */
 export type BlockStyle = 'ground' | 'stone' | 'ruinStone' | 'bridge' | 'gate' | 'rubble' | 'stairs' | 'log' | 'shrine' | 'trunk'
@@ -42,7 +43,9 @@ export interface TriggerDef {
 }
 
 export interface DecorDef {
-  kind: 'pillar' | 'brokenPillar' | 'arch' | 'statue' | 'vines' | 'mushrooms' | 'rock';
+  kind: 'pillar' | 'brokenPillar' | 'arch' | 'statue' | 'vines' | 'mushrooms' | 'rock'
+    /** Crystal Canyons: a cluster of glowing crystals; a rock hanging in the air. */
+    | 'crystals' | 'floatingRock';
   x: number; y: number; z: number;
   scale?: number;
   presence?: Presence;
@@ -66,11 +69,12 @@ export interface BoxDef { x: number; y: number; w: number; h: number }
  *  - vineSeed:  Aerin's Nature Manipulation grows the vines in `grows`,
  *  - generator: Nyra's Technology Manipulation repairs it and opens `opens`,
  *  - recruit:   a companion waiting to join (spec §7 recruitment),
+ *  - prism:     a crystal on a stand that turns to its next direction and bends light beams (see BeamDef),
  *  - timeCore:  the altar where Aaron finds the Time Core (Level 1); taking it unlocks Time Shift.
  */
 export interface InteractableDef {
   id: string;
-  kind: 'glyphStone' | 'mural' | 'vineSeed' | 'generator' | 'recruit' | 'timeCore';
+  kind: 'glyphStone' | 'mural' | 'vineSeed' | 'generator' | 'recruit' | 'timeCore' | 'prism';
   /** x centre; y = ground surface it stands on. */
   x: number;
   y: number;
@@ -92,7 +96,44 @@ export interface InteractableDef {
   opens?: string;
   /** recruit: the companion who joins. */
   character?: CharacterId;
+  /** prism: the directions it can send light, in the order it turns through them (starts at the first). */
+  facings?: Dir[];
+  /** prism: where its crystal sits (default: 1.5 above y, straight over the stand). */
+  head?: { x: number; y: number };
 }
+
+/** Height of a prism's crystal above the ground it stands on. */
+export const PRISM_HEAD = 1.5;
+/** Where a prism's crystal is, in world space. */
+export function prismHead(i: InteractableDef): { x: number; y: number } {
+  return i.head ?? { x: i.x, y: i.y + PRISM_HEAD };
+}
+
+/**
+ * A Chronari light beam (Chapter 3). The player turns prisms until the beam reaches its
+ * receiver; from then on the receiver stays charged (saved like a solved puzzle).
+ * Rock, closed doors and crystal walls of the current age stop the light; moving and
+ * unstable stones do not. Several beams may open the same door: it needs all of them.
+ */
+export interface BeamDef {
+  id: string;
+  /** Emitter. */
+  x: number;
+  y: number;
+  dir: Dir;
+  /** Age in which the emitter still runs (default both). */
+  worksIn?: Presence;
+  receiver: { x: number; y: number };
+  /** Prisms and fixed mirrors the solved beam passes, in order (Echo Sight shows this path). */
+  route: string[];
+  opens?: string;
+  /** Bridge of hard light the receiver switches on. */
+  bridge?: BoxDef;
+  objective?: number;
+}
+
+/** Crystal fixed high in the rock: always turns a beam the same way. */
+export interface MirrorDef { id: string; x: number; y: number; dir: Dir }
 
 /** Ordered-switch puzzle (see puzzles/SequencePuzzle) that opens a door when solved. */
 export interface PuzzleDef {
@@ -210,4 +251,6 @@ export interface LevelDef {
   collectibles?: CollectibleDef[];
   unstables?: UnstableDef[];
   movers?: MoverDef[];
+  beams?: BeamDef[];
+  mirrors?: MirrorDef[];
 }

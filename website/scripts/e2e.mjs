@@ -99,12 +99,12 @@ try {
   check('exactly 50 level markers', (await page.$$('[data-level]')).length === 50);
   const states = await page.$$eval('[data-level]', (els) => els.map((e) => [Number(e.dataset.level), e.dataset.state]));
   const byState = (s) => states.filter(([, st]) => st === s).map(([n]) => n);
-  check('new player: Level 1 is current, built Levels 2–6 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
-    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
-  check('Levels 7–11 coming soon', JSON.stringify(byState('comingSoon')) === JSON.stringify([7, 8, 9, 10, 11]));
+  check('new player: Level 1 is current, built Levels 2–8 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
+    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6, 7, 8]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
+  check('Levels 9–11 coming soon', JSON.stringify(byState('comingSoon')) === JSON.stringify([9, 10, 11]));
   check('Levels 12–50 planned', byState('planned').length === 39 && byState('planned')[0] === 12);
   check('nothing completed without a saved game', byState('completed').length === 0);
-  check('journey overview shows 6/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('6'));
+  check('journey overview shows 8/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('8'));
   check('world intro panel shown', !!(await page.$('[data-panel="world"]')));
 
   // Region selection

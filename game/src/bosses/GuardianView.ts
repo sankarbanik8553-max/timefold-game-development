@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { Guardian, Wave } from './Guardian';
+import { withSculpt, type Sculpt } from '../enemies/SculptedEnemy';
 
 /**
- * The Stillwater Guardian (procedural: no sculpted model exists, see ASSET_MANIFEST.md).
+ * The Stillwater Guardian. A sculpted body and fists (SculptedEnemy.ts) replace the simple
+ * stone shapes once loaded; halo, core, shutters, ward and waves are always built here.
  * A tall Chronari statue of drowned stone and bronze: helm with a slit of light, a
  * tapering robe instead of legs, two free-floating stone fists, a halo ring at its
  * back and, behind two shutters on its chest, the core.
@@ -49,6 +51,11 @@ export class GuardianView {
     s.closePath();
     return new THREE.ExtrudeGeometry(s, { depth: 1.8, bevelEnabled: false }).translate(0, 0, -0.9);
   })();
+  /** Sculpted body and fists, once loaded. */
+  private sculpts: Sculpt[] = [];
+  /** Where the core sits, and how big it is, in the body in use. */
+  private coreSize = 1;
+  private shutterX = [0.12, 0.36];
   private tint = new THREE.Color();
   private hitT = 0;
   private wake = 0;
@@ -78,6 +85,7 @@ export class GuardianView {
     add(b, new THREE.ConeGeometry(0.22, 0.3, 6), this.bronze, 0, 2.53);
     add(b, new THREE.BoxGeometry(0.05, 0.34, 0.05), this.bronze, 0, 2.12, 0.25);
     for (const s of [-1, 1]) add(b, new THREE.BoxGeometry(0.13, 0.045, 0.05), this.glow, s * 0.1, 2.23, 0.24).rotation.z = s * 0.25;
+    const simple = [...b.children];
     // halo ring with eight hour marks
     this.halo = add(b, new THREE.TorusGeometry(0.85, 0.045, 8, 48), this.bronze, 0, 2.05, -0.4);
     for (let i = 0; i < 8; i++) {
@@ -89,7 +97,8 @@ export class GuardianView {
     this.core.name = 'guardian-core';
     for (const s of [-1, 1]) this.shutters.push(add(b, new THREE.BoxGeometry(0.24, 0.5, 0.08), this.bronze, s * 0.12, 1.52, 0.66));
     // water runes on the robe
-    for (const x of [-0.24, 0, 0.24]) add(b, new THREE.BoxGeometry(0.035, 0.34, 0.03), this.glow, x, 0.7, 0.55).rotation.x = -0.3;
+    for (const x of [-0.24, 0, 0.24]) simple.push(add(b, new THREE.BoxGeometry(0.035, 0.34, 0.03), this.glow, x, 0.7, 0.55));
+    for (const r of simple.slice(-3)) r.rotation.x = -0.3;
     for (let i = 0; i < 2; i++) {
       const f = new THREE.Group();
       add(f, new THREE.DodecahedronGeometry(0.33), this.stone, 0, 0).scale.set(1, 1.05, 0.9);
@@ -98,6 +107,40 @@ export class GuardianView {
       this.fists.push(f);
       b.add(f);
     }
+    withSculpt('guardian-body', 'guardian-body', 0.3, () => true, (s) => {
+      for (const o of simple) o.visible = false;
+      const body = new THREE.Group();
+      body.scale.set(1.18, 1, 1.18);
+      body.add(s.mesh);
+      b.add(body);
+      this.sculpts.push(s);
+      for (const k of [-1, 1]) add(b, new THREE.BoxGeometry(0.075, 0.03, 0.04), this.glow, k * 0.055, 2.34, 0.17).rotation.z = k * 0.2;
+      // the core sits in the socket carved in its chest
+      this.core.position.set(0, 1.875, 0.27);
+      this.coreSize = 0.55;
+      this.shutterX = [0.045, 0.17];
+      for (const m of this.shutters) {
+        m.scale.set(0.38, 0.42, 0.5);
+        m.position.set(m.position.x, 1.875, 0.34);
+      }
+    });
+    withSculpt('guardian-fist', 'guardian-fist', 0.3, () => true, (s) => {
+      this.fists.forEach((f, i) => {
+        for (const o of f.children) o.visible = false;
+        const one = i ? new THREE.Mesh(s.mesh.geometry, s.mat) : s.mesh;
+        if (i) {
+          one.position.copy(s.mesh.position);
+          one.quaternion.copy(s.mesh.quaternion);
+          one.scale.copy(s.mesh.scale);
+        }
+        const hand = new THREE.Group();
+        hand.scale.x = i ? -1 : 1; // a left and a right
+        hand.add(one);
+        one.castShadow = true;
+        f.add(hand);
+      });
+      this.sculpts.push(s);
+    });
     const wardGeo = new THREE.IcosahedronGeometry(1.65, 1);
     this.ward = new THREE.Mesh(wardGeo, this.wardMat);
     this.ward.name = 'guardian-ward';
@@ -163,8 +206,8 @@ export class GuardianView {
       f.scale.setScalar(1 + 0.25 * heat);
     });
     this.halo.rotation.z = t * (0.15 + heat * 3) * w;
-    this.shutters.forEach((m, i) => { m.position.x = (i ? 1 : -1) * lerp(0.12, 0.36, this.openK); });
-    this.core.scale.setScalar(1 + this.openK * (0.35 + 0.12 * Math.sin(elapsed * 9)));
+    this.shutters.forEach((m, i) => { m.position.x = (i ? 1 : -1) * lerp(this.shutterX[0], this.shutterX[1], this.openK); });
+    this.core.scale.setScalar(this.coreSize * (1 + this.openK * (0.35 + 0.12 * Math.sin(elapsed * 9))));
 
     const lit = (0.12 + 0.88 * w) * (1 - fall);
     this.tint.copy(GLOW).lerp(HOT, heat);
@@ -173,6 +216,7 @@ export class GuardianView {
     this.coreMat.color.copy(this.hitT > 0 ? new THREE.Color('#ffffff') : GOLD);
     this.coreMat.opacity = this.openK * (1 - fall);
     this.stone.emissive.set(this.hitT > 0 ? '#4c8ba0' : '#0b1c26').lerp(HOT, heat * 0.1);
+    for (const m of this.sculpts) m.set(1 - fall * fall, this.hitT > 0 ? 0.6 : heat * 0.45, this.hitT > 0 ? GLOW : HOT, 0.35 + 0.65 * w);
     this.light.color.copy(this.tint);
     this.light.intensity = (2.5 + 5 * heat + 5 * this.openK) * lit;
     for (const m of [this.stone, this.bronze, this.glow]) m.opacity = 1 - fall * fall;

@@ -24,9 +24,9 @@ Echo Guardian (Ch 5), Collapsed Core (Ch 7), The Keeper (Ch 8).
 *A knot of the Fracture's shadow that only exists in the Present. In the Past it is an empty
 outline: the shadow has not happened yet.*
 
-- **Look** (procedural, no model file yet): a dark flame-shaped body with a violet aura rim,
-  narrow cyan slit eyes, a turning shard of Fracture crystal in its chest, smoky tendrils and a
-  soft ground shadow. Height about 0.85 m, so roughly half of Aaron's height.
+- **Look** (sculpted model, `public/models/enemies/shadowling.glb`): a dark living flame with a curled tip,
+  narrow cyan eyes, small clawed arms, a shard of Fracture crystal in its chest and feet of curling smoke.
+  A flame-shaped aura flares magenta in the wind-up. Height about 0.85 m, so roughly half of Aaron's height.
 - **Era**: Present only. While the player is in the Past, every Shadowling is *dormant*: it is drawn at
   16 % opacity, it is frozen, it cannot be hit and it cannot hurt.
 - **Stats**: 3 HP · patrol 1.2 m/s · chase 3.1 m/s · notices you within 7 m (and 2.6 m of height)
@@ -54,8 +54,8 @@ hunt; it holds its ground.*
 - **Behaviour: guard.** It is rooted to the spot where it appeared and never moves more than
   1.8 m from it, however far the player goes. It blocks a narrow stretch of path, but it has no
   collider and is only 0.7 m tall, so the player can always jump over it or walk past.
-- **Look** (procedural): a low, wide mound of dark bramble with a ring of ten thorns, two small
-  green eyes and a few leaves.
+- **Look** (sculpted model, `public/models/enemies/thornCrawler.glb`): a beetle-like shell of woven dark roots with
+  carved thorns, green eyes and leaves. Ten more thorns shoot out in the wind-up and burst; it sinks down while it recovers.
 - **Era**: both. A Time Shift does not help here, because the bramble exists in both eras.
 - **Stats**: 4 HP · patrol 0.5 m/s · chase 1.1 m/s (slow) · notices you within 5 m after 0.5 s.
 - **Attack: Thorn Burst**: 1 damage, 1.35 m reach **on both sides at once**.
@@ -79,7 +79,8 @@ hunt; it holds its ground.*
   not hold the attack token (so it never stalls another enemy's turn).
 - **Echo Sight** (Aaron) reveals it: a faded wisp is drawn clearly with a violet halo and can be struck.
   A strike knocks it back into time.
-- **Look** (procedural): a pale glowing core in a soft halo with three orbiting motes, bobbing gently.
+- **Look** (sculpted model, `public/models/enemies/echoWisp.glb`): a round pale-blue spirit with large eyes, a crystal crown,
+  petal fins and a tail of mist, in a soft halo with three orbiting motes.
 - **Era**: both.
 - **Stats**: 2 HP · chase 2.2 m/s · notices you within 8 m.
 - **Attack: Echo Pulse**: 1 damage, 1.1 m reach all around it.
@@ -93,7 +94,8 @@ hunt; it holds its ground.*
 *A statue of the Chronari that never put its burden down. It stands watch over the vault's Time Spear.*
 
 - **Role**: the keeper of Level 6's Time Spear. It is neither a regular enemy nor one of the four story bosses. Data: `src/bosses/GuardianConfig.ts`.
-- **Look** (procedural): stone and bronze, floating fists, a halo, and a core behind shutters.
+- **Look** (sculpted model, `public/models/enemies/guardian-body.glb`, `guardian-fist.glb`): a helmed statue of drowned stone and bronze
+  with two floating fists. The halo, the core and its shutters are still built in code.
 - **Rule**: its core can be struck only while it is open (gold), after each attack.
 - **Attacks**, in a fixed order that can be learned. Each costs 1 vitality:
   - *Slam*: both fists, 2.4 m reach. Step back, or leap.

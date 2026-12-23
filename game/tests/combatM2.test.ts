@@ -4,10 +4,11 @@ import { Enemy, type AIContext, type EnemyEvent, type GroundProbe } from '../src
 import { EnemyManager } from '../src/enemies/EnemyManager';
 import { CombatManager, type CombatEvent } from '../src/combat/CombatManager';
 import { validateEncounter } from '../src/combat/EncounterManager';
-import { CAUSEWAY_COURT, ENCOUNTERS, HEARTWOOD_FOREST_EDGE, VAULT_EXIT, encountersForLevel, type EncounterDef } from '../src/levels/data/encounters';
+import { CAUSEWAY_COURT, ENCOUNTERS, HEARTWOOD_FOREST_EDGE, PRISM_ROAD_CROSSING, VAULT_EXIT, encountersForLevel, type EncounterDef } from '../src/levels/data/encounters';
 import { campaignLevel } from '../src/levels/campaign';
 import { HEARTWOOD } from '../src/levels/data/heartwood';
 import { DROWNED_CAUSEWAY } from '../src/levels/data/drownedCauseway';
+import { PRISM_ROAD } from '../src/levels/data/prismRoad';
 import { STILLWATER_VAULT } from '../src/levels/data/stillwaterVault';
 import { FIXED_DT } from '../src/config/physics';
 import type { LevelDef } from '../src/levels/LevelData';
@@ -252,6 +253,36 @@ describe('Levels 4–6 encounters', () => {
     expect(r.reached).toBe(true);
     expect(r.log.some((e) => e.type === 'playerDown')).toBe(false);
     expect(r.log.some((e) => e.type === 'abandoned')).toBe(true); // left behind past the colonnade
+  });
+
+  it('Level 7: never more than two at once; the third comes when one falls', () => {
+    const cm = new CombatManager(PRISM_ROAD, [PRISM_ROAD_CROSSING]);
+    cm.startLevel();
+    const seen: string[] = [];
+    let most = 0;
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds / FIXED_DT; i++) {
+        const ev = cm.update(FIXED_DT, { attackPressed: false, player: { x: 77, y: 0.82, facing: 1, character: 'aaron', era: 'present' }, field: null });
+        for (const e of ev) if (e.type === 'spawned') seen.push(e.enemy.cfg.id);
+        cm.vitality.heal();
+        most = Math.max(most, cm.enemies.alive('l7-open-road').length);
+      }
+    };
+    run(8);
+    expect(seen).toEqual(['shadowling', 'thornCrawler']);
+    const first = cm.enemies.alive('l7-open-road')[0];
+    cm.enemies.despawn(first);
+    run(5);
+    expect(seen).toEqual(['shadowling', 'thornCrawler', 'echoWisp']);
+    expect(most).toBe(2);
+  });
+
+  it('Level 7: the player runs on to the goal', async () => {
+    const r = await runThrough(PRISM_ROAD, PRISM_ROAD_CROSSING, 72, true);
+    expect(r.log.some((e) => e.type === 'started')).toBe(true);
+    expect(r.spawned).toBe(2); // two at a time; the third waits for a free place
+    expect(r.reached).toBe(true);
+    expect(r.log.some((e) => e.type === 'playerDown')).toBe(false);
   });
 
   it('Level 6: the mixed group appears, and the player runs on to the goal', async () => {

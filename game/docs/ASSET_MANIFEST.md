@@ -92,28 +92,53 @@ three (MIT), @dimforge/rapier3d-compat (Apache-2.0), vite/vitest/typescript (MIT
 Generated with the user's paid Meshy account (140 credits). Usage is governed by Meshy's terms of service for paid-plan outputs.
 Check those terms before commercial release.
 
-## Combat (Enemy Milestones 1–3) — all procedural, no files
+## Sculpted monster models (Meshy, 2026-12-23)
+
+| File | Triangles | Preview task → texture task |
+|---|---|---|
+| `public/models/enemies/shadowling.glb` | 7,000 | `01a2a2dc-c7a2-77a1-a5df-f45c4de7864f` → `01a2a2dd-dfbc-716c-927a-3d8e51bc5605` |
+| `public/models/enemies/thornCrawler.glb` | 10,332 | `01a2a2dc-dbee-758e-93b5-25cf67c31349` → `01a2a2dd-edc5-778a-8646-5a82abd88bf0` |
+| `public/models/enemies/echoWisp.glb` | 5,000 | `01a2a2dc-e8aa-757e-9edb-a5982a21c8e0` → `01a2a2dd-f92c-7329-9fb1-0f9c4532084c` |
+| `public/models/enemies/guardian-body.glb` | 9,998 | `01a2a2dc-f564-77e8-b4e1-7d494b4fbbcd` → `01a2a2de-0665-7541-be84-3f725bbb754f` |
+| `public/models/enemies/guardian-fist.glb` | 4,000 | `01a2a2dd-011d-701e-b304-c711c8e87acc` → `01a2a2de-108f-73e2-b684-b1c47df8ac3d` |
+
+Text to 3D from original descriptions, with the user's Meshy account: **150 credits** (30 each). The originals were 28–127 MB;
+they were simplified and their textures made WebP (1024 px, the fist 512 px), 1.8 MB in all. They have no skeleton: the game moves them in code
+(`src/enemies/SculptedEnemy.ts`). The procedural bodies remain as the fallback when a file cannot be loaded.
+Check Meshy's terms before commercial release.
+
+## Chapter 3 art (ElevenLabs `gpt-image-2.5-sunburst`, 2026-12-23)
+
+| File | Generation | Credits |
+|---|---|---|
+| `public/environments/canyons-present.jpg` | `pU18RE1E44Po1my6Kyoj` | 95 |
+| `public/environments/canyons-past.jpg` | `Q5sfOmcZg5LV7JSb9ekQ` (edit of the Present picture) | 216 |
+| `public/ui/chapter3-canyons.jpg` | crop of the Present picture | — |
+
+There is no new audio: the canyons use the existing music and ambience.
+
+## Combat (Enemy Milestones 1–3) — effects made in code
 
 | Asset | Made with | Status |
 |---|---|---|
-| Shadowling (body, aura, eyes, shard, tendrils, shadow, reach strip, health bar, alert diamond) | procedural three.js (`src/enemies/EnemyView.ts`) | **placeholder**: no model file exists |
-| Thorn Crawler (bramble mound, 10 thorns, eyes, leaves) | procedural three.js (`ThornCrawlerView` in `EnemyView.ts`) | **placeholder**: no model file exists |
-| Echo Wisp (core, halo, orbiting motes, return-marker ring) | procedural three.js (`EchoWispView` in `EnemyView.ts`) | **placeholder**: no model file exists |
+| Shadowling aura, reach strip, health bar, alert diamond, shadow; simple body as fallback | procedural three.js (`src/enemies/EnemyView.ts`) | in use with the sculpted model |
+| Thorn Crawler burst thorns; simple body as fallback | procedural three.js (`ThornCrawlerView`) | in use with the sculpted model |
+| Echo Wisp halo, motes, return ring; simple core as fallback | procedural three.js (`EchoWispView`) | in use with the sculpted model |
 | Weapon visuals (Chrono Blade, Vine Staff, Twin Blades, Gauntlets) | energy-arc effect in the character's colour (`src/effects/CombatEffects.ts`); no weapon models | **placeholder** |
 | Spawn warning column | procedural three.js (`CombatEffects.ts`) | placeholder |
 | Attack button icon | inline SVG `ICONS.attack` (`src/ui/icons.ts`); no painted PNG like the other buttons | placeholder |
 | Combat sounds: swing, enemyHit, enemyDefeat, enemyWarn, enemyTelegraph, enemyLunge, playerHurt, encounterClear, thornBurst, wispFade, wispReturn | WebAudio synth (`playSynth` in `AudioSystem.ts`); no audio files are fetched | **placeholder**: no recorded or generated files |
 
-| Stillwater Guardian (statue, fists, halo, core, ward, waves) | procedural three.js (`src/bosses/GuardianView.ts`) | **placeholder**: no model file exists |
+| Stillwater Guardian halo, core, shutters, ward, waves; simple statue as fallback | procedural three.js (`src/bosses/GuardianView.ts`) | in use with the sculpted model |
 | Time Spear (shaft, blade, clock ring, bands, beam) | procedural three.js (`src/bosses/TimeSpearView.ts`) | **placeholder**: no model file exists |
 | Guardian sounds: guardianWake, Slam, Wave, Open, Block, Phase, Fall, spearFree, spearClaim | WebAudio synth | **placeholder**: no recorded or generated files |
 
 **Still missing:**
-- Stillwater Guardian 3D model (idle, wake, wind-up, slam, open, fall) and Time Spear model;
-- Shadowling, Thorn Crawler and Echo Wisp 3D models, with idle, move, wind-up, attack and dissolve animations;
+- a Time Spear model;
+- skeletons and animation clips for the monsters (they glide, lean and squash; their arms and legs do not move);
 - 4 weapon models;
 - attack animations for the 4 sculpted characters (the Meshy rigs have only idle, walk, run and jump);
 - 20 combat sound files (11 for enemies, 9 for the guardian and spear);
 - a painted attack icon.
 
-No combat asset has been generated. None is claimed.
+The monster models above are the only generated combat assets.

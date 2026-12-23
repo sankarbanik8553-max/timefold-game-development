@@ -149,8 +149,8 @@ try {
   const faint = faded ? await page.evaluate((wx) => {
     let o = -1;
     window.__timefold.scene().traverse((m) => {
-      const root = m.parent?.parent?.parent;
-      if (m.name === 'ew-core' && root?.visible && Math.abs(root.position.x - wx) < 0.05) o = m.material.opacity;
+      const root = m.parent?.parent?.parent?.parent; // turn group, float, body, root
+      if (m.name === 'ew-sculpt' && root?.visible && Math.abs(root.position.x - wx) < 0.05) o = m.material.opacity;
     });
     return o;
   }, faded.enemies.find((e) => e.phased).x) : -1;
@@ -168,8 +168,8 @@ try {
     const drawn = await page.evaluate((wx) => {
       let o = -1;
       window.__timefold.scene().traverse((m) => {
-        const root = m.parent?.parent?.parent;
-        if (m.name === 'ew-core' && root?.visible && Math.abs(root.position.x - wx) < 0.05) o = m.material.opacity;
+        const root = m.parent?.parent?.parent?.parent; // turn group, float, body, root
+        if (m.name === 'ew-sculpt' && root?.visible && Math.abs(root.position.x - wx) < 0.05) o = m.material.opacity;
       });
       return o;
     }, w.x);

@@ -27,8 +27,10 @@ export interface EnvTheme {
   id: EnvironmentId;
   looks: Record<'present' | 'past', EraLook>;
   backdrop: { present: string; past: string };
-  /** Giant trees behind the play lane; otherwise drowned colonnades. */
-  trees: boolean;
+  /** Loading-screen line while this world is built. */
+  loadingText: string;
+  /** What stands behind the play lane. */
+  scenery: 'trees' | 'colonnade' | 'crystals';
   /** Grass/reed density multiplier on walkable tops (1 = forest turf). */
   grass: number;
   /** God-ray tint. */
@@ -41,9 +43,15 @@ export interface EnvTheme {
   retheme?: (M: Materials) => void;
 }
 
-export type EnvironmentId = 'ancientForest' | 'sunkenRuins';
+export type EnvironmentId = 'ancientForest' | 'sunkenRuins' | 'crystalCanyons';
 
 const c = (hex: number) => new THREE.Color(hex);
+
+/** Give one shared material another's surface detail. */
+const copyMaps = (to: THREE.MeshStandardMaterial, from: THREE.MeshStandardMaterial) => {
+  to.map = from.map; to.normalMap = from.normalMap; to.roughnessMap = from.roughnessMap;
+  to.needsUpdate = true;
+};
 
 const ANCIENT_FOREST: EnvTheme = {
   id: 'ancientForest',
@@ -60,7 +68,8 @@ const ANCIENT_FOREST: EnvTheme = {
     },
   },
   backdrop: { present: 'backdrop-present.jpg', past: 'backdrop-past.jpg' },
-  trees: true,
+  loadingText: 'Growing the Ancient Forest…',
+  scenery: 'trees',
   grass: 1,
   shaftColor: 0xfff3c8,
   floorColor: 0x1d2a18,
@@ -85,17 +94,14 @@ const SUNKEN_RUINS: EnvTheme = {
     },
   },
   backdrop: { present: 'ruins-present.jpg', past: 'ruins-past.jpg' },
-  trees: false,
+  loadingText: 'Raising the Sunken Ruins…',
+  scenery: 'colonnade',
   grass: 0.18, // a few reeds between the flagstones
   shaftColor: 0xc8ecff,
   floorColor: 0x0f2230,
   water: { present: -0.55, past: -3.2, color: { present: c(0x2f8aa0), past: c(0x5fc8d8) } },
   retheme: (M) => {
     // Flagstone walkways instead of turf, wet blue-grey stone instead of soil, algae instead of moss.
-    const copyMaps = (to: THREE.MeshStandardMaterial, from: THREE.MeshStandardMaterial) => {
-      to.map = from.map; to.normalMap = from.normalMap; to.roughnessMap = from.roughnessMap;
-      to.needsUpdate = true;
-    };
     copyMaps(M.grass, M.ruin);
     copyMaps(M.grassDark, M.ruin);
     copyMaps(M.dirt, M.rock);
@@ -111,7 +117,76 @@ const SUNKEN_RUINS: EnvTheme = {
   },
 };
 
+/** The shared rock texture has green moss in it; keep its light and dark, drop its colour. */
+const bareRock = (m: THREE.MeshStandardMaterial) => {
+  const src = m.map?.image as HTMLCanvasElement | undefined;
+  if (!m.map || !src || typeof document === 'undefined') return;
+  const cv = document.createElement('canvas');
+  cv.width = src.width;
+  cv.height = src.height;
+  const g = cv.getContext('2d')!;
+  g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, cv.width, cv.height);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const l = img.data[i] * 0.3 + img.data[i + 1] * 0.5 + img.data[i + 2] * 0.2;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = l;
+  }
+  g.putImageData(img, 0, 0);
+  const t = m.map.clone();
+  t.image = cv;
+  t.needsUpdate = true;
+  m.map = t;
+  m.needsUpdate = true;
+};
+
+/**
+ * Chapter 3 — Crystal Canyons: violet rock, glowing crystal, stones hanging in the air.
+ * In the Past the canyon is whole and warm, and the crystals are few.
+ */
+const CRYSTAL_CANYONS: EnvTheme = {
+  id: 'crystalCanyons',
+  looks: {
+    present: {
+      skyTop: c(0x3a1f5c), skyHorizon: c(0xc79ae0), fog: c(0x6a4a90), sun: c(0xe6d0ff), sunIntensity: 2.3,
+      hemiSky: c(0xcdb4ff), hemiGround: c(0x2b1747), hemiIntensity: 1.2, particle: c(0xc58cff),
+      foliage: c(0x7a4fd0), foliageLight: c(0x5fd8f0), shaftOpacity: 0.2,
+    },
+    past: {
+      skyTop: c(0x6a86c8), skyHorizon: c(0xffd0b0), fog: c(0xdcb49c), sun: c(0xffd8a4), sunIntensity: 3.1,
+      hemiSky: c(0xffe6d0), hemiGround: c(0x6a4a4a), hemiIntensity: 1.25, particle: c(0xffd9a0),
+      foliage: c(0xb98ac8), foliageLight: c(0xe8c0d8), shaftOpacity: 0.28,
+    },
+  },
+  backdrop: { present: 'canyons-present.jpg', past: 'canyons-past.jpg' },
+  loadingText: 'Lighting the Crystal Canyons…',
+  scenery: 'crystals',
+  grass: 0,
+  shaftColor: 0xe0c8ff,
+  floorColor: 0x1c1030,
+  retheme: (M) => {
+    // Bare violet rock everywhere; crystal dust instead of moss.
+    bareRock(M.rock);
+    M.rockDark.map = M.moss.map = M.rock.map;
+    M.fracture.color.setHex(0x8f6cff);
+    M.fracture.emissive.setHex(0x6a35d8);
+    M.fracture.emissiveIntensity = 0.75;
+    copyMaps(M.grass, M.rock);
+    copyMaps(M.grassDark, M.rock);
+    copyMaps(M.dirt, M.rock);
+    copyMaps(M.dirtDark, M.rock);
+    M.grass.color.setHex(0xa48cc4);
+    M.grassDark.color.setHex(0x86709f);
+    M.dirt.color.setHex(0x75608f);
+    M.dirtDark.color.setHex(0x564568);
+    M.moss.color.setHex(0x8f7ac0);
+    M.rock.color.setHex(0x8a76a8);
+    M.rockDark.color.setHex(0x5a4872);
+    M.ruin.color.multiply(c(0xe4d8ff));
+  },
+};
+
 export const THEMES: Record<EnvironmentId, EnvTheme> = {
   ancientForest: ANCIENT_FOREST,
   sunkenRuins: SUNKEN_RUINS,
+  crystalCanyons: CRYSTAL_CANYONS,
 };

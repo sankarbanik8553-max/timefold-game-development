@@ -17,8 +17,8 @@
 | 2 | Ancient Forest | ✅ The Forest Gate (Milestones 1–2, renumbered and extended in M4) |
 | 3 | Ancient Forest | ✅ The Thornwood (Milestone 4) — Aerin recruited |
 | 4 | Ancient Forest | ✅ The Heartwood (Milestone 4) — chapter finale |
-| 5–6 | Sunken Ruins | ⏳ |
-| 7–8 | Crystal Canyons | ⏳ |
+| 5–6 | Sunken Ruins | ✅ The Drowned Causeway, The Stillwater Vault (Milestone 5a) — Kael recruited |
+| 7–8 | Crystal Canyons | ✅ The Prism Road, The Stillpoint — chapter finale |
 | 9–11 | Abandoned City | ⏳ |
 | 12–13 | Echo Caverns | ⏳ |
 | 14–15 | Temporal Peaks | ⏳ |
@@ -135,3 +135,27 @@ Optional: Echo Sight steps to the **Tidewatch Alcove** (secret, x 72.5), a Time 
    (x 73, Past only) → the vault door (x 78).
 Optional: Echo Sight steps to the **Stasis Cell** (secret, x 87.5), finds as in Level 5. Goal x 95. Completing it
 shows the chapter ending (leads into Chapter 3).
+
+## Chapter 3 · Crystal Canyons — environment `crystalCanyons`
+New idea: **light beams**. Turn prisms to lead a lamp's light to its receiver (see GAMEPLAY_SYSTEMS).
+Crystal blocks light and grows only in the Present, so a Time Shift can clear its way.
+
+### Level 7 · The Prism Road (`prismRoad.ts`, x −5…108)
+1. **First light (x 4–18)** — one prism (x 9), one turn: the light door (x 18) opens.
+2. **Broken road (x 22–32)** — a floating rock carries you. Aerin: root bridge. Kael: his field slows the rock.
+3. **Crystal wall (x 46)** — turn the first prism (x 40) up so the light goes over the wall, walk through in the
+   Past, return to the Present and turn the second prism (x 52) → door (x 56).
+4. **Hanging stones (x 60–70)** — whole only in the Past. Kael: his field holds them.
+5. **Open road (x 73–88)** — the optional fight *Shadows on the Prism Road* (ENCOUNTER_DESIGN), then the goal (x 103.5).
+
+Optional: Echo Sight steps to the **Lamplighter's Rest** (secret, x 96.5), a Time Shard, two memories, a relic, a data log.
+
+### Level 8 · The Stillpoint (`stillpointLaboratory.ts`, x −5…113) — chapter finale
+1. **Light bridge (x 14–24)** — prisms at x 6 and x 11.2 send the light over a boulder. Crystal stops it in the
+   Present; in the Past it gets through and switches on a bridge of hard light. Aerin: root bridge.
+2. **Gallery (x 31.8–46)** — a lift to the ledge; turn the high prism down and the low prism right → door (x 46).
+3. **Broken span (x 50–66)** — flickering stones, then a drifting rock. Aerin: root bridge.
+4. **The chamber (x 66–90)** — one lamp burns only in the Past, one only in the Present. The last door (x 90) needs both.
+
+Optional: Echo Sight steps to the **Sealed Office** (secret, x 101.5), finds as in Level 7. Goal x 108.5; completing it shows
+the chapter ending (leads into Chapter 4). No enemies here: this level belongs to the advanced tier, which is not built.

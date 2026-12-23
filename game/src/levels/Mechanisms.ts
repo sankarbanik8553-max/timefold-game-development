@@ -7,7 +7,8 @@ import { echoSymbolTexture, glyphTexture, muralTexture } from '../environments/g
 import { TemporalObject } from '../time/TemporalObject';
 import { existsIn, type Era } from '../time/TimeState';
 import { SequencePuzzle, type SequenceOutcome } from '../puzzles/SequencePuzzle';
-import type { BoxDef, CollectibleDef, DoorDef, EchoDef, InteractableDef, LevelDef, LoreEntry } from './LevelData';
+import { Beams } from './Beams';
+import type { BeamDef, BoxDef, CollectibleDef, DoorDef, EchoDef, InteractableDef, LevelDef, LoreEntry } from './LevelData';
 import { CHARACTERS, type CharacterId } from '../config/characters';
 import { CharacterModel } from '../characters/CharacterModel';
 import { recruitmentProblem } from '../characters/CharacterRoster';
@@ -27,6 +28,10 @@ export type MechEvent =
   | { type: 'grown'; id: string }
   | { type: 'powered'; id: string }
   | { type: 'recruit'; character: CharacterId; lore?: LoreEntry }
+  /** A prism was turned. */
+  | { type: 'turned'; id: string }
+  /** A light beam reached its receiver (`waiting`: its door still needs another beam). */
+  | { type: 'charged'; beam: BeamDef; waiting: boolean }
   /** Aaron takes the Time Core from its altar (Level 1): Time Shift unlocks. */
   | { type: 'coreFound'; lore?: LoreEntry };
 
@@ -136,6 +141,10 @@ export class Mechanisms {
   private altars = new Map<string, CoreAltar>();
   /** Kael's targets: unstable stones and moving platforms. */
   readonly platforms: Platforms;
+  /** Light beams and prisms (Chapter 3). */
+  readonly beams: Beams;
+  /** Events caused by something other than an interaction (a beam freed by a Time Shift). */
+  private pending: MechEvent[] = [];
 
   constructor(private def: LevelDef, private physics: PhysicsWorld, private M: Materials) {
     this.platforms = new Platforms(def.unstables ?? [], def.movers ?? [], physics, M);
@@ -146,9 +155,13 @@ export class Mechanisms {
       else if (i.kind === 'generator') this.buildGenerator(i);
       else if (i.kind === 'recruit') this.buildRecruit(i);
       else if (i.kind === 'timeCore') this.buildAltar(i);
+      else if (i.kind === 'prism') continue; // built by Beams
       else this.buildInteractable(i);
     }
     for (const d of def.doors ?? []) this.buildDoor(d);
+    this.beams = new Beams(def, physics, M, (id) => !this.isDoorOpen(id));
+    this.root.add(this.beams.root);
+    this.beams.retrace();
     for (const e of def.echoes ?? []) this.buildEcho(e);
     for (const c of def.collectibles ?? []) this.buildPickup(c);
     this.validate();
@@ -176,7 +189,7 @@ export class Mechanisms {
     return this.doors.get(id)?.open ?? false;
   }
   isSolved(puzzleId: string): boolean {
-    return this.puzzles.get(puzzleId)?.solved ?? false;
+    return this.puzzles.get(puzzleId)?.solved ?? this.beams.isSolved(puzzleId);
   }
   isUsed(id: string): boolean {
     return this.used.has(id);
@@ -211,6 +224,11 @@ export class Mechanisms {
     const out: MechEvent[] = [];
     if (i.kind === 'vineSeed') return this.useVine(i, character);
     if (i.kind === 'generator') return this.useGenerator(i, character);
+    if (i.kind === 'prism') {
+      if (this.beams.isSettled(i.id)) return [{ type: 'info', text: 'The light is steady. Leave it be.' }];
+      this.beams.turn(i.id);
+      return [{ type: 'turned', id: i.id }, ...this.lightEvents()];
+    }
     if (i.kind === 'timeCore') {
       const a = this.altars.get(i.id);
       if (!a || a.taken) return [];
@@ -260,6 +278,24 @@ export class Mechanisms {
     return out;
   }
 
+  /** Follow the light again and report what it has just reached. */
+  private lightEvents(): MechEvent[] {
+    const out: MechEvent[] = [];
+    for (const beam of this.beams.retrace()) {
+      const open = !beam.opens || this.beams.opensDoor(beam.opens);
+      out.push({ type: 'charged', beam, waiting: !open });
+      if (beam.opens && open && this.openDoor(beam.opens)) out.push({ type: 'doorOpened', id: beam.opens });
+    }
+    // an opened door no longer stops light
+    if (out.some((e) => e.type === 'doorOpened')) out.push(...this.lightEvents());
+    return out;
+  }
+
+  /** Events waiting to be handled (each is returned once). */
+  takePending(): MechEvent[] {
+    return this.pending.splice(0);
+  }
+
   private useVine(i: InteractableDef, character: CharacterId): MechEvent[] {
     const v = this.vines.get(i.id)!;
     if (v.grown) return [i.lore ? { type: 'lore', lore: i.lore, heading: 'LIVING VINES' } : { type: 'info', text: 'The vines hold firm.' }];
@@ -304,6 +340,7 @@ export class Mechanisms {
         p.collider.setEnabled(true);
       }
     }
+    this.beams.step(pr);
     return this.platforms.fixedStep(dt, px, py, vy);
   }
 
@@ -337,12 +374,14 @@ export class Mechanisms {
   }
 
   getState(): MechState {
-    return { used: [...this.used], solved: [...this.puzzles.values()].filter((p) => p.solved).map((p) => p.id) };
+    return { used: [...this.used], solved: [...[...this.puzzles.values()].filter((p) => p.solved).map((p) => p.id), ...this.beams.solvedIds()] };
   }
 
   /** Restore checkpoint state; null resets everything (new game). */
   restore(state: MechState | null): void {
     this.used = new Set(state?.used ?? []);
+    this.pending = [];
+    this.beams.restore(state?.solved ?? []);
     for (const [id, p] of this.puzzles) p.restore(state?.solved.includes(id) ?? false);
     for (const v of this.vines.values()) {
       v.grown = this.used.has(v.def.id);
@@ -366,12 +405,13 @@ export class Mechanisms {
       const opener = this.def.puzzles?.find((p) => p.opens === d.def.id);
       const gen = [...this.generators.values()].find((g) => g.def.opens === d.def.id);
       const vine = [...this.vines.values()].find((v) => v.def.opens === d.def.id);
-      const open = (opener ? this.puzzles.get(opener.id)!.solved : false) || (gen?.powered ?? false) || (vine?.grown ?? false);
+      const open = (opener ? this.puzzles.get(opener.id)!.solved : false) || (gen?.powered ?? false) || (vine?.grown ?? false) || this.beams.opensDoor(d.def.id);
       d.open = open;
       d.anim = open ? 1 : 0;
       d.collider.setEnabled(!open);
       this.placeDoor(d);
     }
+    this.beams.retrace();
     for (const [id, m] of this.muralGlow) m.emissiveIntensity = this.used.has(id) ? 1.6 : 0.25;
     for (const s of this.stones.values()) s.flash = 0;
     this.refreshStones();
@@ -387,6 +427,8 @@ export class Mechanisms {
     this.era = era;
     this.platforms.setEra(era);
     for (const t of this.temporal) t.setEra(era, instant);
+    this.beams.setEra(era);
+    this.pending.push(...this.lightEvents());
     this.refreshStones();
   }
 
@@ -435,6 +477,7 @@ export class Mechanisms {
     }
     for (const p of this.pickups) this.animatePickup(p, dt, time, e);
     this.platforms.update(dt, time);
+    this.beams.update(dt, time, e);
     for (const v of this.vines.values()) {
       if (v.grown && v.anim < 1) {
         v.anim = Math.min(1, v.anim + dt / 0.9);

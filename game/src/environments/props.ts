@@ -312,6 +312,27 @@ export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group
       }
       break;
     }
+    case 'crystals': {
+      for (let i = 0; i < 6; i++) {
+        const h = 0.7 + r() * 1.7;
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14 + r() * 0.12, h, 6), M.fracture);
+        s.position.set((r() - 0.5) * 1.3, h / 2 - 0.1, (r() - 0.5) * 0.7);
+        s.rotation.set((r() - 0.5) * 0.5, r() * 3, (r() - 0.5) * 0.8);
+        g.add(s);
+      }
+      break;
+    }
+    case 'floatingRock': {
+      const top = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), M.rock);
+      top.scale.set(1.5, 0.6, 1);
+      const root = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.6, 6), M.rockDark);
+      root.rotation.x = Math.PI;
+      root.position.y = -0.8;
+      const gem = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.7, 5), M.fracture);
+      gem.position.set(0.3, 0.7, 0);
+      g.add(top, root, gem);
+      break;
+    }
     case 'rock': {
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), M.rock);
       rock.scale.set(1.4, 0.8, 1);

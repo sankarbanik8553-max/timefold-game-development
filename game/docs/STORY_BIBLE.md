@@ -68,3 +68,11 @@ stand here long ago?") to the Time Shrine. Story flag `proto-forest-gate-solved`
   **Sunken Ruins** (Chapter 2) opens ahead. Aerin: "Whoever wanted time to stand still… they are still out there."
 - Story flags: `time-core-found`, `echo-sight-awakened`, `level-N-complete` (and `proto-forest-gate-solved`
   kept for old saves). All text is original.
+
+## Chapter 3 narrative content (Crystal Canyons, Levels 7–8)
+- **L7 The Prism Road** — a Chronari road once lit by lamps and prisms. The lamps still burn; the Fracture filled the road
+  with crystal. It ends at a door where nothing echoes.
+- **L8 The Stillpoint** — a laboratory where someone made one moment stand still. It shows what the canyon's experiments
+  were for, but does not name who ordered them.
+- **Chapter ending** — the laboratory's last record is a map: every wagon of crystal went to a city of machines in the east,
+  where the parts of the Chrono Engine were made. Leads into Chapter 4, Abandoned City. All text is original.

@@ -170,7 +170,38 @@ export const VAULT_EXIT: EncounterDef = {
   },
 };
 
-export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT];
+/**
+ * Level 7 · The Prism Road — the open road after the hanging stones (x 73–87): all three
+ * basic enemies together for the first time. The Shadowling comes first; the Crawler holds
+ * the middle of the road and the Wisp joins last. Two are out at once, and still only one
+ * attacks at a time. The last meeting with the basic tier. Optional.
+ */
+export const PRISM_ROAD_CROSSING: EncounterDef = {
+  id: 'l7-open-road',
+  level: 7,
+  levelId: 'ch3-prism-road',
+  name: 'Shadows on the Prism Road',
+  trigger: { x: 77, y: 2.5, w: 4, h: 6 },
+  arena: { minX: 73, maxX: 88, groundY: 0 },
+  spawns: [
+    { enemy: 'shadowling', x: 84, y: 0, delay: 0.4 },
+    { enemy: 'thornCrawler', x: 81.5, y: 0, delay: 1.4 },
+    { enemy: 'echoWisp', x: 87, y: 0, delay: 3.0 },
+  ],
+  maxActive: 2,
+  difficulty: 'standard',
+  required: false,
+  objective: 'Clear the open road',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 8,
+  hint: {
+    keyboard: 'All three together. Strike (F) the Crawler after its burst; Echo Sight (Q) shows the faded Wisp.',
+    touch: 'All three together. Strike the Crawler after its burst; Echo Sight shows the faded Wisp.',
+  },
+};
+
+export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT, PRISM_ROAD_CROSSING];
 
 export function encountersForLevel(levelId: string): EncounterDef[] {
   return ENCOUNTERS.filter((e) => e.levelId === levelId);

@@ -51,8 +51,8 @@ Status keys: ✅ implemented · 🟡 partial / placeholder · ⏳ planned (miles
 | Region | Levels | Status |
 |---|---|---|
 | 1 Ancient Forest | 1–4 | ✅ environment + prototype level ("Forest Gate") |
-| 2 Sunken Ruins | 5–6 | ⏳ palette defined in `levels.ts` |
-| 3 Crystal Canyons | 7–8 | ⏳ |
+| 2 Sunken Ruins | 5–6 | ✅ `sunkenRuins` theme |
+| 3 Crystal Canyons | 7–8 | ✅ `crystalCanyons` theme: bare violet rock, glowing crystal, floating stones |
 | 4 Abandoned City | 9–11 | ⏳ |
 | 5 Echo Caverns | 12–13 | ⏳ |
 | 6 Temporal Peaks | 14–15 | ⏳ |

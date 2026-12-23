@@ -17,6 +17,7 @@ import { loadRapier, PhysicsWorld } from '../physics/PhysicsWorld';
 import { Player } from '../player/Player';
 import { SideViewCamera } from '../camera/SideViewCamera';
 import { AncientForest } from '../environments/AncientForest';
+import { THEMES } from '../environments/themes';
 import { LevelRuntime } from '../levels/LevelRuntime';
 import type { InteractableDef, LevelDef, TriggerDef } from '../levels/LevelData';
 import { recruitmentProblem } from '../characters/CharacterRoster';
@@ -53,6 +54,7 @@ import { GuardianView } from '../bosses/GuardianView';
 import { TimeSpearView } from '../bosses/TimeSpearView';
 import { WARNING_TIME } from '../enemies/EnemySpawner';
 import { EnemyViews } from '../enemies/EnemyView';
+import { preloadSculpts } from '../enemies/SculptedEnemy';
 import { CombatEffects } from '../effects/CombatEffects';
 import { CombatHUD } from '../ui/CombatHUD';
 
@@ -83,7 +85,7 @@ export interface DebugHandle {
   /** Echo Sight state for E2E tests. */
   echo: () => { phase: string; strength: number; uses: number };
   /** Mechanism state for E2E tests. */
-  mech: () => { doorOpen: boolean; doors: Record<string, boolean>; lit: string[]; collected: string[]; near: string | null; objective: number; used: string[] };
+  mech: () => { doorOpen: boolean; doors: Record<string, boolean>; lit: string[]; /** Light beams that reached their receiver. */ lights: string[]; collected: string[]; near: string | null; objective: number; used: string[] };
   /** Character system state for E2E tests. */
   character: () => { active: CharacterId; unlocked: CharacterId[]; switchesLeft: number; atWaystone: boolean; field: string };
   level: () => string;
@@ -236,7 +238,7 @@ export class Game {
     this.cam.bounds = { minX: this.levelDef.bounds.minX + 4, maxX: this.levelDef.bounds.maxX - 4 };
     this.cam.sensitivity = s.cameraSensitivity;
 
-    onStep('world', this.levelDef.environment === 'sunkenRuins' ? 'Raising the Sunken Ruins…' : 'Growing the Ancient Forest…');
+    onStep('world', THEMES[this.levelDef.environment].loadingText);
     this.env = new AncientForest(this.scene, this.levelDef, preset);
     this.env.buildEnvironment(this.renderer);
     this.level = new LevelRuntime(this.levelDef, this.scene, this.physics, this.env.M);
@@ -276,6 +278,7 @@ export class Game {
       this.level.hideGoalCore();
     }
     this.enemyViews = new EnemyViews(this.scene);
+    preloadSculpts(this.combat.encounters.defs.flatMap((d) => d.spawns.map((s) => s.enemy)));
     this.combatFx = new CombatEffects(this.scene);
     this.ui = new UI(this.container, s, {
       onNewGame: () => void this.newGame(),
@@ -653,6 +656,7 @@ export class Game {
       if (spear) this.claimSpear();
       else if (near) this.useInteractable(near);
     }
+    this.handleMech(mech.takePending());
     this.handleMech(mech.checkPickups(p.x, p.y, this.time.era, this.echo.strength));
 
     const hit = this.level.query(p.x, p.y, this.time.era);
@@ -689,6 +693,7 @@ export class Game {
     if (g?.spear === 'free') o = Math.max(o, g.def.objectives.claim);
     for (const i of this.levelDef.interactables ?? []) if (i.objective !== undefined && mech.isUsed(i.id)) o = Math.max(o, i.objective);
     for (const pz of this.levelDef.puzzles ?? []) if (pz.objective !== undefined && mech.isSolved(pz.id)) o = Math.max(o, pz.objective);
+    for (const b of this.levelDef.beams ?? []) if (b.objective !== undefined && mech.isSolved(b.id)) o = Math.max(o, b.objective);
     return o;
   }
 
@@ -771,6 +776,7 @@ export class Game {
       return who === 'nyra' ? 'Repair the generator' : 'Broken generator · Nyra';
     }
     if (i.kind === 'mural') return this.level.mech.isUsed(i.id) ? 'Read the mural' : 'Touch the mural';
+    if (i.kind === 'prism') return mech.beams.isSettled(i.id) ? 'Steady light' : 'Turn the prism';
     if (i.kind === 'timeCore') return who === 'aaron' ? 'Take the Time Core' : 'The Time Core · Aaron';
     const glyph = i.glyph ? i.glyph[0].toUpperCase() + i.glyph.slice(1) : 'Glyph';
     return `Touch the ${glyph} stone`;
@@ -831,6 +837,19 @@ export class Game {
           this.ui.toast(this.doorMessage(e.id), 'success');
           const pz = (this.levelDef.puzzles ?? []).find((p) => p.opens === e.id);
           if (pz?.objective !== undefined) this.advanceObjective(pz.objective);
+          this.persistMech();
+          break;
+        }
+        case 'turned':
+          this.audio.play('stone');
+          break;
+        case 'charged': {
+          this.audio.play('solve');
+          const r = e.beam.receiver;
+          this.abilityFx.burst(r.x, r.y, 0xd58cff, 36, 3.5, 0.12, 1);
+          if (e.beam.bridge) this.ui.toast('A bridge of light takes shape', 'success');
+          else if (e.waiting) this.ui.toast('One receiver holds its light. Another is still dark.', 'info');
+          if (e.beam.objective !== undefined) this.advanceObjective(e.beam.objective);
           this.persistMech();
           break;
         }
@@ -926,6 +945,7 @@ export class Game {
   private doorMessage(doorId: string): string {
     const viaVine = (this.levelDef.interactables ?? []).some((i) => i.kind === 'vineSeed' && i.opens === doorId);
     if (viaVine) return 'The roots draw back';
+    if ((this.levelDef.beams ?? []).some((b) => b.opens === doorId)) return 'The light opens the door';
     if (doorId === 'shrine-door') return 'The shrine door grinds open';
     return 'The seal opens';
   }
@@ -1417,6 +1437,7 @@ export class Game {
           doors,
           used: m.getState().used,
           lit: m.litStones('shrine-seal'),
+          lights: m.beams.solvedIds(),
           collected: [...this.collectedIds()],
           near: near?.id ?? null,
           objective: this.objectiveIndex,

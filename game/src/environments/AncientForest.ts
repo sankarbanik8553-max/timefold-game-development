@@ -135,16 +135,17 @@ export class AncientForest {
     this.canopyDetail = preset.canopyDetail;
     const minX = level.bounds.minX - 30;
     const maxX = level.bounds.maxX + 30;
-    if (this.theme.trees) this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
+    if (this.theme.scenery === 'trees') this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
+    else if (this.theme.scenery === 'crystals') this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
     else this.buildColonnade(minX, maxX, preset.foliageDensity);
     // With the painted backdrop (browser only) the distant forest is in the painting; the 3D mid and
     // far tree layers only fogged into flat grey slabs in front of it.
     const painted = typeof document !== 'undefined';
-    if (!painted && this.theme.trees) {
+    if (!painted && this.theme.scenery === 'trees') {
       this.buildTreeLayer(minX, maxX, -16, -26, 8, 1.7, 23, preset.foliageDensity);
       this.buildTreeLayer(minX - 20, maxX + 20, -34, -48, 9, 2.4, 37, preset.foliageDensity * 0.8);
     }
-    this.buildForegroundFerns(level, preset.foliageDensity);
+    if (this.theme.scenery !== 'crystals') this.buildForegroundFerns(level, preset.foliageDensity);
     if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
     // Deep ravine floor so chasms read as real depth (fades into fog) instead of open sky.
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(level.bounds.maxX - level.bounds.minX + 160, 120), this.M.rockDark);
@@ -364,6 +365,63 @@ export class AncientForest {
     }
   }
 
+  /**
+   * Crystal Canyons, instanced: rock spires and crystal clusters behind the play lane,
+   * boulders hanging in the air, and small crystals along the front edge of the ground.
+   */
+  private buildCrystalField(level: LevelDef, minX: number, maxX: number, density: number) {
+    const r = rng(31);
+    const k = Math.max(0.4, density);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const lists = { spire: [] as THREE.Matrix4[], big: [] as THREE.Matrix4[], small: [] as THREE.Matrix4[], rock: [] as THREE.Matrix4[] };
+    const put = (list: THREE.Matrix4[], x: number, y: number, z: number, lean: number, sx: number, sy: number) => {
+      q.setFromEuler(e.set((r() - 0.5) * lean, r() * 6, (r() - 0.5) * lean));
+      list.push(m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sx)).clone());
+    };
+    for (let x = minX; x < maxX; x += (6 + r() * 6) / k) {
+      const h = 6 + r() * 9;
+      put(lists.spire, x, h / 2 - 1.5, -12 - r() * 8, 0.14, 1.4 + r() * 1.3, h);
+    }
+    for (let x = minX; x < maxX; x += (5 + r() * 5) / k) {
+      const z = -5.5 - r() * 5;
+      for (let n = 0; n < 4; n++) {
+        const h = 1 + r() * 2.8;
+        put(lists.big, x + (r() - 0.5) * 1.8, h / 2 - 0.3, z + (r() - 0.5), 0.7, 0.26 + r() * 0.3, h);
+      }
+    }
+    for (let x = minX; x < maxX; x += (7 + r() * 8) / k) {
+      const s = 0.6 + r() * 1.3;
+      put(lists.rock, x, 5.5 + r() * 6, -6 - r() * 8, 1.5, s, s * (0.7 + r() * 0.4));
+    }
+    for (const b of level.blocks) {
+      if (b.style !== 'ground') continue;
+      for (let x = b.x - b.w / 2 + 0.8; x < b.x + b.w / 2 - 0.8; x += (1.8 + r() * 3.4) / k) {
+        const h = 0.2 + r() * 0.45;
+        put(lists.small, x, b.y + b.h / 2 + h / 2 - 0.05, r() > 0.45 ? 2.9 + r() * 1.1 : -2.6 - r() * 1.4, 0.8, 0.08 + r() * 0.09, h);
+      }
+    }
+    const crystal = new THREE.CylinderGeometry(0.04, 1, 1, 6);
+    const add = (list: THREE.Matrix4[], geo: THREE.BufferGeometry, mat: THREE.Material) => {
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+      im.count = list.length;
+      list.forEach((mm, i) => im.setMatrixAt(i, mm));
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = false;
+      im.frustumCulled = false;
+      this.group.add(im);
+    };
+    // the crystals glow in their own colour; both follow the age (see setEraBlend)
+    for (const mat of [this.canopyMat, this.canopyLightMat]) {
+      mat.map = mat.normalMap = mat.roughnessMap = null;
+      mat.flatShading = true;
+      mat.roughness = 0.2;
+    }
+    add(lists.spire, new THREE.CylinderGeometry(0.16, 1, 1, 7, 3), this.M.rock);
+    add(lists.big, crystal, this.canopyMat);
+    add(lists.small, crystal, this.canopyLightMat);
+    add(lists.rock, new THREE.DodecahedronGeometry(1, 0), this.M.rock);
+  }
+
   /** Drowned Chronari colonnade behind the play lane (Sunken Ruins), instanced. */
   private buildColonnade(minX: number, maxX: number, density: number) {
     const r = rng(23);
@@ -506,8 +564,9 @@ export class AncientForest {
     this.canopyLightMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
     if (this.particleMat) this.particleMat.color.copy(a.particle).lerp(b.particle, t);
     this.fernMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
-    this.canopyMat.emissive.copy(this.canopyMat.color).multiplyScalar(0.06);
-    this.canopyLightMat.emissive.copy(this.canopyLightMat.color).multiplyScalar(0.06);
+    const inner = this.theme.scenery === 'crystals' ? 0.45 - 0.25 * t : 0.06; // crystals glow, leaves barely do
+    this.canopyMat.emissive.copy(this.canopyMat.color).multiplyScalar(inner);
+    this.canopyLightMat.emissive.copy(this.canopyLightMat.color).multiplyScalar(inner);
     if (this.grassMat) this.grassMat.color.copy(a.foliageLight).lerp(b.foliageLight, t).multiplyScalar(1.1);
     (this.skyMat.uniforms.sunColor.value as THREE.Color).copy(this.sun.color);
     if (this.water && this.theme.water && this.waterMat) {

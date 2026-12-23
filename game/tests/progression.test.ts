@@ -12,24 +12,27 @@ import { THORNWOOD } from '../src/levels/data/thornwood';
 import { HEARTWOOD } from '../src/levels/data/heartwood';
 import { DROWNED_CAUSEWAY } from '../src/levels/data/drownedCauseway';
 import { STILLWATER_VAULT } from '../src/levels/data/stillwaterVault';
+import { STILLPOINT } from '../src/levels/data/stillpointLaboratory';
 import { WAYSTONE_TRIALS } from '../src/levels/data/waystoneTrials';
 import { CHAPTERS, TOTAL_LEVELS } from '../src/config/levels';
 
-describe('Campaign registry (Milestones 4–5)', () => {
-  it('holds Chapter 1 (Levels 1–4) and Chapter 2 (Levels 5–6), each in its chapter', () => {
-    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual([1, 2, 3, 4, 5, 6]);
+describe('Campaign registry (Chapters 1–3)', () => {
+  it('holds Chapter 1 (Levels 1–4), Chapter 2 (5–6) and Chapter 3 (7–8), each in its chapter', () => {
+    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     for (const d of CAMPAIGN_LEVELS) {
       expect(d.preview).toBeFalsy();
       expect(CHAPTERS.find((c) => c.id === d.chapter)!.levels).toContain(d.number);
     }
-    expect(new Set(CAMPAIGN_LEVELS.map((d) => d.id)).size).toBe(6);
+    expect(new Set(CAMPAIGN_LEVELS.map((d) => d.id)).size).toBe(8);
     expect(campaignLevel(3)).toBe(THORNWOOD);
     expect(campaignLevel(6)).toBe(STILLWATER_VAULT);
-    expect(campaignLevel(7)).toBeUndefined();
+    expect(campaignLevel(8)).toBe(STILLPOINT);
+    expect(campaignLevel(9)).toBeUndefined();
   });
 
-  it('Chapter 2 levels use the Sunken Ruins environment; Chapter 1 the Ancient Forest', () => {
-    for (const d of CAMPAIGN_LEVELS) expect(d.environment).toBe(d.chapter === 1 ? 'ancientForest' : 'sunkenRuins');
+  it('each chapter has its own environment', () => {
+    const env = { 1: 'ancientForest', 2: 'sunkenRuins', 3: 'crystalCanyons' } as Record<number, string>;
+    for (const d of CAMPAIGN_LEVELS) expect(d.environment).toBe(env[d.chapter]);
   });
 
   it('does not change the chapter structure (8 chapters, 20 levels)', () => {
@@ -38,10 +41,10 @@ describe('Campaign registry (Milestones 4–5)', () => {
     expect(CHAPTERS[0].levels).toEqual([1, 2, 3, 4]);
   });
 
-  it('only Level 1 has the Time Core altar; Levels 4 and 6 end their chapters', () => {
+  it('only Level 1 has the Time Core altar; Levels 4, 6 and 8 end their chapters', () => {
     const altars = CAMPAIGN_LEVELS.filter((d) => (d.interactables ?? []).some((i) => i.kind === 'timeCore'));
     expect(altars).toEqual([WAKING_GROVE]);
-    expect(CAMPAIGN_LEVELS.filter((d) => d.chapterEnding)).toEqual([HEARTWOOD, STILLWATER_VAULT]);
+    expect(CAMPAIGN_LEVELS.filter((d) => d.chapterEnding)).toEqual([HEARTWOOD, STILLWATER_VAULT, STILLPOINT]);
   });
 
   it('every campaign level has hidden content of each kind somewhere in the chapter', () => {
@@ -80,8 +83,8 @@ describe('Progression rules', () => {
   it('lists all 20 levels; unbuilt ones are marked, never playable', () => {
     const ch = campaignProgress(CAMPAIGN_LEVELS, defaultSave());
     expect(ch.length).toBe(8);
-    expect(ch[0].built && ch[1].built).toBe(true);
-    expect(ch.slice(2).every((c) => !c.built && c.levels.every((l) => !l.built))).toBe(true);
+    expect(ch[0].built && ch[1].built && ch[2].built).toBe(true);
+    expect(ch.slice(3).every((c) => !c.built && c.levels.every((l) => !l.built))).toBe(true);
     expect(ch.flatMap((c) => c.levels).length).toBe(20);
   });
 
@@ -95,7 +98,9 @@ describe('Progression rules', () => {
     expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 3, resume: false });
     s.completedLevels = [1, 2, 3, 4];
     expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 5, resume: false });
-    s.completedLevels = [1, 2, 3, 4, 5, 6];
+    s.completedLevels = [1, 2, 3, 4, 5, 6]; // a save from before Chapter 3 goes on to Level 7
+    expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 7, resume: false });
+    s.completedLevels = [1, 2, 3, 4, 5, 6, 7, 8];
     expect(continueTarget(CAMPAIGN_LEVELS, s)).toBeNull();
     // a checkpoint in a level that no longer exists is ignored
     s.checkpoint = { level: 'gone', id: 'x' };
@@ -105,7 +110,8 @@ describe('Progression rules', () => {
   it('Next Level stops at the end of what is built', () => {
     expect(nextBuiltLevel(CAMPAIGN_LEVELS, 1)).toBe(FOREST_GATE);
     expect(nextBuiltLevel(CAMPAIGN_LEVELS, 4)).toBe(DROWNED_CAUSEWAY);
-    expect(nextBuiltLevel(CAMPAIGN_LEVELS, 6)).toBeUndefined();
+    expect(nextBuiltLevel(CAMPAIGN_LEVELS, 6)?.number).toBe(7);
+    expect(nextBuiltLevel(CAMPAIGN_LEVELS, 8)).toBeUndefined();
   });
 
   it('the Time Core must be taken in Level 1; every other level has it', () => {

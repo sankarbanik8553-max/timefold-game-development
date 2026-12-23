@@ -5,16 +5,19 @@ import { THORNWOOD } from './data/thornwood';
 import { HEARTWOOD } from './data/heartwood';
 import { DROWNED_CAUSEWAY } from './data/drownedCauseway';
 import { STILLWATER_VAULT } from './data/stillwaterVault';
+import { PRISM_ROAD } from './data/prismRoad';
+import { STILLPOINT } from './data/stillpointLaboratory';
 
 /**
- * The campaign levels that are built: Chapter 1 (Levels 1–4, Milestone 4) and
- * Chapter 2 (Levels 5–6, Milestone 5). The other levels of spec §11 are not
+ * The campaign levels that are built: Chapter 1 (Levels 1–4, Milestone 4),
+ * Chapter 2 (Levels 5–6, Milestone 5) and Chapter 3 (Levels 7–8). The other levels of spec §11 are not
  * built yet; the level select shows them as "in development" and never lets
  * them be played.
  */
 export const CAMPAIGN_LEVELS: readonly LevelDef[] = [
   WAKING_GROVE, FOREST_GATE, THORNWOOD, HEARTWOOD,
   DROWNED_CAUSEWAY, STILLWATER_VAULT,
+  PRISM_ROAD, STILLPOINT,
 ];
 
 export function campaignLevel(n: number): LevelDef | undefined {

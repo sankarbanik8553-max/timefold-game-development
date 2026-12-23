@@ -22,7 +22,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): 
  */
 const uiArt = (file: string): string => new URL(`ui/${file}`, document.baseURI).href;
 /** Painted banner per chapter; chapters without art fall back to the plain card. */
-const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg' };
+const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg', 3: 'chapter3-canyons.jpg' };
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -180,7 +180,7 @@ export class UI {
           ${openedFromLobby() ? '<button data-m="lobby" class="btn">Back to Lobby</button>' : ''}
         </nav>
         <nav class="menu-alt"></nav>
-        <div class="menu-foot">Levels 1–6 playable · Chapters 3–8 in development</div>
+        <div class="menu-foot">Levels 1–8 playable · Chapters 4–8 in development</div>
       </div>`;
     this.root.appendChild(this.menu);
     this.menu.querySelector('[data-m="new"]')!.addEventListener('click', () => { this.menuH.onUiSound(); this.menuH.onNewGame(); });

@@ -254,3 +254,12 @@ character as permanent… show first when playing and login but after in setting
   23/23, trials 27/27, campaign 27/27 (new: Level 6 loads with Ch.2, the Kael prompt, recruiting Kael),
   sculpted 12/12 (new: sculpted on launch, Classic kept on reload, sculpted again on a new launch). All in
   headless Chromium with SwiftShader; not on a phone.
+
+## 2026-12-23 — Chapter 3 (Levels 7–8) and sculpted monsters
+User requests: "Build Levels 7 and 8", "Design the models of monsters using fore gui", then "Use meshy for 3D sculpture models for monsters".
+- **Light beams**: a pure tracer (`LightBeam.ts`) and a runtime (`Beams.ts`) with prisms, mirrors, receivers and light bridges.
+- **Crystal Canyons theme**: violet Present, golden Past; the shared rock texture is drawn without its moss colour.
+- **Monsters**: ForgeGUI refused 3D generation (it needs a paid plan; nothing was generated or charged), so Meshy was used on the
+  user's word. Five models, 150 credits (641 → 491). See ASSET_MANIFEST.
+- **Fix**: `maxActive` was not enforced; Level 7 would have had three enemies out at once instead of two.
+- **Hints** in Chapter 3 are kept to about three lines on a phone, and a test guards that.

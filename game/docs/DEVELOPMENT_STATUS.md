@@ -1,5 +1,15 @@
 # Development Status
 
+## Chapter 3, Crystal Canyons, and sculpted monsters (2026-12-23, user requests)
+✅ **Levels 7 and 8** are playable: *The Prism Road* and *The Stillpoint*, with a new puzzle idea (light beams), a new
+environment with Present and Past paintings, and the chapter ending. Aaron can finish both alone. Details in `LEVEL_DESIGN.md`.
+- Level 7 has one optional fight with all three basic enemies. Level 8 has none (advanced enemies are Enemy Milestone 4).
+- The website lists Levels 7 and 8 and can start them.
+
+✅ **Sculpted monsters** (Meshy): Shadowling, Thorn Crawler, Echo Wisp and the Stillwater Guardian. Attack warnings are unchanged.
+- Fixed: the limit of enemies out at once was declared per fight but not enforced.
+- Not done: moving arms and legs for the monsters, a Time Spear model, recorded combat sounds, music for the canyons, and a test on a real phone.
+
 ## Phones and desktop computers (2026-12-23, user request)
 ✅ One build suits both:
 - **Size**: the interface keeps its size on phones and grows with the window on tablets and monitors (`src/ui/device.ts`). The lobby and its pages do the same (`website/src/services/display/scale.ts`).

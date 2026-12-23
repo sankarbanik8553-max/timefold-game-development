@@ -93,10 +93,18 @@ All three optional encounters are checked by `tests/combatM2.test.ts`:
 
 `npm run smoke:combat2` plays all three in Chromium with real key presses.
 
+## Level 7 — The Prism Road: *Shadows on the Prism Road* (`l7-open-road`)
+
+- **Where**: the open road after the hanging stones (arena x 73–88). No puzzle mechanism is inside it.
+- **Enemies**: Shadowling, Thorn Crawler and Echo Wisp. At most two are out at once; the third comes when one falls.
+- **Idea**: everything learned so far, together. A Time Shift removes only the Shadowling.
+- **Reward**: none. **Optional**: the player can run through it to the goal.
+
+`maxActive` is now enforced per encounter. Before Level 7 it was only declared: no earlier fight had more enemies than its limit.
+
 ## Next encounters (planned)
 
 | Level | Idea | Needs |
 |---|---|---|
-| 7 | Mixed basic groups | Level 7 is not built yet |
 | 8+ | Advanced enemies | Milestone 4 |
 | Later levels | More guardians and Time Spears | The levels, and the owner's choice of which get one |

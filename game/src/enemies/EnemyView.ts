@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { Enemy } from './EnemyAI';
 import type { EnemyConfig } from './EnemyConfig';
+import { withSculpt, type Sculpt, type SculptId } from './SculptedEnemy';
 
 /**
- * Enemy views (procedural: no model files exist yet — see ASSET_MANIFEST.md).
+ * Enemy views. Each builds a procedural body at once and swaps in its sculpted model
+ * (SculptedEnemy.ts) when that has loaded; without the file the procedural body stays.
  *
  * `BaseEnemyView` owns what every enemy shares: the ground shadow, the telegraph
  * reach strip (one side for a lunge, both sides for a burst), the health bar, the
@@ -21,6 +23,9 @@ const SHARED = {
   bar: new THREE.PlaneGeometry(1, 0.08),
   alert: new THREE.OctahedronGeometry(0.11, 0),
 };
+
+/** Sculpts face +Z; this turns them towards +x but keeps the face in view. */
+const SCULPT_YAW = 0.85;
 
 export interface AnimateState {
   /** Seconds (seeded per view). */
@@ -50,6 +55,12 @@ export abstract class BaseEnemyView {
   private barBg: THREE.Mesh;
   private barFg: THREE.Mesh;
   private alert: THREE.Mesh;
+  /** The sculpted body once loaded; it replaces the parts listed in `simple`. */
+  protected sculpt: Sculpt | null = null;
+  protected simple: THREE.Object3D[] = [];
+  private disposed = false;
+  private yaw = SCULPT_YAW;
+  private lastFacing = 1;
   /** Bar shows once the enemy has noticed the player or taken damage. */
   private engaged = false;
 
@@ -141,6 +152,35 @@ export abstract class BaseEnemyView {
     this.animate(e, { t, still, heat, opacity, echo });
   }
 
+  /** Load the model and put it in `parent` in place of the `simple` parts. */
+  protected useSculpt(id: SculptId, name: string, parent: THREE.Object3D, rest?: number): void {
+    withSculpt(id, name, rest ?? 0.35, () => !this.disposed, (s) => {
+      this.sculpt = s;
+      const turn = new THREE.Group();
+      turn.name = 'sculpt-turn';
+      turn.add(s.mesh);
+      parent.add(turn);
+      for (const o of this.simple) o.visible = false;
+      this.onSculpt();
+    });
+  }
+
+  /** Called once when the sculpt has replaced the simple body. */
+  protected onSculpt(): void {}
+
+  /**
+   * Turn the sculpt towards where it is going, a little to the camera so its face shows.
+   * The body group is mirrored for facing, so a turn starts from the mirrored angle.
+   */
+  protected turnSculpt(facing: number, still: boolean): void {
+    const turn = this.sculpt?.mesh.parent;
+    if (!turn) return;
+    if (facing !== this.lastFacing) this.yaw = -this.yaw;
+    this.lastFacing = facing;
+    this.yaw = still ? SCULPT_YAW : this.yaw + (SCULPT_YAW - this.yaw) * 0.18;
+    turn.rotation.y = this.yaw;
+  }
+
   /** Build-specific body animation and materials. */
   protected abstract animate(e: Enemy, s: AnimateState): void;
 
@@ -149,6 +189,8 @@ export abstract class BaseEnemyView {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.sculpt?.dispose();
     this.reachMat.dispose();
     this.shadowMat.dispose();
   }
@@ -232,6 +274,8 @@ export class ShadowlingView extends BaseEnemyView {
       shape.add(m);
     }
     this.bodyGroup.add(shape);
+    this.simple = shape.children.filter((o) => o !== aura);
+    this.useSculpt('shadowling', 'sh-sculpt', this.bodyGroup, 0.6);
   }
 
   protected animate(e: Enemy, s: AnimateState): void {
@@ -263,12 +307,15 @@ export class ShadowlingView extends BaseEnemyView {
       sy += 0.08;
     }
     this.bodyGroup.scale.set(e.facing * sx, sy, 1); // facing mirrors the eyes and shard
+    this.turnSculpt(e.facing, still);
+    this.sculpt?.set(s.opacity, heat, this.tele);
 
     const o = s.opacity;
     if (st === 'defeated') auraOpacity = 0.9 * o;
     if (e.dormant) auraOpacity = 0.08;
     this.bodyMat.opacity = o;
     this.wispMat.opacity = o;
+    if (this.sculpt) auraOpacity -= 0.45 * o; // the sculpt has its own rim; the aura only flares
     this.auraMat.opacity = Math.max(0, auraOpacity);
     this.shardMat.opacity = o;
     this.eyeMat.opacity = o;
@@ -302,6 +349,7 @@ export class ThornCrawlerView extends BaseEnemyView {
   private thornMat: THREE.MeshStandardMaterial;
   private eyeMat: THREE.MeshBasicMaterial;
   private leafMat: THREE.MeshStandardMaterial;
+  private sag = 0;
   private thorns: THREE.Mesh[] = [];
 
   constructor(cfg: EnemyConfig) {
@@ -335,6 +383,8 @@ export class ThornCrawlerView extends BaseEnemyView {
       leaf.scale.set(1, 0.55, 1);
       this.bodyGroup.add(leaf);
     }
+    this.simple = this.bodyGroup.children.filter((o) => !this.thorns.includes(o as THREE.Mesh));
+    this.useSculpt('thornCrawler', 'tc-sculpt', this.bodyGroup, 0.5);
     this.placeThorns(0.6, 0);
   }
 
@@ -367,6 +417,14 @@ export class ThornCrawlerView extends BaseEnemyView {
     const breathe = still ? 0 : Math.sin(t * 1.8) * 0.025;
     this.bodyGroup.position.x = shiver;
     this.bodyGroup.scale.set(e.facing * (1 + breathe), 1 - breathe, 1);
+    if (this.sculpt) {
+      // its own thorns are carved; extra ones shoot out only for the burst
+      for (const th of this.thorns) th.visible = heat > 0.05;
+      this.sag += ((st === 'recover' ? 1 : 0) - this.sag) * (still ? 1 : 0.15);
+      this.bodyGroup.scale.y *= 1 - 0.2 * this.sag; // sinks down, spent: open to a strike
+      this.turnSculpt(e.facing, still);
+      this.sculpt.set(s.opacity, heat, this.tele, st === 'recover' ? 0.3 : 1);
+    }
 
     this.tmp.set('#3d2a18').lerp(this.tele, heat);
     this.thornMat.color.copy(this.tmp);
@@ -392,6 +450,8 @@ const EW_GEO = {
   mote: new THREE.SphereGeometry(0.05, 8, 6),
   ring: new THREE.TorusGeometry(0.42, 0.03, 6, 32),
 };
+
+const ECHO_VIOLET = new THREE.Color('#b58cff');
 
 /**
  * Echo Wisp: a pale glowing core in a soft halo with three orbiting motes, bobbing
@@ -427,6 +487,8 @@ export class EchoWispView extends BaseEnemyView {
     }
     this.float.position.y = (cfg.hover ?? 0) + cfg.height / 2;
     this.bodyGroup.add(this.float);
+    this.simple = [core];
+    this.useSculpt('echoWisp', 'ew-sculpt', this.float, 0.08);
 
     this.mark = new THREE.Mesh(EW_GEO.ring, this.markMat);
     this.mark.name = 'ew-mark';
@@ -458,8 +520,13 @@ export class EchoWispView extends BaseEnemyView {
       haloO = seen ? 0.45 : 0.05;
       this.haloMat.color.set(seen ? '#b58cff' : this.cfg.colors.glow);
     }
+    if (this.sculpt) haloO *= 0.3 + 0.7 * heat; // keep its face clear until it winds up
     if (st === 'defeated') haloO *= o;
     if (e.dormant) haloO = 0.05;
+    this.bodyGroup.scale.x = e.facing;
+    this.turnSculpt(e.facing, still);
+    const violet = e.phased && echo > 0.3;
+    this.sculpt?.set(o, violet ? 0.6 : heat, violet ? ECHO_VIOLET : this.tele);
     this.coreMat.opacity = o;
     this.moteMat.opacity = o;
     this.haloMat.opacity = haloO;

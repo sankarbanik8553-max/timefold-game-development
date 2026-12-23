@@ -29,6 +29,15 @@ the wrong order resets progress (stones flash red); a solved puzzle opens its do
 slab sinks). A `worksIn` stone only answers in its era (cracked/dormant otherwise). Partial progress
 resets on respawn; solved puzzles and used murals are saved per level (`levelState`).
 
+## Light beams (`src/puzzles/LightBeam.ts`, `src/levels/Beams.ts`)
+A lamp (`beams`) shines in one direction. A `prism` interactable sends the light the way its golden tip points and turns
+one step per press; fixed `mirrors` do the same but cannot be turned. Solid things and crystal stop the light, and era-only
+crystal stops it only in its era. A lamp may burn in one era only.
+- When the light reaches its receiver, the beam is **charged** and stays so: it can open a door, or switch on a bridge of
+  hard light. A door with several beams waits for all of them.
+- A prism whose beams are all charged is settled and cannot be turned any more, so a solved puzzle cannot be undone.
+- Charged beams and prism directions are saved with the level. Echo Sight shows the path the light once took.
+
 ## Objectives
 Data-driven: checkpoints/objective triggers, interactables and puzzles carry an `objective` index.
 Continue resumes at the furthest objective implied by the checkpoint and the saved puzzle state.

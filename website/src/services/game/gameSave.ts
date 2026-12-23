@@ -25,6 +25,8 @@ export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
   { number: 4, id: 'ch1-heartwood' },
   { number: 5, id: 'ch2-drowned-causeway' },
   { number: 6, id: 'ch2-stillwater-vault' },
+  { number: 7, id: 'ch3-prism-road' },
+  { number: 8, id: 'ch3-stillpoint' },
 ];
 
 export type GraphicsSetting = 'auto' | 'low' | 'medium' | 'high';

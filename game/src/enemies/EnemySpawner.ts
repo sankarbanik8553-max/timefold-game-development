@@ -46,7 +46,11 @@ export class EnemySpawner {
     this.queue = encounter ? this.queue.filter((p) => p.req.encounter !== encounter) : [];
   }
 
-  update(dt: number, playerX: number): SpawnerEvent[] {
+  /**
+   * `room`: how many more enemies this request's encounter may have out right now. A spawn
+   * without room waits silently, so its warning is shown once, just before it appears.
+   */
+  update(dt: number, playerX: number, room: (req: SpawnRequest) => number = () => Infinity): SpawnerEvent[] {
     const ev: SpawnerEvent[] = [];
     for (const p of [...this.queue]) {
       if (p.wait > 0) {
@@ -54,6 +58,8 @@ export class EnemySpawner {
         continue;
       }
       if (!p.warned) {
+        const coming = this.queue.filter((o) => o.warned && o.req.encounter === p.req.encounter).length;
+        if (room(p.req) - coming <= 0) continue;
         const at = this.placeAway(p.req, playerX);
         if (!at) continue; // nowhere fair to appear yet: try again next step
         p.x = at.x;

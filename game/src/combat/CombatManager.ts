@@ -150,7 +150,11 @@ export class CombatManager {
         for (const gone of this.enemies.despawnAll(e.def.id)) ev.push({ type: 'despawned', enemy: gone });
       }
     }
-    for (const s of this.spawner.update(dt, p.x)) {
+    const room = (r: { encounter: string }) => {
+      const max = this.encounters.defs.find((d) => d.id === r.encounter)?.maxActive ?? Infinity;
+      return max - this.enemies.alive(r.encounter).length;
+    };
+    for (const s of this.spawner.update(dt, p.x, room)) {
       if (s.type === 'warning') {
         ev.push({ type: 'warning', enemy: s.req.enemy, x: s.x, y: s.y });
         continue;
