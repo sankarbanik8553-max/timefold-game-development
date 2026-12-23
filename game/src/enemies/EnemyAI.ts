@@ -1,4 +1,5 @@
 import type { EnemyConfig } from './EnemyConfig';
+import type { Era } from '../time/TimeState';
 import { EnemyHealth } from './EnemyHealth';
 import { EnemyStateMachine } from './EnemyStateMachine';
 
@@ -24,7 +25,13 @@ export interface AIContext {
   dormant: boolean;
   /** Aaron's Echo Sight is on: faded Echo Wisps stay visible and can be struck. */
   echoSight?: boolean;
+  /** Age the player is in (crystal shells exist in one age only). Default: present. */
+  era?: Era;
 }
+
+/** A disabled machine lies this high above the ground, and falls / climbs at this speed. */
+const GROUNDED_HOVER = 0.05;
+const HOVER_SPEED = 5;
 
 export type EnemyEvent =
   | { type: 'detected'; enemy: Enemy }
@@ -32,7 +39,10 @@ export type EnemyEvent =
   | { type: 'attack'; enemy: Enemy }
   | { type: 'lostTarget'; enemy: Enemy }
   | { type: 'fade'; enemy: Enemy }
-  | { type: 'reappear'; enemy: Enemy };
+  | { type: 'reappear'; enemy: Enemy }
+  | { type: 'shieldUp'; enemy: Enemy }
+  | { type: 'shieldDown'; enemy: Enemy }
+  | { type: 'rebooted'; enemy: Enemy };
 
 let nextUid = 1;
 
@@ -64,6 +74,16 @@ export class Enemy {
   revealed = false;
   /** guard: the spot it holds. */
   anchor = 0;
+  /** shielder: seconds the crystal shell still stands (0: none). */
+  shield = 0;
+  /** gunner: where the bolt will go; follows the player until it locks. */
+  aim: { x: number; y: number } | null = null;
+  /** machine: seconds it stays switched off (counted from the switch). */
+  disabledFor = 0;
+  private shieldCd = 0;
+  /** Ready to raise a shell: at first, and again after being hurt. */
+  private provoked = true;
+  private altitude = 0;
   private phaseTimer = 0;
   private phaseLeft = 0;
   private attackCd = 0;
@@ -87,10 +107,18 @@ export class Enemy {
     return this.state === 'defeated' && this.fsm.elapsed >= this.cfg.defeatTime;
   }
 
-  /** Telegraph progress 0..1 while winding up (drives the glow). */
-  /** Height of the body's base above the ground line (floating creatures). */
+  /** Height of the body's base above the ground line right now (a switched-off machine drops). */
   get hover(): number {
-    return this.cfg.hover ?? 0;
+    return this.altitude;
+  }
+
+  /** The crystal shell is up: strikes are turned aside. */
+  get shielded(): boolean {
+    return this.alive && this.shield > 0;
+  }
+
+  get disabled(): boolean {
+    return this.alive && this.disabledFor > 0;
   }
 
   /** Can a strike land right now? */
@@ -98,6 +126,7 @@ export class Enemy {
     return this.alive && !this.dormant && (!this.phased || this.revealed);
   }
 
+  /** Telegraph progress 0..1 while winding up (drives the glow). */
   get telegraph(): number {
     return this.state === 'prepareAttack' ? Math.min(1, this.fsm.elapsed / this.cfg.attack.telegraph) : 0;
   }
@@ -118,6 +147,12 @@ export class Enemy {
     this.revealed = false;
     this.phaseTimer = 0;
     this.phaseLeft = 0;
+    this.shield = 0;
+    this.shieldCd = 0;
+    this.provoked = true;
+    this.aim = null;
+    this.disabledFor = 0;
+    this.altitude = this.cfg.hover ?? 0;
     this.fsm.reset();
     this.health.reset();
     this.attackCd = 0;
@@ -134,7 +169,7 @@ export class Enemy {
 
   /** The live hit box during 'attack' (null otherwise). */
   attackBox(): Box2 | null {
-    if (this.state !== 'attack' || this.dormant || this.phased) return null;
+    if (this.state !== 'attack' || this.dormant || this.phased || this.cfg.attack.shape === 'bolt') return null; // a bolt hits by itself
     const r = this.cfg.attack.reach;
     if (this.cfg.attack.shape === 'burst') {
       return { x0: this.x - r, x1: this.x + r, y0: this.y, y1: this.y + this.hover + this.cfg.height + 0.15 };
@@ -146,25 +181,41 @@ export class Enemy {
 
   /** Take a hit from something at `fromX`. Returns damage dealt (0 if it didn't count). */
   hit(damage: number, fromX: number): number {
-    if (!this.vulnerable) return 0;
+    if (!this.vulnerable || this.shielded) return 0;
     const dealt = this.health.damage(damage);
     if (dealt <= 0) return 0;
+    this.provoked = true;
     const away = this.x >= fromX ? 1 : -1;
     if (this.health.defeated) {
       this.fsm.go('defeated');
       this.vx = 0;
       this.phased = false;
       this.blinkTo = null;
+      this.disabledFor = 0;
+      this.aim = null;
     } else if (this.cfg.steadyWindup && (this.state === 'prepareAttack' || this.state === 'attack')) {
       // rooted: the hit counts, but the bristle carries on
+    } else if (this.disabledFor > 0) {
+      // already down: a strike neither wakes it nor keeps it down longer
     } else {
       if (this.phased) this.reappear(); // struck while faded (Echo Sight): knocked back into time
       this.phaseTimer = 0;
+      this.aim = null;
       this.fsm.go('stagger');
       this.vx = away * this.cfg.knockback;
       this.facing = away === 1 ? -1 : 1; // turns to face the attacker
     }
     return dealt;
+  }
+
+  /** Switch a machine off for `seconds`. False if it is not one, or is already off or gone. */
+  disable(seconds: number): boolean {
+    if (!this.cfg.machine || !this.alive || this.dormant || this.disabledFor > 0) return false;
+    this.fsm.go('stagger');
+    this.disabledFor = seconds;
+    this.aim = null;
+    this.vx = 0;
+    return true;
   }
 
   update(dt: number, ctx: AIContext): EnemyEvent[] {
@@ -184,6 +235,11 @@ export class Enemy {
     this.fsm.tick(t);
     this.health.tick(t);
     this.attackCd = Math.max(0, this.attackCd - t);
+    if (c.hover !== undefined) {
+      const want = this.disabledFor > 0 ? GROUNDED_HOVER : c.hover;
+      this.altitude += Math.sign(want - this.altitude) * Math.min(Math.abs(want - this.altitude), HOVER_SPEED * t);
+    }
+    if (c.shield) this.shieldStep(t, ctx, ev);
 
     const p = ctx.player;
     const dx = p.x - this.x;
@@ -218,16 +274,19 @@ export class Enemy {
       case 'chase': {
         this.facing = toward;
         if (c.phase && this.phaseStep(t, ctx, ev)) break;
-        const inReach = adx <= c.attackRange && Math.abs(dy) <= 1.4;
+        const inReach = adx <= c.attackRange && Math.abs(dy) <= (c.attack.shape === 'bolt' ? c.detectHeight : 1.4);
         if (inReach && this.attackCd <= 0 && p.alive && ctx.mayAttack(this)) {
           this.vx = 0;
           this.landed = false;
           this.fsm.go('prepareAttack');
+          this.aim = c.attack.bolt ? { x: p.x, y: p.y } : null;
           ev.push({ type: 'telegraph', enemy: this });
           break;
         }
         // keep a little distance while waiting for the token / cooldown
-        this.vx = adx > c.attackRange * 0.75 ? toward * c.chaseSpeed : 0;
+        if (c.keepAway !== undefined) {
+          this.vx = adx < c.keepAway - 0.5 ? -toward * c.chaseSpeed : adx > c.keepAway + 1.5 ? toward * c.chaseSpeed : 0;
+        } else this.vx = adx > c.attackRange * 0.75 ? toward * c.chaseSpeed : 0;
         const gone = !p.alive || adx > c.loseRange || !this.inBounds(p.x, 3);
         this.lostFor = gone ? this.lostFor + t : 0;
         if (this.lostFor >= c.loseTime) {
@@ -240,7 +299,12 @@ export class Enemy {
       }
       case 'prepareAttack':
         // direction is committed during the wind-up: jumping over or stepping away dodges it
-        this.vx = -this.facing * 0.35; // small coil back — part of the readable telegraph
+        this.vx = c.attack.bolt ? 0 : -this.facing * 0.35; // small coil back — part of the readable telegraph
+        // a gunner follows the player at first, then its aim locks: moving from then on dodges the bolt
+        if (c.attack.bolt && el < c.attack.telegraph - c.attack.bolt.lock) {
+          this.aim = { x: p.x, y: p.y };
+          this.facing = toward;
+        }
         if (el >= c.attack.telegraph) {
           this.fsm.go('attack');
           ev.push({ type: 'attack', enemy: this });
@@ -250,6 +314,8 @@ export class Enemy {
         this.vx = this.facing * c.attack.lungeSpeed;
         if (el >= c.attack.active) {
           this.attackCd = c.attack.cooldown;
+          this.aim = null;
+          if (this.shield > 0) this.dropShield(ev); // its own pounce shatters the shell
           this.fsm.go('recover');
         }
         break;
@@ -259,6 +325,13 @@ export class Enemy {
         break;
       case 'stagger':
         this.vx *= Math.max(0, 1 - 9 * t);
+        if (this.disabledFor > 0) {
+          this.vx = 0;
+          if (el < this.disabledFor) break;
+          this.disabledFor = 0;
+          this.attackCd = Math.max(this.attackCd, 1); // it has to climb again before it can fire
+          ev.push({ type: 'rebooted', enemy: this });
+        }
         if (el >= c.staggerTime) this.fsm.go(p.alive && adx <= c.loseRange ? 'chase' : 'patrol');
         break;
     }
@@ -271,6 +344,31 @@ export class Enemy {
       else this.vx = 0;
     }
     return ev;
+  }
+
+  /**
+   * Shielder: the shell grows when the player first comes close, and again after it was
+   * hurt and has rested. It falls by itself in time, and at once in the age without crystal.
+   */
+  private shieldStep(t: number, ctx: AIContext, ev: EnemyEvent[]): void {
+    const s = this.cfg.shield!;
+    const exists = s.presence === 'both' || s.presence === (ctx.era ?? 'present');
+    this.shieldCd = Math.max(0, this.shieldCd - t);
+    if (this.shield > 0) {
+      this.shield -= t;
+      if (this.shield <= 0 || !exists) this.dropShield(ev);
+      return;
+    }
+    if (!exists || !this.provoked || this.shieldCd > 0 || this.state !== 'chase' || Math.abs(ctx.player.x - this.x) > s.range) return;
+    this.provoked = false;
+    this.shield = s.duration;
+    ev.push({ type: 'shieldUp', enemy: this });
+  }
+
+  private dropShield(ev: EnemyEvent[]): void {
+    this.shield = 0;
+    this.shieldCd = this.cfg.shield!.cooldown;
+    ev.push({ type: 'shieldDown', enemy: this });
   }
 
   /**
@@ -338,7 +436,7 @@ export class Enemy {
 
   private safe(x: number, ctx: AIContext): boolean {
     if (!this.inBounds(x)) return false;
-    if (this.hover > 0) return !ctx.ground.blocked(x, this.y + this.hover, this.cfg.height); // floats over gaps and water
+    if (this.cfg.hover) return !ctx.ground.blocked(x, this.y + this.cfg.hover, this.cfg.height); // floats over gaps and water
     return ctx.ground.canStand(x, this.y) && !ctx.ground.blocked(x, this.y, this.cfg.height);
   }
 }

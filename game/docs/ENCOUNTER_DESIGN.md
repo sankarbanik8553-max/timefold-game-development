@@ -102,9 +102,25 @@ All three optional encounters are checked by `tests/combatM2.test.ts`:
 
 `maxActive` is now enforced per encounter. Before Level 7 it was only declared: no earlier fight had more enemies than its limit.
 
+## Level 8 — The Stillpoint: the loading hall (Milestone 4)
+
+The hall lies behind the last door (x 106–141), after every puzzle of the level. Two optional fights, one new enemy each,
+with a waystone before each one. The first fight ends before the second can begin.
+
+| Fight | Arena | Trigger | Enemy | Idea |
+|---|---|---|---|---|
+| *The Thing in the Crystal* (`l8-loading-hall`) | x 107.5–121.5 | x 109.5–112.5 | Crystal Stalker | A shell that turns strikes aside |
+| *The Last Guard* (`l8-loading-dock`) | x 124.5–138.5 | x 125.5–128.5 | Chronari Drone | Attacks from a distance; a control post at x 130.5 switches it off |
+
+- **Reward**: none. **Optional**: the player can run through both to the goal without striking.
+- **Leave distance** is 3 m here (8 m elsewhere), so the two fights never overlap.
+- **Control posts** belong to an encounter (`post` in `encounters.ts`). They only work during its fight and are not puzzle mechanisms.
+
+Checked by `tests/combatM4.test.ts` and `npm run smoke:advanced`.
+
 ## Next encounters (planned)
 
 | Level | Idea | Needs |
 |---|---|---|
-| 8+ | Advanced enemies | Milestone 4 |
+| 9+ | Rift Hound, Memory Phantom, mixed groups of advanced enemies | Levels 9 and later |
 | Later levels | More guardians and Time Spears | The levels, and the owner's choice of which get one |

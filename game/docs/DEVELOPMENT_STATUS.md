@@ -1,9 +1,17 @@
 # Development Status
 
+## Enemy, Combat & Boss system: Milestone 4 (2026-12-23)
+✅ The first two **advanced enemies**, the **Crystal Stalker** and the **Chronari Drone**, in a new loading hall at the end of Level 8.
+- New behaviours: a crystal shell that turns strikes aside, and a ranged attack with an aim that locks before it fires.
+- A **control post** switches the drone off. Any character can use it, because Nyra has not joined yet.
+- Both fights are optional and give no reward. Level 8's puzzles are unchanged; its goal moved from x 108.5 to x 142.
+- Rift Hound and Memory Phantom are not built: they wait for Level 9 and later, which do not exist yet.
+- Not done: moving legs for the monsters, recorded sounds (synthesised for now), difficulty tuning by a person, a test on a real phone.
+
 ## Chapter 3, Crystal Canyons, and sculpted monsters (2026-12-23, user requests)
 ✅ **Levels 7 and 8** are playable: *The Prism Road* and *The Stillpoint*, with a new puzzle idea (light beams), a new
 environment with Present and Past paintings, and the chapter ending. Aaron can finish both alone. Details in `LEVEL_DESIGN.md`.
-- Level 7 has one optional fight with all three basic enemies. Level 8 has none (advanced enemies are Enemy Milestone 4).
+- Level 7 has one optional fight with all three basic enemies. Level 8 had none until Enemy Milestone 4 (above).
 - The website lists Levels 7 and 8 and can start them.
 
 ✅ **Sculpted monsters** (Meshy): Shadowling, Thorn Crawler, Echo Wisp and the Stillwater Guardian. Attack warnings are unchanged.

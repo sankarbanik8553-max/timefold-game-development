@@ -51,7 +51,8 @@ describe('Enemy registry and progression', () => {
   });
 
   it('three basic enemies are playable: Shadowling from L3, Thorn Crawler from L4, Echo Wisp from L5', () => {
-    expect(Object.keys(ENEMIES)).toEqual(['shadowling', 'thornCrawler', 'echoWisp']);
+    const basic = Object.values(ENEMIES).filter((c) => c.tier === 'basic');
+    expect(basic.map((c) => c.id)).toEqual(['shadowling', 'thornCrawler', 'echoWisp']);
     expect(enemyAllowedIn(SHADOWLING, 2)).toBe(false);
     expect(enemyAllowedIn(SHADOWLING, 3)).toBe(true);
     expect(enemyAllowedIn(SHADOWLING, 8)).toBe(false); // basic tier stays in its band
@@ -62,12 +63,12 @@ describe('Enemy registry and progression', () => {
     expect(enemyAllowedIn(ECHO_WISP, 7)).toBe(true);
     expect(enemyAllowedIn(ECHO_WISP, 8)).toBe(false);
     // distinct behaviours, not just different numbers
-    expect(new Set(Object.values(ENEMIES).map((c) => c.behavior)).size).toBe(3);
+    expect(new Set(Object.values(ENEMIES).map((c) => c.behavior)).size).toBe(Object.keys(ENEMIES).length);
   });
 
-  it('advanced enemies are reserved for Level 8+ but cannot spawn', () => {
-    expect(PLANNED_ENEMIES.map((p) => p.name)).toEqual(['Crystal Stalker', 'Chronari Drone', 'Rift Hound', 'Memory Phantom']);
-    expect(PLANNED_ENEMIES.every((p) => p.tier === 'advanced' && p.firstLevel === 8)).toBe(true);
+  it('the advanced enemies not built yet are reserved for Level 9+ and cannot spawn', () => {
+    expect(PLANNED_ENEMIES.map((p) => p.name)).toEqual(['Rift Hound', 'Memory Phantom']);
+    expect(PLANNED_ENEMIES.every((p) => p.tier === 'advanced' && p.firstLevel === 9)).toBe(true);
     for (const p of PLANNED_ENEMIES) expect(getEnemy(p.id)).toBeUndefined();
     const m = new EnemyManager(FLAT);
     expect(m.spawn('riftHound', 5, 0, { minX: 0, maxX: 10 }, 1)).toBeNull();

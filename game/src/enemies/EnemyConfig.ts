@@ -18,8 +18,10 @@ export type EnemyStateId =
   | 'idle' | 'patrol' | 'detect' | 'chase' | 'prepareAttack' | 'attack' | 'recover' | 'stagger' | 'defeated';
 
 export interface EnemyAttackConfig {
-  /** 'lunge': a dash forward; 'burst': strikes both sides at once, without moving. */
-  shape?: 'lunge' | 'burst';
+  /** 'lunge': a dash forward; 'burst': strikes both sides at once, without moving; 'bolt': fires a slow bolt. */
+  shape?: 'lunge' | 'burst' | 'bolt';
+  /** bolt: how it flies, and how long before firing the aim is locked (moving after that dodges it). */
+  bolt?: { speed: number; life: number; radius: number; lock: number };
   /** Reach of the attack in front of the enemy (both sides for a burst), from its centre. */
   reach: number;
   /** Damage to the player (vitality pips). */
@@ -40,9 +42,22 @@ export interface EnemyAttackConfig {
  * How the creature fights (ENEMY_BIBLE.md):
  *  - lunger: patrols, chases, lunges (Shadowling),
  *  - guard: holds a short stretch of path around where it appeared (Thorn Crawler),
- *  - phaser: floats, fades out of time and reappears nearby (Echo Wisp).
+ *  - phaser: floats, fades out of time and reappears nearby (Echo Wisp),
+ *  - shielder: grows a crystal shell that turns strikes aside until it pounces (Crystal Stalker),
+ *  - gunner: hovers out of reach, keeps its distance and fires (Chronari Drone).
  */
-export type EnemyBehavior = 'lunger' | 'guard' | 'phaser';
+export type EnemyBehavior = 'lunger' | 'guard' | 'phaser' | 'shielder' | 'gunner';
+
+export interface ShieldConfig {
+  /** Longest the shell stands; its own attack breaks it earlier. */
+  duration: number;
+  /** After it falls: no new shell for this long, and only once it has been hurt again. */
+  cooldown: number;
+  /** Grows the first time the player comes this close, and later after it was hurt. */
+  range: number;
+  /** The age in which the crystal exists at all: a Time Shift to the other one strips it. */
+  presence: Presence;
+}
 
 export interface PhaseConfig {
   /** Seconds of chasing between two fades. */
@@ -91,6 +106,11 @@ export interface EnemyConfig {
   /** Floating height of the body above the ground line (phasers). */
   hover?: number;
   phase?: PhaseConfig;
+  shield?: ShieldConfig;
+  /** gunner: the distance it tries to keep from the player. */
+  keepAway?: number;
+  /** A machine: a control post can switch it off for a while. */
+  machine?: boolean;
   /** Its wind-up can't be interrupted: hits still count, but it doesn't stagger. */
   steadyWindup?: boolean;
   /** Eras the creature exists in. Shadowlings are Fracture-born: Present only. */
@@ -201,4 +221,73 @@ export const ECHO_WISP: EnemyConfig = {
   phase: { every: 3.2, duration: 1.0, hop: 3.2 },
   presence: 'both',
   colors: { body: '#cfe8ff', glow: '#a9b8ff', telegraph: '#ff4fd8' },
+};
+
+/**
+ * Crystal Stalker — Level 8, Crystal Canyons. A prowling animal of rock that grew
+ * crystal after the Fracture. It raises a crystal shell that turns every strike aside;
+ * its own pounce shatters the shell and leaves it open. The crystal does not exist in
+ * the Past, so a Time Shift strips the shell at once.
+ */
+export const CRYSTAL_STALKER: EnemyConfig = {
+  id: 'crystalStalker',
+  behavior: 'shielder',
+  name: 'Crystal Stalker',
+  tier: 'advanced',
+  status: 'implemented',
+  firstLevel: 8,
+  description: 'A prowling creature of rock and crystal. Its crystal shell turns strikes aside until its own pounce shatters it, and does not exist in the Past. Strike while it recovers.',
+  health: 5,
+  halfWidth: 0.65,
+  height: 1.05,
+  patrolSpeed: 0.9,
+  chaseSpeed: 2.6,
+  detectRange: 8,
+  detectHeight: 2.6,
+  detectTime: 0.5,
+  loseRange: 12,
+  loseTime: 1.5,
+  attackRange: 2.4,
+  attack: { shape: 'lunge', reach: 1.5, damage: 1, telegraph: 0.8, active: 0.28, lungeSpeed: 7, recover: 1.4, cooldown: 1.8 },
+  staggerTime: 0.3,
+  knockback: 2,
+  defeatTime: 0.9,
+  shield: { duration: 5, cooldown: 3, range: 5.5, presence: 'present' },
+  presence: 'both',
+  colors: { body: '#3a3350', glow: '#c48bff', telegraph: '#ff4fd8' },
+};
+
+/**
+ * Chronari Drone — Level 8, Crystal Canyons. A guard machine that never got the order
+ * to stop. It hovers out of reach, keeps its distance and fires a slow bolt at where
+ * the player stood. A control post switches it off: it drops to the ground for a while.
+ */
+export const CHRONARI_DRONE: EnemyConfig = {
+  id: 'chronariDrone',
+  behavior: 'gunner',
+  name: 'Chronari Drone',
+  tier: 'advanced',
+  status: 'implemented',
+  firstLevel: 8,
+  description: 'An ancient guard machine. It hovers out of reach and fires a slow bolt after a long aim; the aim locks before it fires, so moving dodges it. A control post switches it off for a while, or jump to strike it.',
+  health: 4,
+  halfWidth: 0.42,
+  height: 0.8,
+  patrolSpeed: 1,
+  chaseSpeed: 2,
+  detectRange: 10,
+  detectHeight: 4,
+  detectTime: 0.6,
+  loseRange: 14,
+  loseTime: 2,
+  attackRange: 8.5,
+  attack: { shape: 'bolt', bolt: { speed: 8, life: 2, radius: 0.18, lock: 0.8 }, reach: 0, damage: 1, telegraph: 1.4, active: 0.15, lungeSpeed: 0, recover: 0.7, cooldown: 1.7 },
+  staggerTime: 0.4,
+  knockback: 3,
+  defeatTime: 0.9,
+  hover: 2.2,
+  keepAway: 4.5,
+  machine: true,
+  presence: 'both',
+  colors: { body: '#1d2b4a', glow: '#7ee8ff', telegraph: '#ff4fd8' },
 };

@@ -8,6 +8,8 @@ import type { LevelDef } from '../levels/LevelData';
 import type { EncounterDef } from '../levels/data/encounters';
 import { enemyExistsIn, fieldTimeScale, type FieldState } from './AbilityCombat';
 import { AttackSystem } from './AttackSystem';
+import { Bolts } from './Bolts';
+import type { ControlPostDef } from '../levels/data/encounters';
 import { PlayerVitality, playerBox } from './DamageSystem';
 import { EncounterManager, type EncounterEvent } from './EncounterManager';
 import { weaponFor, type WeaponConfig } from './WeaponManager';
@@ -31,7 +33,8 @@ export type CombatEvent =
   | { type: 'swing'; weapon: WeaponConfig; x: number; y: number; facing: 1 | -1 }
   | { type: 'warning'; enemy: string; x: number; y: number }
   | { type: 'spawned'; enemy: Enemy }
-  | { type: 'detected' | 'telegraph' | 'enemyAttack' | 'fade' | 'reappear'; enemy: Enemy }
+  | { type: 'detected' | 'telegraph' | 'enemyAttack' | 'fade' | 'reappear' | 'shieldUp' | 'shieldDown' | 'enemyBlocked' | 'disabled' | 'rebooted'; enemy: Enemy }
+  | { type: 'boltEnded'; x: number; y: number }
   | { type: 'enemyHit'; enemy: Enemy; dealt: number }
   | { type: 'enemyDefeated'; enemy: Enemy }
   | { type: 'despawned'; enemy: Enemy }
@@ -47,7 +50,9 @@ export interface CombatSnapshot {
   invulnerable: boolean;
   swing: string;
   swings: number;
-  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; phased: boolean; blinkTo: number | null; encounter: string }[];
+  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; phased: boolean; blinkTo: number | null; encounter: string; shielded: boolean; disabled: boolean; hover: number }[];
+  bolts: { x: number; y: number }[];
+  posts: { id: string; x: number; ready: boolean }[];
   encounters: { id: string; state: string; remaining: number }[];
   pending: number;
   pooled: number;
@@ -75,6 +80,9 @@ export class CombatManager {
   /** The keeper of this level's Time Spear, if it has one. */
   readonly guardian: Guardian | null;
   private lastEra: Era = 'present';
+  readonly bolts = new Bolts();
+  /** Control posts still recharging: seconds left, by id. */
+  private postCd = new Map<string, number>();
 
   constructor(level: LevelDef, defs: readonly EncounterDef[], claimed: Set<string> = new Set(), guardian: GuardianDef | null = null) {
     const ground = groundProbeForLevel(level, 'present');
@@ -92,6 +100,8 @@ export class CombatManager {
       this.guardian.reset(spearFree);
     }
     this.enemies.despawnAll();
+    this.bolts.clear();
+    this.postCd.clear();
     this.spawner.clear();
     this.encounters.reset(cleared);
     this.vitality.reset();
@@ -101,6 +111,8 @@ export class CombatManager {
   /** The Time Core pulled the player back: enemies vanish, unfinished encounters re-arm. */
   respawn(): Enemy[] {
     const gone = this.enemies.despawnAll();
+    this.bolts.clear();
+    this.postCd.clear();
     this.spawner.clear();
     this.encounters.rearm();
     this.guardian?.respawn();
@@ -109,12 +121,40 @@ export class CombatManager {
     return gone;
   }
 
+  get posts(): ControlPostDef[] {
+    return this.encounters.defs.flatMap((d) => (d.post ? [d.post] : []));
+  }
+
+  postReady(id: string): boolean {
+    return (this.postCd.get(id) ?? 0) <= 0;
+  }
+
+  /** The control post in reach, while its encounter has a machine out that it could switch off. */
+  nearPost(px: number, py: number): ControlPostDef | null {
+    for (const d of this.encounters.defs) {
+      if (!d.post || Math.abs(px - d.post.x) > 1.2 || Math.abs(py - d.post.y) > 2) continue;
+      if (this.enemies.alive(d.id).some((e) => e.cfg.machine)) return d.post;
+    }
+    return null;
+  }
+
+  /** Switch off every machine of the post's encounter. Nothing happens while it recharges. */
+  usePost(px: number, py: number): CombatEvent[] {
+    const post = this.nearPost(px, py);
+    const def = this.encounters.defs.find((d) => d.post === post);
+    if (!post || !def || !this.postReady(post.id)) return [];
+    const off = this.enemies.alive(def.id).filter((e) => e.disable(post.duration));
+    if (off.length) this.postCd.set(post.id, post.duration + post.recharge);
+    return off.map((enemy) => ({ type: 'disabled', enemy }));
+  }
+
   update(dt: number, inp: CombatInput): CombatEvent[] {
     const ev: CombatEvent[] = [];
     if (!this.enabled) return ev;
     const p = inp.player;
     this.vitality.tick(dt);
     this.attack.update(dt);
+    for (const [id, left] of this.postCd) this.postCd.set(id, Math.max(0, left - dt));
 
     if (inp.attackPressed && this.vitality.alive) {
       const w = weaponFor(p.character);
@@ -147,6 +187,7 @@ export class CombatManager {
         }
       } else if (e.type === 'abandoned') {
         this.spawner.clear(e.def.id);
+        this.bolts.clear(e.def.id);
         for (const gone of this.enemies.despawnAll(e.def.id)) ev.push({ type: 'despawned', enemy: gone });
       }
     }
@@ -174,10 +215,12 @@ export class CombatManager {
     const alive = this.vitality.alive;
     for (const m of this.enemies.update(dt, {
       player: { x: p.x, y: p.y, alive },
-      timeScaleFor: (e) => fieldTimeScale(inp.field, e.x, e.y + e.cfg.height / 2),
+      timeScaleFor: (e) => fieldTimeScale(inp.field, e.x, e.y + e.hover + e.cfg.height / 2),
       dormantFor: (e) => !enemyExistsIn(e.cfg, p.era),
       echoSight: inp.echoSight,
+      era: p.era,
     })) {
+      if (m.type === 'attack' && m.enemy.cfg.attack.bolt) this.bolts.fire(m.enemy);
       if (m.type === 'attack') ev.push({ type: 'enemyAttack', enemy: m.enemy });
       else if (m.type !== 'lostTarget') ev.push({ type: m.type, enemy: m.enemy });
     }
@@ -188,6 +231,10 @@ export class CombatManager {
       for (const e of this.enemies.active) {
         if (!e.vulnerable || this.attack.hitThisSwing.has(e.uid) || !overlaps(hb, e.hurtbox())) continue;
         this.attack.hitThisSwing.add(e.uid);
+        if (e.shielded) {
+          ev.push({ type: 'enemyBlocked', enemy: e });
+          continue;
+        }
         const dealt = e.hit(this.attack.damage, p.x);
         if (dealt <= 0) continue;
         ev.push({ type: 'enemyHit', enemy: e, dealt });
@@ -205,8 +252,21 @@ export class CombatManager {
       ev.push(...hits);
     }
 
+    // bolts in the air
+    for (const b of this.bolts.update(dt, (x, y) => fieldTimeScale(inp.field, x, y))) ev.push({ type: 'boltEnded', x: b.x, y: b.y });
+
     // enemy attacks
     if (alive) {
+      const bolt = this.bolts.touching(playerBox(p.x, p.y));
+      if (bolt) {
+        this.bolts.remove(bolt);
+        ev.push({ type: 'boltEnded', x: bolt.x, y: bolt.y });
+        const dealt = this.vitality.hurt(bolt.damage);
+        if (dealt > 0) {
+          ev.push({ type: 'playerHurt', dealt, hp: this.vitality.hp, fromX: bolt.x - bolt.vx });
+          if (!this.vitality.alive) ev.push({ type: 'playerDown' });
+        }
+      }
       const s = this.vitality.invulnerable > 0 ? null : g?.strikeAt(playerBox(p.x, p.y), p.era);
       const got = s ? this.vitality.hurt(s.damage) : 0;
       if (s && got > 0) {
@@ -235,7 +295,10 @@ export class CombatManager {
         uid: e.uid, id: e.cfg.id, state: e.state, x: +e.x.toFixed(2), y: e.y, hp: e.health.hp,
         telegraph: +e.telegraph.toFixed(2), dormant: e.dormant, phased: e.phased,
         blinkTo: e.blinkTo === null ? null : +e.blinkTo.toFixed(2), encounter: e.encounter,
+        shielded: e.shielded, disabled: e.disabled, hover: +e.hover.toFixed(2),
       })),
+      bolts: this.bolts.live.map((b) => ({ x: +b.x.toFixed(2), y: +b.y.toFixed(2) })),
+      posts: this.posts.map((c) => ({ id: c.id, x: c.x, ready: this.postReady(c.id) })),
       encounters: this.encounters.defs.map((d) => ({ id: d.id, state: this.encounters.stateOf(d.id) ?? '', remaining: this.encounters.remaining(d.id) })),
       pending: this.spawner.pending,
       pooled: this.enemies.pooled(),

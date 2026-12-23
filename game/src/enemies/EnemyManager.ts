@@ -1,5 +1,6 @@
 import { Enemy, type AIContext, type EnemyEvent, type GroundProbe } from './EnemyAI';
 import { getEnemy } from './EnemyRegistry';
+import type { Era } from '../time/TimeState';
 
 /** Never more than this many enemies at once, whatever the encounters ask for. */
 export const MAX_ACTIVE_ENEMIES = 4;
@@ -11,6 +12,7 @@ export interface ManagerContext {
   dormantFor: (e: Enemy) => boolean;
   /** Aaron's Echo Sight is on (reveals faded Echo Wisps). */
   echoSight?: boolean;
+  era?: Era;
 }
 
 export type ManagerEvent = EnemyEvent | { type: 'despawned'; enemy: Enemy };
@@ -87,6 +89,7 @@ export class EnemyManager {
         timeScale: ctx.timeScaleFor(e),
         dormant: ctx.dormantFor(e),
         echoSight: ctx.echoSight,
+        era: ctx.era,
       };
       out.push(...e.update(dt, ai));
       if (e.finished) {

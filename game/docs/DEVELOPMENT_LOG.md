@@ -263,3 +263,10 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
   user's word. Five models, 150 credits (641 → 491). See ASSET_MANIFEST.
 - **Fix**: `maxActive` was not enforced; Level 7 would have had three enemies out at once instead of two.
 - **Hints** in Chapter 3 are kept to about three lines on a phone, and a test guards that.
+
+## 2026-12-23 — Enemy Milestone 4: Crystal Stalker and Chronari Drone
+- Two behaviours added to the enemy AI: `shielder` (shell, broken by its own pounce or by the Past) and `gunner` (hover, keep away, aim, lock, fire).
+- `Bolts` (ranged attacks) and control posts (`EncounterDef.post`) added to combat. Level 8 gained its loading hall.
+- Models made with Meshy (60 credits for both), reduced to 8,500 triangles each.
+- Fairness bug found by the tests: running towards the drone was hit even with a good reaction. The aim now locks 0.8 s before the shot and the drone hovers higher.
+- The browser test at first passed "defeat it" when the drone had only left; it now asks for the fight to be cleared.

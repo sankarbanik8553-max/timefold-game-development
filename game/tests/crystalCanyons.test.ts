@@ -192,7 +192,7 @@ describe('Level 7 · The Prism Road', () => {
   it('the open-road fight: all three basic enemies, optional, no mechanism in the arena', () => {
     const e = PRISM_ROAD_CROSSING;
     expect(validateEncounter(e, L)).toEqual([]);
-    expect(new Set(e.spawns.map((s) => s.enemy))).toEqual(new Set(Object.keys(ENEMIES)));
+    expect(new Set(e.spawns.map((s) => s.enemy))).toEqual(new Set(Object.values(ENEMIES).filter((c) => c.tier === 'basic').map((c) => c.id)));
     expect(e.required).toBe(false);
     expect(e.reward.kind).toBe('none');
     const inside = (x: number) => x > e.arena.minX && x < e.arena.maxX;
@@ -204,9 +204,11 @@ describe('Level 7 · The Prism Road', () => {
 describe('Level 8 · The Stillpoint (chapter finale)', () => {
   const L = STILLPOINT;
 
-  it('ends Chapter 3 and has no enemies (the advanced tier is not built)', () => {
+  it('ends Chapter 3 and has only advanced enemies, all after the last door', () => {
     expect(L.chapterEnding?.text).toContain('Chapter 4');
-    expect(encountersForLevel(L.id)).toEqual([]);
+    const fights = encountersForLevel(L.id);
+    expect(fights.flatMap((e) => e.spawns).every((s) => ENEMIES[s.enemy].tier === 'advanced')).toBe(true);
+    expect(fights.every((e) => e.arena.minX > L.doors!.find((d) => d.id === 'last-door')!.x)).toBe(true);
   });
 
   it('the light bridge: up, over in the Past, and down to the receiver', async () => {
@@ -347,7 +349,7 @@ describe('Level 8 · The Stillpoint (chapter finale)', () => {
   it('reaches the goal', async () => {
     const s = await sim(L);
     place(s, 92);
-    expect(s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 6)).toBe(true);
+    expect(s.run(1, () => s.level.query(s.pos.x, s.pos.y, s.time.era).goal !== undefined, 11)).toBe(true);
   });
 });
 

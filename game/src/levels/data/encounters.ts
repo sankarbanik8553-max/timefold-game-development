@@ -18,6 +18,17 @@ export interface EncounterSpawn {
   delay?: number;
 }
 
+/** A Chronari control post: anyone can use it to switch off the encounter's machines for a while. */
+export interface ControlPostDef {
+  id: string;
+  x: number;
+  y: number;
+  /** Seconds the machines stay off. */
+  duration: number;
+  /** Seconds after they wake before it can be used again. */
+  recharge: number;
+}
+
 /**
  * One enemy encounter (ENCOUNTER_DESIGN.md). Optional encounters never gate the
  * route: the level can be finished whether or not the player fights.
@@ -44,6 +55,8 @@ export interface EncounterDef {
   reward: EncounterReward;
   /** Walking this far past either end of the arena ends the encounter unfinished (it re-arms). */
   leaveDistance: number;
+  /** Technology in the arena that can switch its machines off. */
+  post?: ControlPostDef;
   /** Teaching hint shown when the encounter starts (keyboard and touch wording). */
   hint?: { keyboard: string; touch: string };
 }
@@ -201,7 +214,59 @@ export const PRISM_ROAD_CROSSING: EncounterDef = {
   },
 };
 
-export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT, PRISM_ROAD_CROSSING];
+/**
+ * Level 8 · The Stillpoint, the loading hall (x 106–140) behind the last door: the first two
+ * advanced enemies, one at a time and each with its own idea. First a Crystal Stalker alone:
+ * its shell turns strikes aside, so wait for the pounce, or strip it in the Past. Optional.
+ */
+export const LOADING_HALL_STALKER: EncounterDef = {
+  id: 'l8-loading-hall',
+  level: 8,
+  levelId: 'ch3-stillpoint',
+  name: 'The Thing in the Crystal',
+  trigger: { x: 111, y: 2.5, w: 3, h: 6 },
+  arena: { minX: 107.5, maxX: 121.5, groundY: 0 },
+  spawns: [{ enemy: 'crystalStalker', x: 118.5, y: 0, delay: 0.4 }],
+  maxActive: 1,
+  difficulty: 'standard',
+  required: false,
+  objective: 'Defeat the Crystal Stalker',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 3, // ends before the drone's fight begins
+  hint: {
+    keyboard: 'Its crystal shell turns strikes aside. Its pounce breaks the shell; so does the Past (T).',
+    touch: 'Its crystal shell turns strikes aside. Its pounce breaks the shell; so does a shift to the Past.',
+  },
+};
+
+/**
+ * Level 8 · the far end of the loading hall: a Chronari Drone still guards the dock. It
+ * hovers out of reach and fires; the control post in the middle switches it off. Optional.
+ */
+export const LOADING_DOCK_DRONE: EncounterDef = {
+  id: 'l8-loading-dock',
+  level: 8,
+  levelId: 'ch3-stillpoint',
+  name: 'The Last Guard',
+  trigger: { x: 127, y: 2.5, w: 3, h: 6 },
+  arena: { minX: 124.5, maxX: 138.5, groundY: 0 },
+  spawns: [{ enemy: 'chronariDrone', x: 135, y: 0, delay: 0.4 }],
+  maxActive: 1,
+  difficulty: 'standard',
+  required: false,
+  objective: 'Stop the Chronari Drone',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 3,
+  post: { id: 'dock-post', x: 130.5, y: 0, duration: 6, recharge: 6 },
+  hint: {
+    keyboard: 'Keep moving: it aims, then fires. The gold post (E) switches it off, or jump and strike (F).',
+    touch: 'Keep moving: it aims, then fires. The hand button at the gold post switches it off.',
+  },
+};
+
+export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT, PRISM_ROAD_CROSSING, LOADING_HALL_STALKER, LOADING_DOCK_DRONE];
 
 export function encountersForLevel(levelId: string): EncounterDef[] {
   return ENCOUNTERS.filter((e) => e.levelId === levelId);

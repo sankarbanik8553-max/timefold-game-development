@@ -54,6 +54,7 @@ import { GuardianView } from '../bosses/GuardianView';
 import { TimeSpearView } from '../bosses/TimeSpearView';
 import { WARNING_TIME } from '../enemies/EnemySpawner';
 import { EnemyViews } from '../enemies/EnemyView';
+import { ControlPostView } from '../enemies/ControlPostView';
 import { preloadSculpts } from '../enemies/SculptedEnemy';
 import { CombatEffects } from '../effects/CombatEffects';
 import { CombatHUD } from '../ui/CombatHUD';
@@ -147,6 +148,7 @@ export class Game {
   /** Seconds left of the spear-taking moment (0: not running). */
   private claiming = 0;
   private lastBlockToast = -10;
+  private postViews: ControlPostView[] = [];
   private fpsSmoothed = 60;
   private slowFrames = 0;
   private pixelRatio = 1;
@@ -279,6 +281,8 @@ export class Game {
     }
     this.enemyViews = new EnemyViews(this.scene);
     preloadSculpts(this.combat.encounters.defs.flatMap((d) => d.spawns.map((s) => s.enemy)));
+    this.postViews = this.combat.posts.map((d) => new ControlPostView(d));
+    for (const v of this.postViews) this.scene.add(v.root);
     this.combatFx = new CombatEffects(this.scene);
     this.ui = new UI(this.container, s, {
       onNewGame: () => void this.newGame(),
@@ -651,9 +655,14 @@ export class Game {
     // Interactables (E / touch hand button)
     const near = mech.nearest(p.x, p.y);
     const spear = this.combat.guardian?.canClaim(p.x, p.y) ?? false;
-    this.ui.showInteract(spear ? 'Take the Time Spear' : near ? this.interactLabel(near) : null);
+    const post = this.combat.nearPost(p.x, p.y);
+    this.ui.showInteract(spear ? 'Take the Time Spear' : post ? (this.combat.postReady(post.id) ? 'Switch the drone off' : 'Post recharging') : near ? this.interactLabel(near) : null);
     if (inp.pressed('interact')) {
       if (spear) this.claimSpear();
+      else if (post) {
+        if (this.combat.postReady(post.id)) this.handleCombat(this.combat.usePost(p.x, p.y));
+        else this.audio.play('deny');
+      }
       else if (near) this.useInteractable(near);
     }
     this.handleMech(mech.takePending());
@@ -1123,16 +1132,41 @@ export class Game {
           this.audio.play('wispReturn');
           break;
         case 'enemyAttack':
-          this.audio.play(e.enemy.cfg.attack.shape === 'burst' ? 'thornBurst' : 'enemyLunge');
+          this.audio.play(e.enemy.cfg.attack.shape === 'burst' ? 'thornBurst' : e.enemy.cfg.attack.shape === 'bolt' ? 'droneShot' : 'enemyLunge');
+          break;
+        case 'shieldUp':
+          this.audio.play('crystalUp');
+          break;
+        case 'shieldDown':
+          this.audio.play('crystalBreak');
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + 0.7, 0xc48bff, 26, 3.4, 0.1, 0.7);
+          break;
+        case 'enemyBlocked':
+          this.audio.play('guardianBlock');
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + 0.7, 0xc48bff, 6, 1.6, 0.06, 0.3);
+          if (this.elapsed - this.lastBlockToast > 4) {
+            this.lastBlockToast = this.elapsed;
+            this.ui.toast('The crystal turns your strike aside', 'warn');
+          }
+          break;
+        case 'disabled':
+          this.audio.play('droneOff');
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + e.enemy.hover + 0.4, 0x7ee8ff, 20, 2.4, 0.08, 0.7);
+          break;
+        case 'rebooted':
+          this.audio.play('droneOn');
+          break;
+        case 'boltEnded':
+          this.abilityFx.burst(e.x, e.y, 0xff4fd8, 8, 1.8, 0.06, 0.35);
           break;
         case 'enemyHit':
           this.audio.play('enemyHit');
-          this.abilityFx.burst(e.enemy.x, e.enemy.y + 0.45, 0x7ee8ff, 14, 2.6, 0.08, 0.5);
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + e.enemy.hover + 0.45, 0x7ee8ff, 14, 2.6, 0.08, 0.5);
           if (!calm) this.cam.addShake(0.05);
           break;
         case 'enemyDefeated':
           this.audio.play('enemyDefeat');
-          this.abilityFx.burst(e.enemy.x, e.enemy.y + 0.45, 0xbff6ff, 34, 3.2, 0.1, 1.0);
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + e.enemy.hover + 0.45, 0xbff6ff, 34, 3.2, 0.1, 1.0);
           this.combatHud.setRemaining(this.combat.encounters.remaining(e.enemy.encounter));
           break;
         case 'playerHurt': {
@@ -1238,6 +1272,8 @@ export class Game {
   private renderCombat(dt: number): void {
     if (!this.combat.enabled) return;
     this.enemyViews.sync(this.combat.enemies.active, this.elapsed, this.save.data.settings.reduceMotion, this.echo.strength);
+    this.combatFx.showBolts(this.combat.bolts.live);
+    for (const v of this.postViews) v.update(this.elapsed, this.combat.postReady(v.def.id), this.save.data.settings.reduceMotion);
     this.combatFx.update(dt, this.elapsed);
     this.combatHud.update(dt);
     const v = this.combat.vitality;

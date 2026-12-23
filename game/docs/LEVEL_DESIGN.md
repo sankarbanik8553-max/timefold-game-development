@@ -150,12 +150,12 @@ Crystal blocks light and grows only in the Present, so a Time Shift can clear it
 
 Optional: Echo Sight steps to the **Lamplighter's Rest** (secret, x 96.5), a Time Shard, two memories, a relic, a data log.
 
-### Level 8 · The Stillpoint (`stillpointLaboratory.ts`, x −5…113) — chapter finale
+### Level 8 · The Stillpoint (`stillpointLaboratory.ts`, x −5…146) — chapter finale
 1. **Light bridge (x 14–24)** — prisms at x 6 and x 11.2 send the light over a boulder. Crystal stops it in the
    Present; in the Past it gets through and switches on a bridge of hard light. Aerin: root bridge.
 2. **Gallery (x 31.8–46)** — a lift to the ledge; turn the high prism down and the low prism right → door (x 46).
 3. **Broken span (x 50–66)** — flickering stones, then a drifting rock. Aerin: root bridge.
 4. **The chamber (x 66–90)** — one lamp burns only in the Past, one only in the Present. The last door (x 90) needs both.
 
-Optional: Echo Sight steps to the **Sealed Office** (secret, x 101.5), finds as in Level 7. Goal x 108.5; completing it shows
-the chapter ending (leads into Chapter 4). No enemies here: this level belongs to the advanced tier, which is not built.
+Optional: Echo Sight steps to the **Sealed Office** (secret, x 101.5), finds as in Level 7. Goal x 142; completing it shows
+the chapter ending (leads into Chapter 4). The loading hall (x 106–141) lies before the goal, with two optional fights against advanced enemies (`ENCOUNTER_DESIGN.md`).

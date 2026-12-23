@@ -7,15 +7,17 @@ puzzle-platformer, and fights add tension without becoming the main activity.
 
 | Folder / file | Role |
 |---|---|
-| `src/enemies/EnemyConfig.ts` | Stat types; `SHADOWLING`, `THORN_CRAWLER`, `ECHO_WISP`; `MIN_TELEGRAPH = 0.5 s` |
+| `src/enemies/EnemyConfig.ts` | Stat types; one config per enemy; `MIN_TELEGRAPH = 0.5 s` |
 | `src/enemies/EnemyRegistry.ts` | Implemented vs planned enemies; tier bands; no enemies in L1–2 |
 | `src/enemies/EnemyStateMachine.ts` | 9 states, legal transition table |
 | `src/enemies/EnemyHealth.ts` | HP with a short hit guard (one swing = one hit) |
-| `src/enemies/EnemyAI.ts` | `Enemy`: per-state behaviour, ground-safe movement, hurt/attack boxes; behaviours `lunger`, `guard` (leash, steady wind-up), `phaser` (fade / reappear, Echo Sight reveal) |
+| `src/enemies/EnemyAI.ts` | `Enemy`: per-state behaviour, ground-safe movement, hurt/attack boxes; behaviours `lunger`, `guard` (leash, steady wind-up), `phaser` (fade / reappear, Echo Sight reveal), `shielder` (crystal shell), `gunner` (hover, keep away, aim and lock) |
 | `src/enemies/EnemySpawner.ts` | Delayed spawns with a 1.2 s warning; never within 6 m of the player |
 | `src/enemies/EnemyManager.ts` | Pool, cap of 4 active enemies, attack token, cleanup |
 | `src/enemies/EnemyCombat.ts` | Resolves enemy attacks against the player (one landing per attack) |
-| `src/enemies/EnemyView.ts` | `BaseEnemyView` (shadow, reach strip, health bar, alert, opacity rules) and one procedural view per enemy: Shadowling, Thorn Crawler, Echo Wisp; pooled per kind |
+| `src/enemies/EnemyView.ts` | `BaseEnemyView` (shadow, reach strip, health bar, alert, opacity rules) and one view per enemy; pooled per kind |
+| `src/combat/Bolts.ts` | Bolts in the air: straight flight at the locked aim, slowed by Kael's field, at most 4 |
+| `src/enemies/ControlPostView.ts` | The control post of an encounter; `CombatManager.nearPost / usePost` hold its rules |
 | `src/combat/CombatManager.ts` | Ties all of it together per level; returns events to `Game` |
 | `src/combat/WeaponManager.ts` | One weapon per character (data), base attack timings |
 | `src/combat/AttackSystem.ts` | Swing phases: windup → active → recover |
@@ -70,12 +72,13 @@ the spear goes `sealed → free → claimed`.
 
 - **Time Shift**: Shadowlings exist only in the Present. Shifting to the Past makes them dormant:
   frozen, see-through and harmless. This makes Time Shift a defensive tool, and lets players who
-  struggle with combat simply avoid it.
-- **Kael's field**: enemies inside the field run at 35 % speed.
+  struggle with combat simply avoid it. It also strips a Crystal Stalker's shell: that crystal does not exist in the Past.
+- **Kael's field**: enemies and bolts inside the field run at 35 % speed.
+- **Technology**: a control post switches off the machines of its encounter. Any character can use it; Nyra's own combat skills are Milestone 5.
 - **Echo Sight**: while it is on, faded Echo Wisps stay visible and can be struck; a strike knocks
   them back into time.
 - **Attack shapes**: a *lunge* hits in front (Shadowling); a *burst* hits both sides at once (Thorn
-  Crawler, Echo Wisp). The reach strip on the ground shows which.
+  Crawler, Echo Wisp). The reach strip on the ground shows which. A *bolt* (Chronari Drone) shows a line in the air instead.
 - **Sounds** (synthesised, no files): `thornBurst` for a burst, `wispFade` / `wispReturn` for the
   wisp's phasing, in addition to the Milestone 1 combat sounds.
 

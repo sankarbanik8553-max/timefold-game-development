@@ -18,8 +18,10 @@ import type { LevelDef } from '../LevelData';
  * Optional: Echo Sight steps to the Sealed Office (secret, relic), a Time Shard above the
  * span in the Past, two memories, a data log on the gallery ledge.
  *
- * No enemies: Level 8 belongs to the advanced enemies (Enemy Milestone 4, not built), and
- * basic enemies end with Level 7. No boss: the first named one, the Warden, is Chapter 4.
+   5. The loading hall (x 106–141): open floor to the goal. Two optional fights introduce the
+ *      advanced enemies one at a time: a Crystal Stalker, then a Chronari Drone (encounters.ts).
+ *
+ * No boss: the first named one, the Warden, is Chapter 4.
  * Ground top surface is y = 0.
  */
 export const STILLPOINT: LevelDef = {
@@ -30,7 +32,7 @@ export const STILLPOINT: LevelDef = {
   subtitle: 'Wake the laboratory between two ages',
   environment: 'crystalCanyons',
   spawn: { x: 0, y: 1 },
-  bounds: { minX: -5, maxX: 113 },
+  bounds: { minX: -5, maxX: 146 },
   timeShift: true,
   intro: {
     title: 'The Stillpoint',
@@ -60,10 +62,10 @@ export const STILLPOINT: LevelDef = {
     { id: 'gallery-ledge', x: 35.6, y: 6.0, w: 2.4, h: 0.4, style: 'ruinStone' },
     { x: 42.1, y: -2, w: 15.8, h: 4, style: 'ground' }, // 34.2 → 50
     // --- broken span 50 → 66
-    { x: 89.5, y: -2, w: 47, h: 4, style: 'ground' }, // 66 → 113
+    { x: 106, y: -2, w: 80, h: 4, style: 'ground' }, // 66 → 146
     { id: 'office', x: 101.5, y: 3.7, w: 3, h: 0.4, style: 'ruinStone' },
-    { x: 108.5, y: 0.1, w: 4, h: 0.2, style: 'shrine' },
-    { x: 113.5, y: 5, w: 1, h: 10, style: 'stone' },
+    { x: 142, y: 0.1, w: 4, h: 0.2, style: 'shrine' },
+    { x: 146.5, y: 5, w: 1, h: 10, style: 'stone' },
   ],
   triggers: [
     { id: 'cp-start', kind: 'checkpoint', x: 0, y: 1, w: 2, h: 3 },
@@ -78,7 +80,9 @@ export const STILLPOINT: LevelDef = {
       id: 'secret-office', kind: 'secret', x: 101.5, y: 5, w: 3, h: 2.2,
       lore: { title: 'Hidden Place · The Sealed Office', text: 'One chair, one desk, one window that shows the same sunset it has shown for centuries. Someone sat here and watched it, again and again. The nameplate on the desk has been scratched out with great care.' },
     },
-    { id: 'goal', kind: 'goal', x: 108.5, y: 1.4, w: 3, h: 3 },
+    { id: 'cp-hall', kind: 'checkpoint', x: 107.2, y: 1, w: 1.4, h: 3 },
+    { id: 'cp-dock', kind: 'checkpoint', x: 123.2, y: 1, w: 1.4, h: 3 },
+    { id: 'goal', kind: 'goal', x: 142, y: 1.4, w: 3, h: 3 },
   ],
   decor: [
     { kind: 'pillar', x: -2, y: 0, z: -2.8 },
@@ -93,7 +97,15 @@ export const STILLPOINT: LevelDef = {
     { kind: 'arch', x: 80, y: 0, z: -3.4 },
     { kind: 'crystals', x: 85, y: 0, z: -2.8, presence: 'present', scale: 1.3 },
     { kind: 'statue', x: 94.5, y: 0, z: -2.8 },
-    { kind: 'crystals', x: 105, y: 0, z: -2.4 },
+    { kind: 'crystals', x: 104.6, y: 0, z: -2.4 },
+    { kind: 'arch', x: 108.4, y: 0, z: -3.2 },
+    { kind: 'crystals', x: 113.5, y: 0, z: -2.8, presence: 'present', scale: 1.4 },
+    { kind: 'floatingRock', x: 116, y: 6.4, z: -5 },
+    { kind: 'crystals', x: 119.5, y: 0, z: -3, presence: 'present', scale: 1.2 },
+    { kind: 'pillar', x: 124.6, y: 0, z: -3 },
+    { kind: 'floatingRock', x: 129, y: 7, z: -5, scale: 1.2 },
+    { kind: 'statue', x: 134, y: 0, z: -3.2 },
+    { kind: 'pillar', x: 138.6, y: 0, z: -3 },
   ],
   interactables: [
     { id: 'p-boulder', kind: 'prism', x: 6, y: 0, facings: ['right', 'up'] },

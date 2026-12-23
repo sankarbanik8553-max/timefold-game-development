@@ -5,6 +5,7 @@ import * as THREE from 'three';
  *  - the swing arc: a crescent of the weapon's colour in front of the character,
  *  - spawn warnings: a column of temporal light where an enemy is about to appear,
  *    with its dark silhouette condensing inside (WARNING_TIME in EnemySpawner).
+ *  - bolts: a small magenta ball of light with a tail (magenta means danger everywhere).
  * A handful of meshes, created once and reused.
  */
 const ARC_LIFE = 0.2;
@@ -17,6 +18,8 @@ export class CombatEffects {
   private arcT = ARC_LIFE;
   private warnings: Warning[] = [];
   private colGeo = new THREE.CylinderGeometry(0.5, 0.7, 3.2, 20, 1, true);
+  private bolts: THREE.Group[] = [];
+  private boltGeo = new THREE.SphereGeometry(0.16, 12, 8);
   private shadeGeo = new THREE.SphereGeometry(0.4, 16, 12);
 
   constructor(private scene: THREE.Scene) {
@@ -36,6 +39,29 @@ export class CombatEffects {
     this.arc.position.set(x + facing * 0.25, y + 0.05, 0.35);
     // a crescent opening forward: from above the head down to the feet
     this.arc.rotation.set(0, facing > 0 ? 0 : Math.PI, -Math.PI * 0.47);
+  }
+
+  /** Mirror the bolts in the air (reused meshes, one group per bolt). */
+  showBolts(live: readonly { x: number; y: number; vx: number; vy: number }[]): void {
+    while (this.bolts.length < live.length) {
+      const g = new THREE.Group();
+      g.name = 'bolt';
+      const core = new THREE.Mesh(this.boltGeo, new THREE.MeshBasicMaterial({ color: '#ffd9f6' }));
+      const glow = new THREE.Mesh(this.boltGeo, new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.scale.set(4, 1.7, 1.7);
+      glow.position.x = -0.3;
+      g.add(core, glow);
+      this.scene.add(g);
+      this.bolts.push(g);
+    }
+    this.bolts.forEach((g, i) => {
+      const b = live[i];
+      g.visible = Boolean(b);
+      if (b) {
+        g.position.set(b.x, b.y, 0.2);
+        g.rotation.z = Math.atan2(b.vy, b.vx);
+      }
+    });
   }
 
   /** A warning column at (x, ground y) for `life` seconds. */

@@ -25,8 +25,10 @@ export type Sfx =
  * missing assets in ASSET_MANIFEST.md.
  */
 export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear' | 'wispFade' | 'wispReturn' | 'thornBurst'
+  | 'crystalUp' | 'crystalBreak' | 'droneShot' | 'droneOff' | 'droneOn'
   | 'guardianWake' | 'guardianSlam' | 'guardianWave' | 'guardianOpen' | 'guardianBlock' | 'guardianPhase' | 'guardianFall' | 'spearFree' | 'spearClaim';
 export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear', 'wispFade', 'wispReturn', 'thornBurst',
+  'crystalUp', 'crystalBreak', 'droneShot', 'droneOff', 'droneOn',
   'guardianWake', 'guardianSlam', 'guardianWave', 'guardianOpen', 'guardianBlock', 'guardianPhase', 'guardianFall', 'spearFree', 'spearClaim'];
 
 export const SFX_NAMES: readonly Sfx[] = [
@@ -399,6 +401,11 @@ export class AudioSystem {
       case 'guardianFall': tone('sine', 110, 36, 1.5, 0.36); [659, 554, 440, 330].forEach((f, i) => tone('sine', f, f * 0.9, 0.6, 0.09, i * 0.2)); break;
       case 'spearFree': [523, 784, 1046, 1568].forEach((f, i) => tone('sine', f, f, 1.1, 0.12, i * 0.12)); break;
       case 'spearClaim': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone('sine', f, f * 1.003, 1.2, 0.13, i * 0.1)); tone('sine', 98, 196, 1.4, 0.2); break;
+      case 'crystalUp': [660, 880, 1175].forEach((f, i) => tone('triangle', f, f * 1.2, 0.3, 0.09, i * 0.05)); break;
+      case 'crystalBreak': [1760, 1320, 990, 740].forEach((f, i) => tone('triangle', f, f * 0.6, 0.22, 0.09, i * 0.03)); tone('square', 200, 80, 0.12, 0.05); break;
+      case 'droneShot': tone('square', 760, 190, 0.2, 0.08); tone('sine', 1200, 300, 0.25, 0.08); break;
+      case 'droneOff': tone('sawtooth', 420, 50, 0.7, 0.08); tone('sine', 220, 55, 0.8, 0.16); break;
+      case 'droneOn': tone('sine', 110, 440, 0.5, 0.1); tone('square', 880, 880, 0.06, 0.05, 0.5); break;
       case 'thornBurst': tone('sawtooth', 220, 70, 0.22, 0.09); tone('square', 520, 160, 0.12, 0.05); break;
     }
   }

@@ -154,7 +154,7 @@ try {
 
   // ------------------------------------------------------------- Level 8
   await open(8);
-  check('Level 8 loads without enemies', (await tf('level()')) === 'ch3-stillpoint' && (await tf('combat()')).encounters.length === 0);
+  check('Level 8 loads; no enemy is out before the loading hall', (await tf('level()')) === 'ch3-stillpoint' && (await tf('combat()')).enemies.length === 0);
   await at(6);
   await press('KeyE');
   await at(11.2);
@@ -193,7 +193,7 @@ try {
   check('Both lamps open the last door', (await mech()).doors['last-door'] === true);
   await sleep(900);
   await shot('ch3-10-last-door');
-  await at(105);
+  await at(138.7); // past the loading hall (its fights: smoke:advanced)
   await hold('KeyD', () => false, 1500);
   await until(async () => (await tf('state()')) === 'complete');
   const done = await page.locator('.overlay:not(.hidden)').last().innerText();

@@ -3,14 +3,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * Sculpted monster models (Meshy, text to 3D; see ASSET_MANIFEST.md), one GLB each in
- * `public/models/enemies/`. In metres, Y-up, facing +Z, standing at y = 0 (the wisp and
- * the fist are centred on the origin). They have no skeleton: the views move them.
+ * `public/models/enemies/`. In metres, Y-up, facing +Z, standing at y = 0 (the wisp, the
+ * drone and the fist are centred on the origin). They have no skeleton: the views move them.
  *
  * The procedural bodies stay as the fallback: a view shows them until its sculpt has
  * loaded, and keeps them if it cannot be loaded.
  */
-export type SculptId = 'shadowling' | 'thornCrawler' | 'echoWisp' | 'guardian-body' | 'guardian-fist';
-export const SCULPT_IDS: readonly SculptId[] = ['shadowling', 'thornCrawler', 'echoWisp', 'guardian-body', 'guardian-fist'];
+export type SculptId = 'shadowling' | 'thornCrawler' | 'echoWisp' | 'crystalStalker' | 'chronariDrone' | 'guardian-body' | 'guardian-fist';
+export const SCULPT_IDS: readonly SculptId[] = ['shadowling', 'thornCrawler', 'echoWisp', 'crystalStalker', 'chronariDrone', 'guardian-body', 'guardian-fist'];
 
 export const enemyModelPath = (id: SculptId): string => `models/enemies/${id}.glb`;
 

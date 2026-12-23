@@ -54,6 +54,7 @@ export abstract class BaseEnemyView {
   private shadowMat: THREE.MeshBasicMaterial;
   private barBg: THREE.Mesh;
   private barFg: THREE.Mesh;
+  private barY = 0;
   private alert: THREE.Mesh;
   /** The sculpted body once loaded; it replaces the parts listed in `simple`. */
   protected sculpt: Sculpt | null = null;
@@ -86,6 +87,7 @@ export abstract class BaseEnemyView {
     this.root.add(this.reach);
 
     const top = (cfg.hover ?? 0) + cfg.height + 0.35;
+    this.barY = top;
     this.barBg = new THREE.Mesh(SHARED.bar, new THREE.MeshBasicMaterial({ color: '#050b1a', transparent: true, opacity: 0.8, depthTest: false }));
     this.barFg = new THREE.Mesh(SHARED.bar, new THREE.MeshBasicMaterial({ color: '#7ee8ff', depthTest: false }));
     this.barBg.scale.set(0.8, 1.6, 1);
@@ -118,7 +120,8 @@ export abstract class BaseEnemyView {
     const heat = st === 'attack' ? 1 : e.telegraph;
 
     // reach strip on the ground: in front for a lunge, both sides for a burst
-    const r = c.attack.reach;
+    // a long pounce shows all the ground it covers
+    const r = c.attack.reach + (c.behavior === 'shielder' ? c.attack.lungeSpeed * c.attack.active : 0);
     if (c.attack.shape === 'burst') {
       this.reach.scale.x = 2 * r;
       this.reach.position.x = 0;
@@ -126,7 +129,7 @@ export abstract class BaseEnemyView {
       this.reach.scale.x = r;
       this.reach.position.x = e.facing * r / 2;
     }
-    this.reachMat.opacity = st === 'prepareAttack' ? 0.25 + 0.6 * e.telegraph : st === 'attack' ? 0.9 : 0;
+    this.reachMat.opacity = c.attack.shape === 'bolt' ? 0 : st === 'prepareAttack' ? 0.25 + 0.6 * e.telegraph : st === 'attack' ? 0.9 : 0;
 
     this.alert.visible = st === 'detect';
     if (this.alert.visible) this.alert.rotation.y = t * 4;
@@ -137,10 +140,11 @@ export abstract class BaseEnemyView {
     this.barFg.visible = showBar;
     this.barFg.scale.set(Math.max(0.001, 0.78 * f), 1, 1);
     this.barFg.position.x = -0.39 * (1 - f);
+    this.barBg.position.y = this.barFg.position.y = this.barY - (c.hover ?? 0) + e.hover; // follows a machine that has dropped
     (this.barFg.material as THREE.MeshBasicMaterial).color.set(f > 0.34 ? '#7ee8ff' : '#d4a640');
 
     let opacity = e.dormant ? 0.16 : 1;
-    if (st === 'stagger') opacity = Math.floor(t * 30) % 2 ? 0.55 : 1;
+    if (st === 'stagger' && !e.disabled) opacity = Math.floor(t * 30) % 2 ? 0.55 : 1;
     let scale = 1;
     if (st === 'defeated') {
       const k = Math.min(1, e.fsm.elapsed / c.defeatTime);
@@ -552,11 +556,211 @@ export class EchoWispView extends BaseEnemyView {
   }
 }
 
+// ---------------------------------------------------------------- Crystal Stalker
+
+const CS_GEO = {
+  body: new THREE.DodecahedronGeometry(0.5, 0),
+  leg: new THREE.ConeGeometry(0.13, 0.5, 5),
+  crystal: new THREE.ConeGeometry(0.17, 1, 5),
+  eye: new THREE.SphereGeometry(0.05, 8, 6),
+};
+/** The shell: crystals standing around it. x, z, lean, height. */
+const SHELL = [
+  [-1.1, 0.15, 0.4, 1.6], [-0.75, 0.55, 0.28, 1.05], [-0.1, 0.7, 0.05, 0.75], [0.6, 0.6, -0.2, 1.0],
+  [1.08, 0.2, -0.4, 1.65], [-0.6, -0.45, 0.25, 1.9], [0.05, -0.5, 0, 2.2], [0.65, -0.42, -0.25, 1.85],
+];
+/** Pale ice: the scenery's crystals are violet, the shell must stand out from them. */
+const ICE = new THREE.Color('#8fd8ff');
+
+/**
+ * Crystal Stalker: a prowling animal of dark rock with a ridge of crystal. Shell up:
+ * tall pale crystals stand around it. They burst outwards when its pounce breaks them,
+ * and it sinks down, dim and open to a strike.
+ */
+export class CrystalStalkerView extends BaseEnemyView {
+  private bodyMat: THREE.MeshStandardMaterial;
+  private ridgeMat: THREE.MeshStandardMaterial;
+  private eyeMat: THREE.MeshBasicMaterial;
+  private shellMat: THREE.MeshStandardMaterial;
+  private shell = new THREE.Group();
+  /** 0..1 how far the shell has grown. */
+  private grown = 0;
+  private sag = 0;
+
+  constructor(cfg: EnemyConfig) {
+    super(cfg);
+    this.bodyMat = new THREE.MeshStandardMaterial({ color: cfg.colors.body, roughness: 0.8, flatShading: true, transparent: true });
+    this.ridgeMat = new THREE.MeshStandardMaterial({ color: '#8a55d8', emissive: this.glow, emissiveIntensity: 0.5, roughness: 0.3, flatShading: true, transparent: true });
+    this.eyeMat = new THREE.MeshBasicMaterial({ color: '#7ee8ff', transparent: true });
+    this.shellMat = new THREE.MeshStandardMaterial({ color: '#e4f4ff', emissive: ICE, emissiveIntensity: 0.6, roughness: 0.15, flatShading: true, transparent: true, opacity: 0.7, depthWrite: false });
+    const body = new THREE.Mesh(CS_GEO.body, this.bodyMat);
+    body.name = 'cs-body';
+    body.scale.set(1.35, 0.75, 0.75);
+    body.position.y = 0.55;
+    body.castShadow = true;
+    this.bodyGroup.add(body);
+    for (const [x, z] of [[-0.45, 0.2], [-0.4, -0.2], [0.45, 0.2], [0.4, -0.2]]) {
+      const leg = new THREE.Mesh(CS_GEO.leg, this.bodyMat);
+      leg.position.set(x, 0.25, z);
+      leg.rotation.x = Math.PI;
+      this.bodyGroup.add(leg);
+    }
+    for (const [x, h] of [[-0.35, 0.4], [-0.05, 0.6], [0.25, 0.45]]) {
+      const c = new THREE.Mesh(CS_GEO.crystal, this.ridgeMat);
+      c.position.set(x, 0.85, 0);
+      c.scale.set(0.8, h, 0.8);
+      this.bodyGroup.add(c);
+    }
+    for (const x of [0.45, 0.6]) {
+      const eye = new THREE.Mesh(CS_GEO.eye, this.eyeMat);
+      eye.position.set(x, 0.62, 0.3);
+      this.bodyGroup.add(eye);
+    }
+    this.simple = [...this.bodyGroup.children];
+    this.useSculpt('crystalStalker', 'cs-sculpt', this.bodyGroup, 0.55);
+
+    this.shell.name = 'cs-shell';
+    for (const [x, z, lean, h] of SHELL) {
+      const c = new THREE.Mesh(CS_GEO.crystal, this.shellMat);
+      c.position.set(x, h / 2 - 0.05, z);
+      c.rotation.z = lean;
+      c.scale.y = h;
+      this.shell.add(c);
+    }
+    this.shell.visible = false;
+    this.root.add(this.shell);
+  }
+
+  override bind(e: Enemy): void {
+    super.bind(e);
+    this.grown = 0;
+    this.shell.visible = false;
+  }
+
+  protected animate(e: Enemy, s: AnimateState): void {
+    const { t, still, heat } = s;
+    const st = e.state;
+    const rate = still ? 1 : 0.2;
+    this.grown += ((e.shielded ? 1 : 0) - this.grown) * rate;
+    this.sag += ((st === 'recover' ? 1 : 0) - this.sag) * (still ? 1 : 0.15);
+    const walk = still || Math.abs(e.vx) < 0.1 ? 0 : Math.sin(t * 9) * 0.03;
+    const crouch = st === 'prepareAttack' ? 0.22 * e.telegraph : 0;
+    this.bodyGroup.position.y = Math.abs(walk);
+    this.bodyGroup.rotation.z = walk + (st === 'attack' ? -0.12 * e.facing : 0);
+    this.bodyGroup.scale.set(e.facing * (1 + crouch * 0.5 + (st === 'attack' ? 0.15 : 0)), 1 - crouch - 0.18 * this.sag, 1);
+    this.turnSculpt(e.facing, still);
+    this.sculpt?.set(s.opacity, heat, this.tele, st === 'recover' ? 0.35 : 1);
+
+    // growing: up from the ground; breaking: outwards and gone
+    this.shell.visible = this.grown > 0.03 && st !== 'defeated';
+    const breaking = !e.shielded;
+    this.shell.scale.set(breaking ? 1.5 - 0.5 * this.grown : 1, breaking ? 1 : Math.max(0.05, this.grown), breaking ? 1.5 - 0.5 * this.grown : 1);
+    this.shellMat.opacity = (breaking ? this.grown : 1) * (0.62 + (still ? 0 : 0.08 * Math.sin(t * 4))) * s.opacity;
+    this.shellMat.emissive.copy(ICE).lerp(this.tele, heat);
+    this.ridgeMat.emissive.copy(this.glow).lerp(this.tele, heat);
+    for (const m of [this.bodyMat, this.ridgeMat, this.eyeMat]) m.opacity = s.opacity;
+  }
+
+  override dispose(): void {
+    super.dispose();
+    for (const m of [this.bodyMat, this.ridgeMat, this.eyeMat, this.shellMat]) m.dispose();
+  }
+}
+
+// ---------------------------------------------------------------- Chronari Drone
+
+const CD_GEO = {
+  body: new THREE.SphereGeometry(0.34, 20, 14),
+  ring: new THREE.TorusGeometry(0.42, 0.04, 8, 28),
+  lens: new THREE.SphereGeometry(0.14, 14, 10),
+  charge: new THREE.SphereGeometry(0.2, 12, 8),
+  line: new THREE.PlaneGeometry(1, 0.05),
+};
+
+/**
+ * Chronari Drone: a round guard machine with a big lens. Aiming: a thin line shows where
+ * the bolt will go and light gathers at the lens; the line thickens once the aim is
+ * locked. Switched off: it lies tilted on the ground with its lens dark.
+ */
+export class ChronariDroneView extends BaseEnemyView {
+  private bodyMat: THREE.MeshStandardMaterial;
+  private ringMat: THREE.MeshStandardMaterial;
+  private lensMat: THREE.MeshBasicMaterial;
+  private chargeMat: THREE.MeshBasicMaterial;
+  private lineMat: THREE.MeshBasicMaterial;
+  private float = new THREE.Group();
+  private charge: THREE.Mesh;
+  private line: THREE.Mesh;
+  private tilt = 0;
+
+  constructor(cfg: EnemyConfig) {
+    super(cfg);
+    this.bodyMat = new THREE.MeshStandardMaterial({ color: cfg.colors.body, metalness: 0.6, roughness: 0.4, transparent: true });
+    this.ringMat = new THREE.MeshStandardMaterial({ color: '#b98a3c', metalness: 0.7, roughness: 0.35, transparent: true });
+    this.lensMat = new THREE.MeshBasicMaterial({ color: this.glow, transparent: true });
+    this.chargeMat = new THREE.MeshBasicMaterial({ color: this.tele, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.lineMat = new THREE.MeshBasicMaterial({ color: this.tele, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const body = new THREE.Mesh(CD_GEO.body, this.bodyMat);
+    body.name = 'cd-body';
+    body.castShadow = true;
+    const ring = new THREE.Mesh(CD_GEO.ring, this.ringMat);
+    ring.rotation.y = 0.6;
+    const lens = new THREE.Mesh(CD_GEO.lens, this.lensMat);
+    lens.position.set(0.2, 0, 0.24);
+    this.float.add(body, ring, lens);
+    this.bodyGroup.add(this.float);
+    this.simple = [body, ring, lens];
+    this.useSculpt('chronariDrone', 'cd-sculpt', this.float, 0.4);
+    this.charge = new THREE.Mesh(CD_GEO.charge, this.chargeMat);
+    this.charge.position.set(cfg.halfWidth, -0.08, 0.3);
+    this.float.add(this.charge);
+    this.line = new THREE.Mesh(CD_GEO.line, this.lineMat);
+    this.line.name = 'cd-aim';
+    this.root.add(this.line);
+  }
+
+  protected animate(e: Enemy, s: AnimateState): void {
+    const { t, still, heat } = s;
+    const h = this.cfg.height;
+    this.float.position.y = e.hover + h / 2 + (still || e.disabled ? 0 : Math.sin(t * 2.2) * 0.06);
+    this.tilt += ((e.disabled ? 1 : 0) - this.tilt) * (still ? 1 : 0.15);
+    this.float.rotation.z = -0.45 * this.tilt + (still ? 0 : Math.sin(t * 1.7) * 0.04 * (1 - this.tilt));
+    this.bodyGroup.scale.x = e.facing;
+    this.turnSculpt(e.facing, still);
+    this.sculpt?.set(s.opacity, heat * 0.7, this.tele, e.disabled ? 0.05 : 1);
+    this.lensMat.color.copy(this.glow).lerp(this.tele, heat).multiplyScalar(e.disabled ? 0.12 : 1);
+    this.chargeMat.opacity = e.state === 'prepareAttack' ? 0.3 + 0.6 * heat : 0;
+    this.charge.scale.setScalar(0.3 + 1.0 * heat);
+    for (const m of [this.bodyMat, this.ringMat, this.lensMat]) m.opacity = s.opacity;
+
+    this.line.visible = e.state === 'prepareAttack' && e.aim !== null;
+    if (this.line.visible) {
+      const a = this.cfg.attack;
+      const locked = e.fsm.elapsed >= a.telegraph - (a.bolt?.lock ?? 0);
+      const x0 = e.facing * this.cfg.halfWidth;
+      const y0 = e.hover + h * 0.4;
+      const x1 = e.aim!.x - e.x;
+      const y1 = e.aim!.y - e.y;
+      this.line.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0.1);
+      this.line.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+      this.line.scale.set(Math.hypot(x1 - x0, y1 - y0), locked ? 2.4 : 1, 1);
+      this.lineMat.opacity = locked ? 0.9 : 0.35;
+    }
+  }
+
+  override dispose(): void {
+    super.dispose();
+    for (const m of [this.bodyMat, this.ringMat, this.lensMat, this.chargeMat, this.lineMat]) m.dispose();
+  }
+}
+
 /** The view for an enemy kind. */
 export function createEnemyView(cfg: EnemyConfig): BaseEnemyView {
   switch (cfg.id) {
     case 'thornCrawler': return new ThornCrawlerView(cfg);
     case 'echoWisp': return new EchoWispView(cfg);
+    case 'crystalStalker': return new CrystalStalkerView(cfg);
+    case 'chronariDrone': return new ChronariDroneView(cfg);
     default: return new ShadowlingView(cfg);
   }
 }

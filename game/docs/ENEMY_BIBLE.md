@@ -12,7 +12,7 @@ Source of truth in code: `src/enemies/EnemyConfig.ts` (stats), `src/enemies/Enem
 |---|---|---|---|
 | 1–2 | none | — no enemies; the player learns movement, Time Shift and Echo Sight in peace | enforced (`NO_ENEMY_LEVELS`, tested) |
 | 3–7 | basic | Shadowling (L3), Thorn Crawler (L4), Echo Wisp (L5) | **all three implemented** (Milestones 1–2) |
-| 8–15 | advanced | Crystal Stalker, Chronari Drone, Rift Hound, Memory Phantom | reserved for Milestone 4; cannot spawn |
+| 8–15 | advanced | Crystal Stalker, Chronari Drone (L8); Rift Hound, Memory Phantom | **first two implemented** (Milestone 4); the others wait for Level 9 and later and cannot spawn |
 | 16–30 | elite | — | not designed yet |
 | 31–50 | legendary | — | not designed yet |
 
@@ -112,7 +112,39 @@ hunt; it holds its ground.*
 - **Never a wall**: the ward cracks by itself after 3 attacks, so characters without Time Shift can win. After 3 falls
   it needs fewer strikes and stays open longer. Kael's field slows it and thins the ward; Echo Sight shows the reach of the coming attack.
 
-## Advanced enemies (reserved — not designed, cannot spawn)
+## Crystal Stalker — implemented (Milestone 4)
 
-Crystal Stalker, Chronari Drone, Rift Hound and Memory Phantom are listed in
-`PLANNED_ENEMIES` for Level 8 and later (Milestone 4). `validateEncounter` rejects any enemy that is not implemented.
+*An animal of the canyon that grew crystal when the Fracture came, and never stopped.*
+
+- **Behaviour: shielder.** It raises a **crystal shell** when the player first comes within 5.5 m, and again after it was hurt
+  and has rested for 3 s. While the shell stands (up to 5 s) every strike is turned aside.
+- **Ways through the shell**:
+  - wait: its own pounce shatters it;
+  - Time Shift: the crystal does not exist in the Past, so the shell falls at once and none grows there;
+  - it falls by itself after 5 s.
+- **Attack: Pounce**: 1 damage, a long leap forward. The strip on the ground shows all the ground it covers.
+  Telegraph 0.8 s, then a **1.4 s recovery**, dim and low. This is the moment to strike.
+- **Stats**: 5 HP · chase 2.6 m/s · notices you within 8 m. **Era**: both.
+- **Look** (sculpted model, `crystalStalker.glb`): a low predator of dark rock with violet crystal along its back.
+  The shell is a ring of tall pale-blue crystals, built in code, so it stands out from the violet scenery.
+- **What it teaches**: some strikes do nothing; make the opening first.
+
+## Chronari Drone — implemented (Milestone 4)
+
+*It was told to guard the crates until the wagons came back. The crates are gone. So are the wagons.*
+
+- **Behaviour: gunner.** It hovers 2.2 m up, out of a standing strike, and keeps about 4.5 m away.
+- **Attack: Bolt**: 1 damage. A line shows where it aims for 1.4 s. The line follows the player at first, then
+  thickens and **locks 0.8 s before the shot**. Running either way after that dodges the bolt (tested with a 0.25 s reaction).
+  Kael's field slows bolts.
+- **Ways to beat it**:
+  - the **control post** (E or the hand button, any character) switches it off for 6 s: it drops to the ground. The post
+    then recharges for 6 s;
+  - jump and strike it in the air. A strike while it aims stops the shot.
+- **Stats**: 4 HP · moves 2 m/s · notices you within 10 m. **Era**: both.
+- **Look** (sculpted model, `chronariDrone.glb`): a round bronze and navy guard machine with a clock-face lens and two ring fins.
+- **What it teaches**: attacks can come from a distance, and technology in the room can help.
+
+## Rift Hound and Memory Phantom (reserved — not designed, cannot spawn)
+
+They are listed in `PLANNED_ENEMIES` for Level 9 and later. `validateEncounter` rejects any enemy that is not implemented.

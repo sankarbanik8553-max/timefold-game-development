@@ -98,12 +98,14 @@ Check those terms before commercial release.
 |---|---|---|
 | `public/models/enemies/shadowling.glb` | 7,000 | `01a2a2dc-c7a2-77a1-a5df-f45c4de7864f` → `01a2a2dd-dfbc-716c-927a-3d8e51bc5605` |
 | `public/models/enemies/thornCrawler.glb` | 10,332 | `01a2a2dc-dbee-758e-93b5-25cf67c31349` → `01a2a2dd-edc5-778a-8646-5a82abd88bf0` |
+| `public/models/enemies/crystalStalker.glb` | 8,500 | `01a2a2fb-e144-71b8-8136-e483c570b743` → `01a2a2fe-0da0-735f-b396-32a4d501b49c` |
+| `public/models/enemies/chronariDrone.glb` | 8,500 | `01a2a2fb-ecbf-748f-8333-76ef2205c9b0` → `01a2a2fe-1803-70cf-a630-a81daa36f7d0` |
 | `public/models/enemies/echoWisp.glb` | 5,000 | `01a2a2dc-e8aa-757e-9edb-a5982a21c8e0` → `01a2a2dd-f92c-7329-9fb1-0f9c4532084c` |
 | `public/models/enemies/guardian-body.glb` | 9,998 | `01a2a2dc-f564-77e8-b4e1-7d494b4fbbcd` → `01a2a2de-0665-7541-be84-3f725bbb754f` |
 | `public/models/enemies/guardian-fist.glb` | 4,000 | `01a2a2dd-011d-701e-b304-c711c8e87acc` → `01a2a2de-108f-73e2-b684-b1c47df8ac3d` |
 
-Text to 3D from original descriptions, with the user's Meshy account: **150 credits** (30 each). The originals were 28–127 MB;
-they were simplified and their textures made WebP (1024 px, the fist 512 px), 1.8 MB in all. They have no skeleton: the game moves them in code
+Text to 3D from original descriptions, with the user's Meshy account: **210 credits** (30 each; the last two for Enemy Milestone 4). The originals were 28–127 MB;
+they were simplified and their textures made WebP (1024 px; the fist, Stalker and Drone 512 px), 2.5 MB in all. They have no skeleton: the game moves them in code
 (`src/enemies/SculptedEnemy.ts`). The procedural bodies remain as the fallback when a file cannot be loaded.
 Check Meshy's terms before commercial release.
 
@@ -123,6 +125,8 @@ There is no new audio: the canyons use the existing music and ambience.
 |---|---|---|
 | Shadowling aura, reach strip, health bar, alert diamond, shadow; simple body as fallback | procedural three.js (`src/enemies/EnemyView.ts`) | in use with the sculpted model |
 | Thorn Crawler burst thorns; simple body as fallback | procedural three.js (`ThornCrawlerView`) | in use with the sculpted model |
+| Crystal Stalker shell; drone aiming line, charge light and bolts; control post; simple bodies as fallback | procedural three.js (`CrystalStalkerView`, `ChronariDroneView`, `CombatEffects`, `ControlPostView`) | in use |
+| Sounds `crystalUp`, `crystalBreak`, `droneShot`, `droneOff`, `droneOn` | synthesised | recorded files missing |
 | Echo Wisp halo, motes, return ring; simple core as fallback | procedural three.js (`EchoWispView`) | in use with the sculpted model |
 | Weapon visuals (Chrono Blade, Vine Staff, Twin Blades, Gauntlets) | energy-arc effect in the character's colour (`src/effects/CombatEffects.ts`); no weapon models | **placeholder** |
 | Spawn warning column | procedural three.js (`CombatEffects.ts`) | placeholder |
