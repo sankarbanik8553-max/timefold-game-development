@@ -58,3 +58,12 @@ Running total for the website ≈ 2,600.
 | public/icons/app-icon-{1024.jpg,512,192,180,48,32.png} and public/ui/timefold-emblem.webp — the TIMEFOLD emblem (favicon, apple-touch-icon, manifest, corner logo); replaced the earlier ElevenLabs icon on 2026-12-23 | ForgeGUI generation from the owner's logo picture; sizes made by game/scripts/make-logo.py | ForgeGUI | not recorded |
 
 Running total for the website ≈ 3,620.
+
+## Lobby, title screen and menu icons (2026-12-23)
+ElevenLabs flow `U0zfK4c4RupqmAQ5eGVM`, 833 credits in all.
+| File | Made from | Credits |
+|---|---|---|
+| `public/ui/loading/title-hero.webp` (Aaron, cut out) | key art `OA2qUZs8KXyRt6wCVHmG` (`gpt-image-2.5-sunburst`, also the game's loading screen) through `birefnet-v2-bg-removal`, generation `A47uCGejog4NFim8K3rD` | 433 + 30 |
+| `public/ui/loading/title-back.webp` | the same key art with Aaron's area blurred out in Python, so he can move over it | – |
+| `public/ui/lobby-bg.webp` | `gpt-image-2`, generation `jkJ54XBs4Hw3TjLXjCG8` | 185 |
+| `public/ui/menu/*.webp` (9 icons, 6 badges, 112 px) | one sheet, `gpt-image-2`, generation `uuCGvIIBJ3sSp8Sy9R8s`, cut apart in Python | 185 |

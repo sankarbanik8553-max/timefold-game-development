@@ -10,9 +10,78 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icons/app-icon-192.png" />
     <link rel="apple-touch-icon" href="icons/app-icon-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="theme-color" content="#071230" />
+    <style>
+      /* Opening screen: in the page itself, so it is up before any script or stylesheet arrives. */
+      #boot { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: #0a0f2a; color: #eef2ff; font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; transition: opacity .45s ease; user-select: none; -webkit-user-select: none; }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot[hidden], #boot [hidden] { display: none; }
+      #boot.ready { cursor: pointer; }
+      .bt-art, .bt-art > *, .bt-shade, .bt-motes { position: absolute; inset: 0; }
+      .bt-art { inset: -3%; }
+      .bt-art > img, .bt-video { width: 100%; height: 100%; object-fit: cover; object-position: 36% 42%; }
+      .bt-back { animation: bt-back 14s ease-in-out infinite alternate; }
+      .bt-hero { transform-origin: 40% 45%; animation: bt-hero 7s ease-in-out infinite alternate; }
+      .bt-glow { background: radial-gradient(circle at 50% 46%, rgba(120, 240, 255, .5), transparent 26%); mix-blend-mode: screen; animation: bt-glow 3.4s ease-in-out infinite; }
+      .bt-video { opacity: 0; transition: opacity .6s; }
+      .bt-video.on { opacity: 1; }
+      @keyframes bt-back { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1.2%, .6%); } }
+      @keyframes bt-hero { from { transform: scale(1.02) translate(-.6%, .5%); } to { transform: scale(1.1) translate(1%, -1.2%) rotate(.6deg); } }
+      @keyframes bt-glow { 50% { opacity: .35; } }
+      .bt-shade { background: linear-gradient(180deg, rgba(4, 8, 24, .25), transparent 25%, transparent 60%, rgba(4, 7, 20, .88)); }
+      .bt-motes i { position: absolute; bottom: -8px; width: 3px; height: 3px; border-radius: 50%; background: #ffe7a8; box-shadow: 0 0 8px 2px rgba(255, 190, 80, .7); opacity: 0; animation: bt-mote 11s linear infinite; }
+      .bt-motes i:nth-child(even) { background: #bff6ff; box-shadow: 0 0 8px 2px rgba(34, 211, 238, .8); }
+      @keyframes bt-mote { 12% { opacity: .9; } 80% { opacity: .6; } 100% { transform: translate(6vw, -90vh); opacity: 0; } }
+      .bt-logo { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); width: clamp(84px, 26vh, 190px); height: auto; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .55)); }
+      .bt-foot { position: absolute; left: 50%; bottom: calc(clamp(14px, 4vh, 40px) + env(safe-area-inset-bottom)); width: min(76vw, 900px); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 4px #000; }
+      .bt-tip { margin: 0 0 10px; min-height: 1.4em; color: #dfe6ff; }
+      .bt-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+      .bt-fill { height: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, #c98a1b, #ffd66e 70%, #fff3c4); box-shadow: 0 0 10px #ffcc55; transition: transform .25s ease-out; }
+      .bt-status { display: flex; justify-content: center; gap: 10px; margin: 8px 0 0; font-size: 13px; color: #c9d3f3; }
+      .bt-pct { color: #ffd66e; font-variant-numeric: tabular-nums; }
+      .bt-begin { padding: 6px 28px; border: 0; white-space: nowrap; background: none; color: #fff7e2; font: 600 clamp(18px, 5.4vh, 30px)/1.3 Cinzel, 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 0 16px rgba(255, 205, 110, .9), 0 2px 5px #000; cursor: pointer; outline: none !important; animation: bt-begin 1.9s ease-in-out infinite; }
+      @keyframes bt-begin { 50% { opacity: .45; } }
+      #boot.ready :is(.bt-tip, .bt-bar, .bt-status), #boot.leaving :is(.bt-bar, .bt-pct) { display: none; }
+      .bt-error { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, 84vw); padding: 20px; text-align: center; border-radius: 14px; background: rgba(8, 14, 38, .9); border: 1px solid #e2bd62; }
+      .bt-error p { margin: 6px 0 14px; color: #c9d3f3; }
+      .bt-error button { min-height: 44px; padding: 0 30px; border: 0; border-radius: 10px; background: #ffd66e; color: #1c1404; font-weight: 700; font-size: 15px; cursor: pointer; }
+      @media (orientation: portrait) {
+        .bt-art > img, .bt-video { object-position: 31% 42%; }
+        .bt-logo { top: auto; right: auto; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); width: min(38vw, 220px); transform: translateX(-50%); }
+        .bt-foot { width: 84vw; bottom: calc(48px + env(safe-area-inset-bottom)); }
+      }
+      @media (prefers-reduced-motion: reduce) { #boot * { animation: none !important; } .bt-motes { display: none; } }
+    </style>
   </head>
   <body>
+    <div id="boot" aria-label="TIMEFOLD">
+      <div class="bt-art" aria-hidden="true">
+        <img class="bt-back" src="ui/loading/title-back.webp" alt="" fetchpriority="high" />
+        <div class="bt-glow"></div>
+        <img class="bt-hero" src="ui/loading/title-hero.webp" alt="" fetchpriority="high" />
+      </div>
+      <div class="bt-motes" aria-hidden="true"><i style="left:6%"></i><i style="left:17%;animation-delay:3s"></i><i style="left:29%;animation-delay:6s"></i><i style="left:41%;animation-delay:1.5s"></i><i style="left:53%;animation-delay:8s"></i><i style="left:64%;animation-delay:4.4s"></i><i style="left:76%;animation-delay:2.2s"></i><i style="left:88%;animation-delay:7s"></i></div>
+      <div class="bt-shade" aria-hidden="true"></div>
+      <img class="bt-logo" src="ui/timefold-emblem.webp" alt="TIMEFOLD — The World That Changes" width="480" height="480" />
+      <div class="bt-foot">
+        <p class="bt-tip"></p>
+        <div class="bt-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bt-fill"></div></div>
+        <p class="bt-status"><span class="bt-label">Loading</span><span class="bt-pct">0%</span></p>
+        <button type="button" class="bt-begin" hidden>Tap to begin</button>
+      </div>
+      <div class="bt-error" role="alert" hidden>
+        <strong>TIMEFOLD could not start</strong>
+        <p>Some files did not arrive. Check your connection, then try again.</p>
+        <button type="button" onclick="location.reload()">Try again</button>
+      </div>
+    </div>
+    <script>
+      // If the page's own script never arrives (offline, blocked), say so instead of waiting for ever.
+      (function () {
+        function fail() { if (!window.__bootAlive) document.querySelector('.bt-error').hidden = false; }
+        window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') fail(); }, true);
+        setTimeout(fail, 30000);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

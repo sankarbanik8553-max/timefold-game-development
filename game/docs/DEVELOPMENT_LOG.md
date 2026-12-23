@@ -270,3 +270,10 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
 - Models made with Meshy (60 credits for both), reduced to 8,500 triangles each.
 - Fairness bug found by the tests: running towards the drone was hit even with a good reaction. The aim now locks 0.8 s before the shot and the drone hovers higher.
 - The browser test at first passed "defeat it" when the drone had only left; it now asks for the fight to be cleared.
+
+## 2026-12-23 — Calm lobby, title screen, profile, new loading art
+- Inspired by a Free Fire video the user sent: how the screens are laid out, none of its art or names.
+- Lobby: one character in full view on a painted plaza, controls along the edges. The old 3D scenery is gone, which leaves a phone less to draw.
+- All nine recorded idle clips stand about 42 degrees turned away; the lobby now centres each clip on the player from its own data.
+- The old cyan lamp tinted faces blue; it is a soft warm light now.
+- `smoke:loading` was rewritten where it tested the removed arrows and dots: tap, keyboard and going round all five tips are checked instead.

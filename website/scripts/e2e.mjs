@@ -20,14 +20,39 @@ await new Promise((res, rej) => {
 
 let pass = 0, fail = 0;
 const check = (name, ok, extra = '') => {
-  if (ok) { pass++; console.log(`  PASS  ${name}`); } else { fail++; console.log(`  FAIL  ${name} ${extra}`); }
+  if (ok) { pass++; console.log(`  PASS  ${name}  (${Math.round(performance.now() / 1000)} s)`); } else { fail++; console.log(`  FAIL  ${name} ${extra}`); }
 };
 const transformOf = (page) => page.$eval('.map-content', (e) => e.style.transform);
 
+// The title screen waits for a tap the first time the app opens in a tab.
+const enter = async (page) => {
+  await page.waitForSelector('#boot.ready', { timeout: 90000 });
+  await page.click('#boot');
+  await page.waitForFunction(() => document.getElementById('boot').hidden, null, { timeout: 5000 });
+};
+/** Pairs of lobby controls that touch each other or run off the screen. */
+const clashes = (page) => page.evaluate(() => {
+  const sel = ['.lb-profile', '.lb-sys', '.lb-menu', '.lb-party', '.lb-hero', '.lb-play'];
+  const b = sel.map((q) => [q, document.querySelector(q)?.getBoundingClientRect()]).filter(([, x]) => x);
+  const bad = b.filter(([, x]) => x.left < 0 || x.top < 0 || x.right > innerWidth + 0.5 || x.bottom > innerHeight + 0.5).map(([q]) => `${q} off screen`);
+  b.forEach(([q, x], i) => b.slice(i + 1).forEach(([w, y]) => { if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) bad.push(`${q} × ${w}`); }));
+  return bad;
+});
+/** A saved game, written the way the game writes it. */
+const SAVE = { version: 2, completedLevels: [1, 2, 3], unlockedCharacters: ['aaron', 'aerin'], timeShards: 7, collectibles: { a: true, b: true, c: false }, achievements: ['time-core', 'aerin'] };
+const putSave = (page, save) => page.evaluate((v) => new Promise((res, rej) => {
+  const rq = indexedDB.open('timefold');
+  rq.onsuccess = () => { const db = rq.result; const t = db.transaction('saves', 'readwrite'); t.objectStore('saves').put(v, 'slot1'); t.oncomplete = () => { db.close(); res(); }; t.onerror = () => rej(t.error); };
+  rq.onerror = () => rej(rq.error);
+}), save);
+
 // Software WebGL so the three.js character viewer renders headless.
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ignorable = (u) => /\/audio\/characters\//.test(u); // a voice line cut short by the next one aborts its request
 try {
+  // Two lanes at once: the desktop walk, and the phone and special cases. Each has its own browser (full screen belongs to one window).
+  const desktop = async () => {
+  const browser = await launch();
   // ---------- Desktop ----------
   console.log('Desktop 1440×900');
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -37,20 +62,45 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('requestfailed', (r) => { if (!ignorable(r.url())) errors.push(`request failed: ${r.url()}`); });
 
-  // Home is the Chrono Sanctum lobby: a 3D scene with the characters, Play Game, the World Map tile and Chapters.
+  // The app opens on the title screen: real progress, then "Tap to begin".
+  await page.addInitScript(() => { // the last pointer events, printed if a drag check fails
+    window.__ev = [];
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'dragstart', 'blur', 'click']) {
+      window.addEventListener(t, (e) => {
+        window.__ev.push([Math.round(performance.now()), t, e.target?.className?.baseVal ?? e.target?.className ?? '', `b${e.buttons}`, e.clientX, e.clientY].join(' '));
+        if (window.__ev.length > 24) window.__ev.shift();
+      }, true);
+    }
+  });
+  await page.addInitScript(() => {
+    window.__bar = [];
+    document.addEventListener('DOMContentLoaded', () => {
+      const b = document.querySelector('.bt-bar'); // not on the game's own page
+      if (b) new MutationObserver(() => window.__bar.push(Number(b.getAttribute('aria-valuenow')))).observe(b, { attributes: true });
+    });
+  });
   await page.goto(BASE);
+  await page.waitForSelector('#boot.ready', { timeout: 90000 });
+  const bar = await page.evaluate(() => window.__bar);
+  check('opening screen: the bar only moves forward and ends at 100', bar.length > 2 && bar.every((v, i) => i === 0 || v >= bar[i - 1]) && bar.at(-1) === 100, bar.join(' '));
+  check('opening screen: waits on "Tap to begin"', await page.isVisible('.bt-begin') && !(await page.isVisible('.bt-bar')));
+  const t1 = await page.screenshot(); await page.waitForTimeout(700); const t2 = await page.screenshot({ path: `${SHOTS}/18-title.png` });
+  check('title picture is moving', !t1.equals(t2));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('boot').hidden, null, { timeout: 5000 }).catch(() => {});
+  check('a key (or tap) opens the lobby', await page.evaluate(() => document.getElementById('boot').hidden));
+
+  // Home is the Chrono Sanctum lobby: one character in full view and the controls along the edges.
   await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
   await page.waitForFunction(() => [...document.images].every((i) => i.complete));
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${SHOTS}/00-lobby.png` });
   check('home is the lobby with a 3D scene', !!(await page.$('[data-testid="lobby-scene"] canvas')));
-  const navBoxes = await page.$$eval('[data-nav]', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { nav: e.dataset.nav, x: r.x, y: r.y, w: r.width, text: e.textContent.trim(), label: e.getAttribute('aria-label') }; }));
-  check('the menu has exactly Settings, Chapters, Characters', JSON.stringify(navBoxes.map((b) => b.nav)) === '["settings","chapters","characters"]', JSON.stringify(navBoxes.map((b) => b.nav)));
-  check('menu is a thin icon-only rail on the left', navBoxes.every((b) => b.x < 40 && b.w <= 60 && b.text === '' && !!b.label)
-    && (await page.$eval('.side-nav', (n) => n.getBoundingClientRect().width)) <= 72, JSON.stringify(navBoxes));
-  check('rail stays vertical with Settings on top', navBoxes.every((b, i) => i === 0 || b.y > navBoxes[i - 1].y));
+  const menu = await page.$$eval('.lb-menu button', (e) => e.map((x) => x.textContent.trim()));
+  check('lobby menu: World Map, Chapters, Characters', JSON.stringify(menu) === '["World Map","Chapters","Characters"]', JSON.stringify(menu));
+  check('no icon rail or mini-map on the lobby', !(await page.$('.side-nav')) && !(await page.$('[data-testid="minimap"]')));
+  check('lobby controls do not touch each other', (await clashes(page)).length === 0, (await clashes(page)).join(', '));
   check('TIMEFOLD logo image shown', await page.$eval('.brand-logo', (i) => i.complete && i.naturalWidth > 0));
-  const mapTile = await page.$eval('[data-testid="lobby-map"]', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y }; });
   check('full screen button next to the sound button', await page.isVisible('[data-testid="fullscreen-toggle"]'));
   await page.click('[data-testid="fullscreen-toggle"]');
   await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
@@ -60,20 +110,16 @@ try {
   await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
   check('pressing it again leaves full screen', await page.evaluate(() => !document.fullscreenElement)
     && (await page.getAttribute('[data-testid="fullscreen-toggle"]', 'aria-pressed')) === 'false');
-  check('World Map tile in the top-left corner', mapTile.x < 120 && mapTile.y < 40, JSON.stringify(mapTile));
-  check('Rubies locked until Level 12', (await page.getAttribute('[data-testid="ruby-badge"]', 'data-state')) === 'locked'
-    && (await page.textContent('[data-testid="ruby-badge"]')).includes('Level 12'));
-  check('9 characters named in the sanctum', (await page.$$('[data-testid="lobby-roster"] [data-char]')).length === 9);
+  check('player card: name and level', /Explorer/.test(await page.textContent('[data-testid="lobby-profile"]')) && /Level 1/.test(await page.textContent('[data-testid="lobby-profile"]')));
+  check('no party buttons while Aaron travels alone', !(await page.$('[data-testid="lobby-roster"]')));
   check('Aaron stands in the centre', (await page.textContent('[data-testid="hero-plate"]')).includes('Aaron'));
   check('Play Game names its target (new game, Level 1)', /Level 1/.test(await page.textContent('[data-testid="play-detail"]')));
-  check('no corner mini-map on the lobby (the tile replaces it)', !(await page.$('[data-testid="minimap"]')));
   const sc = await page.$('[data-testid="lobby-scene"]');
   const s1 = await sc.screenshot(); await page.waitForTimeout(800); const s2 = await sc.screenshot();
   check('lobby scene renders and animates', s1.length > 50000 && !s1.equals(s2), `${s1.length} bytes`);
-  await page.click('[data-testid="lobby-roster"] [data-char="kael"]');
-  await page.waitForSelector('[data-testid="lobby-panel"][data-char="kael"]');
-  const kp = await page.textContent('[data-testid="lobby-panel"]');
-  check('choosing Kael opens his panel: not in the party, no centre button', kp.includes('Not in your party yet') && !(await page.$('[data-testid="make-hero"]')));
+  await page.click('[data-testid="hero-plate"]');
+  await page.waitForSelector('[data-testid="lobby-panel"][data-char="aaron"]');
+  check('the name under the character opens the details', true);
   for (const [tab, tid] of [['Skills', 'skills'], ['Story', 'story'], ['Voice Lines', 'voice']]) {
     await page.click(`[data-testid="lobby-panel"] [data-tab="${tab}"]`);
     check(`lobby panel tab ${tab}`, !!(await page.$(`[data-testid="lobby-panel"] [data-testid="${tid}"]`)));
@@ -82,14 +128,14 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   check('Esc closes the panel', !(await page.$('[data-testid="lobby-panel"]')));
-  await page.click('[data-testid="hero-plate"] button', { force: true });
+  await page.click('[data-testid="hero-plate"]');
   await page.click('[data-testid="lobby-panel"] [data-tab="Animations"]');
   const clipsN = (await page.$$('[data-testid="anim-list"] [data-clip]')).length;
   check('Animations tab lists the model clips', clipsN >= 1, `${clipsN}`);
   await page.click('[data-testid="panel-close"]');
   await page.click('[data-testid="lobby-map"]');
   await page.waitForTimeout(300);
-  check('World Map tile opens the full map', page.url().endsWith('#/map'));
+  check('World Map opens the full map', page.url().endsWith('#/map'));
   await page.waitForSelector('[data-level="50"]');
   await page.waitForFunction(() => document.querySelector('.map-art')?.complete);
   await page.waitForTimeout(600);
@@ -162,9 +208,9 @@ try {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height / 2 - 80, { steps: 8 });
   await page.mouse.up();
-  await page.waitForTimeout(200);
+  await page.waitForFunction((t) => document.querySelector('.map-content').style.transform !== t, z1, { timeout: 3000 }).catch(() => {});
   const d1 = await transformOf(page);
-  check('drag pans the map', d1 !== z1, `${z1} → ${d1}`);
+  check('drag pans the map', d1 !== z1, `${z1} → ${d1}\n${await page.evaluate(() => window.__ev.join('\n'))}`);
   check('drag does not select anything', page.url().endsWith('#/map'));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 400);
@@ -176,6 +222,30 @@ try {
   await page.click('[data-testid="minimap-close"]');
   await page.waitForTimeout(300);
   check('Close map returns to the lobby', page.url().endsWith('#/'), page.url());
+
+  // Settings and Profile from the lobby
+  await page.click('[data-testid="lobby-settings"]');
+  await page.waitForSelector('[data-testid="settings"]');
+  const navBoxes = await page.$$eval('[data-nav]', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { nav: e.dataset.nav, x: r.x, y: r.y, w: r.width, text: e.textContent.trim(), label: e.getAttribute('aria-label') }; }));
+  check('other pages: the rail has exactly Settings, Chapters, Characters', JSON.stringify(navBoxes.map((b) => b.nav)) === '["settings","chapters","characters"]', JSON.stringify(navBoxes.map((b) => b.nav)));
+  check('rail is thin, icon-only, on the left, Settings on top', navBoxes.every((b, i) => b.x < 40 && b.w <= 60 && b.text === '' && !!b.label && (i === 0 || b.y > navBoxes[i - 1].y))
+    && (await page.$eval('.side-nav', (n) => n.getBoundingClientRect().width)) <= 72, JSON.stringify(navBoxes));
+  await page.goto(`${BASE}#/`);
+  await page.waitForSelector('[data-testid="lobby-profile"]');
+  check('coming back to the lobby does not show the title again', await page.evaluate(() => document.getElementById('boot').hidden));
+  await page.click('[data-testid="lobby-profile"]');
+  await page.waitForSelector('.profile-page');
+  check('player card opens the profile', page.url().endsWith('#/profile'));
+  check('Rubies wait until Level 12', /From Level 12/.test(await page.textContent('[data-testid="ruby-badge"]')));
+  check('new player: six badges, none earned', (await page.$$('.pf-badges li')).length === 6 && (await page.$$('.pf-badges li.got')).length === 0);
+  await page.fill('.pf-name input', ' Rin  the Bold and Brave');
+  await page.click('.pf-name button[type="submit"]');
+  await page.waitForTimeout(600); // let the tap sound finish before the page goes away
+  await page.reload();
+  await page.waitForSelector('.profile-page');
+  check('player name is tidied, kept and survives a reload', (await page.inputValue('.pf-name input')) === 'Rin the Bold', await page.inputValue('.pf-name input'));
+  await page.goto(`${BASE}#/map`);
+  await page.waitForTimeout(300);
 
   // Navigation
   for (const p of ['chapters', 'characters', 'settings']) {
@@ -342,6 +412,8 @@ try {
   page.on('pageerror', (e) => gerr.push(String(e)));
   await page.goto(BASE);
   await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
+  await page.waitForFunction(() => document.getElementById('boot').hidden, null, { timeout: 90000 });
+  check('no second "Tap to begin" in the same visit', true);
   await page.click('[data-testid="play-game"]');
   await page.waitForURL(/game\/index\.html\?level=1$/, { timeout: 15000 }).catch(() => {});
   check('Play Game opens the game at Level 1', /game\/index\.html\?level=1$/.test(page.url()), page.url());
@@ -350,9 +422,33 @@ try {
   check('the start request was consumed by the game', (await page.evaluate(() => sessionStorage.getItem('timefold:autostart'))) === null);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${SHOTS}/15-game-from-lobby.png` });
+  // Back from the game with progress: the lobby and the profile show it
+  await page.goto(`${BASE}#/chapters`);
+  await page.waitForSelector('.chapter-card');
+  await putSave(page, SAVE);
+  await page.goto(`${BASE}#/profile`);
+  await page.reload();
+  await page.waitForSelector('.pf-badges li.got');
+  const pf = await page.textContent('.profile-page');
+  check('profile shows the real save', /3 of 8/.test(pf) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
+  await page.waitForFunction(() => document.getElementById('boot').hidden);
+  await page.screenshot({ path: `${SHOTS}/19-profile.png` });
+  await page.goto(`${BASE}#/`);
+  await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
+  check('with Aerin in the party: two party buttons, next is Level 4', (await page.$$('[data-testid="lobby-roster"] [data-char]')).length === 2
+    && /Level 4/.test(await page.textContent('[data-testid="play-detail"]')));
+  await page.click('[data-testid="lobby-roster"] [data-char="aerin"]');
+  await page.waitForTimeout(2500);
+  check('tapping Aerin brings her to the front', /Aerin/.test(await page.textContent('[data-testid="hero-plate"]')));
+  check('lobby controls still clear with a party', (await clashes(page)).length === 0, (await clashes(page)).join(', '));
+  await page.screenshot({ path: `${SHOTS}/20-lobby-party.png` });
   check('no page errors in the game', gerr.length === 0, gerr.join(' | '));
   await ctx.close();
 
+  await browser.close();
+  };
+  const phones = async () => {
+  const browser = await launch();
   // ---------- Mobile ----------
   console.log('Mobile (Pixel 7)');
   const mctx = await browser.newContext({ ...devices['Pixel 7'] });
@@ -361,27 +457,24 @@ try {
   m.on('pageerror', (e) => merr.push(String(e)));
   m.on('console', (x) => { if (x.type() === 'error') merr.push(x.text()); });
   await m.goto(BASE);
+  await enter(m);
   await m.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
   await m.waitForFunction(() => [...document.images].every((i) => i.complete));
   await m.waitForTimeout(2500);
   await m.screenshot({ path: `${SHOTS}/16-mobile-lobby.png` });
   check('mobile lobby: no horizontal overflow', (await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1);
-  const tb = await m.$$eval('.top .sound-toggle', (e) => e.map((x) => x.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right })));
-  const brandR = await m.$eval('.brand', (e) => e.getBoundingClientRect().right);
-  check('mobile lobby: logo clear of the full screen and sound buttons', tb.length === 2 && tb.every((b) => b.l >= brandR - 1), JSON.stringify({ tb, brandR }));
-  check('mobile lobby: 3 icon buttons visible in the rail', (await m.$$eval('[data-nav]', (e) => e.filter((x) => x.getBoundingClientRect().width > 0).length)) === 3);
-  const strip = await m.$eval('[data-testid="lobby-roster"]', (e) => e.getBoundingClientRect().bottom);
-  const playTop = await m.$eval('[data-testid="play-game"]', (e) => e.getBoundingClientRect().top);
-  check('mobile lobby: name strip sits above Play Game', strip <= playTop + 1, `${strip} vs ${playTop}`);
-  const plate = await m.$eval('[data-testid="hero-plate"]', (e) => e.getBoundingClientRect().bottom);
-  const stripTop = await m.$eval('[data-testid="lobby-roster"]', (e) => e.getBoundingClientRect().top);
-  check('mobile lobby: hero name plate clear of the strip', plate <= stripTop + 1, `plate bottom ${plate} vs strip top ${stripTop}`);
-  await m.tap('[data-testid="lobby-roster"] [data-char="nyra"]');
-  await m.waitForSelector('[data-testid="lobby-panel"][data-char="nyra"]');
+  check('mobile lobby: controls do not touch each other', (await clashes(m)).length === 0, (await clashes(m)).join(', '));
+  const small = await m.$$eval('.lobby button', (e) => e.map((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getBoundingClientRect()]).filter(([, b]) => b.width < 40 || b.height < 40).map(([n]) => n));
+  check('mobile lobby: every button is at least 40 px', small.length === 0, small.join(', '));
+  await m.tap('[data-testid="hero-plate"]');
+  await m.waitForSelector('[data-testid="lobby-panel"][data-char="aaron"]');
   const sheet = await m.$eval('[data-testid="lobby-panel"]', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, b: innerHeight - r.bottom }; });
   check('mobile lobby: character panel is a bottom sheet', sheet.l <= 10 && sheet.r <= 10 && sheet.b <= 10, JSON.stringify(sheet));
   await m.screenshot({ path: `${SHOTS}/17-mobile-lobby-panel.png` });
   await m.tap('[data-testid="panel-close"]');
+  await m.goto(`${BASE}#/profile`);
+  await m.waitForSelector('.profile-page');
+  check('profile: nothing runs off the side on mobile', await m.evaluate(() => [...document.querySelectorAll('.profile-page .frame')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5)));
   await m.goto(`${BASE}#/map`);
   await m.waitForSelector('[data-level="50"]');
   await m.waitForFunction(() => document.querySelector('.map-art')?.complete);
@@ -422,6 +515,41 @@ try {
   check('no console errors (mobile)', merr.length === 0, merr.join(' | '));
   await mctx.close();
 
+  // ---------- A phone held sideways, the way the game is played ----------
+  console.log('Phone sideways (800×360)');
+  const sctx = await browser.newContext({ viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const sp = await sctx.newPage();
+  await sp.goto(`${BASE}#/chapters`);
+  await sp.waitForSelector('.chapter-card');
+  await putSave(sp, { ...SAVE, completedLevels: [1, 2, 3, 4, 5, 6, 7], unlockedCharacters: ['aaron', 'aerin', 'kael', 'nyra'] });
+  await sp.goto(BASE);
+  await sp.reload();
+  await enter(sp);
+  await sp.waitForTimeout(1500);
+  check('sideways: full party of four, controls clear of each other', (await sp.$$('[data-testid="lobby-roster"] [data-char]')).length === 4 && (await clashes(sp)).length === 0, (await clashes(sp)).join(', '));
+  const covered = await sp.evaluate(() => { // the character: middle third, below the top bar and above the name
+    const b = [...document.querySelectorAll('.lb-profile, .lb-sys, .lb-menu button, .lb-party, .lb-play')].map((e) => e.getBoundingClientRect());
+    return b.filter((r) => r.right > innerWidth * 0.36 && r.left < innerWidth * 0.64).length;
+  });
+  check('sideways: nothing in front of the character', covered === 0, String(covered));
+  await sp.screenshot({ path: `${SHOTS}/21-phone-lobby.png` });
+  await sctx.close();
+
+  // ---------- The opening screen never traps the player ----------
+  const wctx = await browser.newContext({ viewport: { width: 800, height: 360 } });
+  const wp = await wctx.newPage();
+  await wp.route('**/models/characters/**', (r) => r.abort());
+  await wp.goto(BASE);
+  await enter(wp);
+  check('models missing: the lobby still opens and Play works', await wp.isEnabled('[data-testid="play-game"]'));
+  await wctx.close();
+  const xctx = await browser.newContext({ viewport: { width: 800, height: 360 } });
+  const xp = await xctx.newPage();
+  await xp.route('**/assets/*.js', (r) => r.abort());
+  await xp.goto(BASE);
+  check('scripts missing: says so and offers Try again', await xp.waitForSelector('.bt-error button', { state: 'visible', timeout: 5000 }).then(() => true).catch(() => false));
+  await xctx.close();
+
   // ---- a 1440p monitor: the interface grows with the window
   const big = await (await browser.newContext({ viewport: { width: 2560, height: 1440 } })).newPage();
   await big.goto(BASE + '#/map');
@@ -443,8 +571,10 @@ try {
   const m2 = await marker.boundingBox();
   check('1440p: the map zooms, and follows the pointer one to one when dragged', m1.width >= m0.width - 1 && Math.abs(m2.x - m1.x + 120) < 6, `moved ${Math.round(m2.x - m1.x)} px`);
   check('1440p: nothing runs off the side', await big.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-} finally {
   await browser.close();
+  };
+  await Promise.all([desktop(), phones()]);
+} finally {
   server.kill();
 }
 console.log(`\n${pass} passed, ${fail} failed`);

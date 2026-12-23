@@ -24,6 +24,12 @@ describe('sanitizeView', () => {
     expect(v.settings.musicVolume).toBe(1);
     expect(v.settings.characterStyle).toBe('classic');
   });
+  it('reads shards, discoveries and badges for the profile, ignoring junk', () => {
+    const v = sanitizeView({ version: 2, timeShards: 7, collectibles: { a: true, b: false, c: true, d: 'yes' }, achievements: ['aerin', 'aerin', 4] });
+    expect([v.timeShards, v.discoveries, v.achievements]).toEqual([7, 2, ['aerin']]);
+    const junk = sanitizeView({ version: 2, timeShards: -3, collectibles: 'x', achievements: {} });
+    expect([junk.timeShards, junk.discoveries, junk.achievements]).toEqual([0, 0, []]);
+  });
   it('migrates a version 1 save to the sculpted style, as the game does', () => {
     expect(sanitizeView({ version: 1, settings: { characterStyle: 'classic' } }).settings.characterStyle).toBe('sculpted');
   });

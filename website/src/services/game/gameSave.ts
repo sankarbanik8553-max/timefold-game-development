@@ -48,6 +48,11 @@ export interface GameSaveView {
   completedLevels: number[];
   unlockedCharacters: string[];
   checkpoint: { level: string; id: string } | null;
+  timeShards: number;
+  /** Things found in the levels: memories, relics, logs, shards and hidden rooms. */
+  discoveries: number;
+  /** Ids of earned badges (game/src/progression/achievements.ts). */
+  achievements: string[];
   settings: GameSettings;
 }
 
@@ -59,7 +64,8 @@ export function defaultSettings(): GameSettings {
 }
 
 export const NO_SAVE: GameSaveView = {
-  exists: false, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, settings: defaultSettings(),
+  exists: false, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, timeShards: 0, discoveries: 0, achievements: [],
+  settings: defaultSettings(),
 };
 
 const clamp = (v: unknown, min: number, max: number, def: number) =>
@@ -98,6 +104,9 @@ export function sanitizeView(raw: unknown): GameSaveView {
       : ['aaron'],
     checkpoint: cp && typeof cp === 'object' && typeof cp.level === 'string' && typeof cp.id === 'string'
       ? { level: cp.level, id: cp.id } : null,
+    timeShards: Number.isInteger(r.timeShards) ? Math.max(0, r.timeShards as number) : 0,
+    discoveries: r.collectibles && typeof r.collectibles === 'object' ? Object.values(r.collectibles).filter((x) => x === true).length : 0,
+    achievements: Array.isArray(r.achievements) ? [...new Set(r.achievements.filter((a): a is string => typeof a === 'string'))] : [],
     settings: sanitizeSettings(r.settings, fromV1),
   };
 }

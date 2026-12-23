@@ -16,7 +16,6 @@ export class LoadingScreen {
   private pct: HTMLElement;
   private note: HTMLElement;
   private tipText: HTMLElement;
-  private dots: HTMLButtonElement[] = [];
   private tipPanel: HTMLElement;
   private tipIndex = 0;
   private tipTimer = 0;
@@ -42,23 +41,11 @@ export class LoadingScreen {
     this.tipText = q('.ls-tip-text');
     this.tipPanel = q('.ls-tip');
 
-    const dotsHost = q('.ls-dots');
-    LOADING_TIPS.forEach((_, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ls-dot';
-      b.setAttribute('aria-label', `Tip ${i + 1} of ${LOADING_TIPS.length}`);
-      b.addEventListener('click', () => this.showTip(i, true));
-      dotsHost.appendChild(b);
-      this.dots.push(b);
-    });
-    q('.ls-prev').addEventListener('click', () => this.showTip(this.tipIndex - 1, true));
-    q('.ls-next').addEventListener('click', () => this.showTip(this.tipIndex + 1, true));
-    // hold the tip while it is being read (pointer over it or a control focused)
-    this.tipPanel.addEventListener('pointerenter', () => (this.tipHeld = true));
+    // tapping the tip shows the next one
+    this.tipPanel.addEventListener('click', () => this.showTip(this.tipIndex + 1, true));
+    // hold the tip while it is being read (mouse over it)
+    this.tipPanel.addEventListener('pointerenter', (e) => (this.tipHeld = e.pointerType === 'mouse'));
     this.tipPanel.addEventListener('pointerleave', () => (this.tipHeld = false));
-    this.tipPanel.addEventListener('focusin', () => (this.tipHeld = true));
-    this.tipPanel.addEventListener('focusout', () => (this.tipHeld = false));
 
     this.showTip(0, false);
     this.startTipTimer();
@@ -132,7 +119,6 @@ export class LoadingScreen {
     this.tipIndex = ((i % n) + n) % n;
     const tip = LOADING_TIPS[this.tipIndex];
     const text = this.touch ? tip.touch : tip.keyboard;
-    this.dots.forEach((d, k) => d.setAttribute('aria-current', k === this.tipIndex ? 'true' : 'false'));
     this.root.dataset.tip = String(this.tipIndex);
     if (this.reduceMotion || !this.tipText.textContent) {
       this.tipText.textContent = text;

@@ -4,7 +4,30 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-23, Chapter 3 and sculpted monsters (all executed here)
+## Latest run — 2026-12-23, new loading screen and lobby (executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 361 / 361 |
+| `smoke:loading`, rewritten for the new screen | ✅ 25/25 |
+| smoke 42/42 · touch 27/27 · screens 16/16 · campaign 27/27 · sculpted 12/12 | ✅ smoke first had 41/42 ("Echo Sight recharges" timed out) beside another suite, then passed in full alone |
+| trials, combat, combat2, guardian, canyons, advanced | not run again: only the loading screen changed in the game. Last results below |
+| Website | ✅ 55 / 55 unit, 135 / 135 end-to-end |
+| Known unsteady check | "drag pans the map" failed in 3 full website runs in which other work shared the machine, then passed in 7 logged replays and the final full run. The cause was not found; the suite now prints the pointer events if it fails again |
+| Real Android phone | ❌ not done |
+
+## Full run — 2026-12-23, Enemy Milestone 4 (all executed here, on the code of commit `dc9f0d3`)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 361 / 361 |
+| New: `smoke:advanced` (Crystal Stalker, Chronari Drone, the loading hall) | ✅ 22/22 |
+| Other browser suites | ✅ smoke 42/42 · touch 27/27 · loading 25/25 · trials 27/27 · campaign 27/27 · sculpted 12/12 · combat 25/25 · combat2 14/14 · guardian 16/16 · screens 16/16 · canyons 24/24 |
+| Website | ✅ 48 / 48 unit, 118 / 118 end-to-end |
+| Real Android phone | ❌ not done |
+| Difficulty for a person | ❌ not play-tested; only simulated players |
+
+## Earlier full run — 2026-12-23, Chapter 3 and sculpted monsters (all executed here)
 
 | Check | Result |
 |---|---|

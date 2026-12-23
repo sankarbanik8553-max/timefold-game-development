@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 export type Route =
   | { page: 'map'; region?: string; level?: number }
   | { page: 'characters'; id?: string }
-  | { page: 'lobby' | 'chapters' | 'progress' | 'lore' | 'archives' | 'settings' };
+  | { page: 'lobby' | 'chapters' | 'progress' | 'lore' | 'archives' | 'settings' | 'profile' };
 
-export const NAV_PAGES = ['lobby', 'map', 'chapters', 'characters', 'progress', 'lore', 'archives', 'settings'] as const;
+export const NAV_PAGES = ['lobby', 'map', 'chapters', 'characters', 'progress', 'lore', 'archives', 'settings', 'profile'] as const;
 export type NavPage = (typeof NAV_PAGES)[number];
 
 export function parseHash(hash: string): Route {

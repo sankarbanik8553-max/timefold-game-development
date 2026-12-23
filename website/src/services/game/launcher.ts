@@ -1,3 +1,4 @@
+import { showLeaving } from '../boot/bootScreen';
 import { AUTOSTART_KEY, canPlayLevel, type GameSaveView, type PlayTarget } from './gameSave';
 
 /** Where the game build is served from, next to the website (filled by `npm run game:sync`). */
@@ -31,6 +32,7 @@ export async function launchGame(target: PlayTarget, view: GameSaveView): Promis
   } catch {
     /* storage blocked: the game opens on its own menu, where Continue does the same */
   }
+  showLeaving(`Opening Level ${target.level}`);
   location.href = `${GAME_ENTRY}?level=${target.level}`;
   return { ok: true };
 }

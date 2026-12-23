@@ -68,7 +68,7 @@ try {
     const texts = await page.evaluate(() => document.querySelector('#loading').innerText);
     check('No menu sections on the loading screen', !MENU_WORDS.test(texts), MENU_WORDS.exec(texts)?.[0] ?? '');
     const buttons = await page.$$eval('#loading button:not([hidden])', (bs) => bs.filter((b) => b.offsetParent !== null).map((b) => b.className));
-    check('Only tip controls are clickable', buttons.every((c) => /ls-(prev|next|dot)/.test(c)), buttons.join(', '));
+    check('Only the tip is clickable', buttons.length === 1 && /ls-tip/.test(buttons[0]), buttons.join(', '));
 
     // progress while loading: monotonic, never ahead of the real value, held below 100 while music is held
     const samples = [];
@@ -83,25 +83,26 @@ try {
 
     if (SHOTS) await page.screenshot({ path: 'docs/screenshots/20-loading-desktop.png' });
 
-    // tips: arrows and dots switch, the timer rotates on its own
-    // hovering the panel holds the timer, so only the clicks change the tip here
+    // tips: a tap shows the next one, the timer rotates on its own
+    // a mouse over the tip holds the timer, so only the clicks change it here
     await page.hover('.ls-tip-text');
     await page.waitForTimeout(400); // let a fade that was already running finish
     const i0 = Number(await page.getAttribute('#loading', 'data-tip'));
     const tip0 = await page.textContent('.ls-tip-text');
-    await page.click('.ls-next');
+    await page.click('.ls-tip');
     await page.waitForTimeout(400);
     const tip1 = await page.textContent('.ls-tip-text');
-    check('Next arrow switches the tip', tip1 !== tip0 && Number(await page.getAttribute('#loading', 'data-tip')) === (i0 + 1) % 5);
-    await page.click('.ls-prev');
+    check('Tapping the tip shows the next one', tip1 !== tip0 && Number(await page.getAttribute('#loading', 'data-tip')) === (i0 + 1) % 5);
+    await page.focus('.ls-tip');
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(400);
-    check('Previous arrow switches back', (await page.textContent('.ls-tip-text')) === tip0);
-    await page.click('.ls-dot:nth-child(4)');
-    await page.waitForTimeout(400);
-    check('Dot jumps to a tip', (await page.getAttribute('#loading', 'data-tip')) === '3');
+    check('The keyboard does the same', Number(await page.getAttribute('#loading', 'data-tip')) === (i0 + 2) % 5);
+    for (let i = 0; i < 3; i++) { await page.click('.ls-tip'); await page.waitForTimeout(400); }
+    check('Tips go round and come back to the first', (await page.textContent('.ls-tip-text')) === tip0);
+    const held = Number(await page.getAttribute('#loading', 'data-tip'));
     await page.mouse.move(5, 5); // leave the panel so the timer runs
     await page.waitForTimeout(7600);
-    check('Tips rotate on their own', (await page.getAttribute('#loading', 'data-tip')) === '4');
+    check('Tips rotate on their own', Number(await page.getAttribute('#loading', 'data-tip')) === (held + 1) % 5);
 
     release();
     await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 60000 });
@@ -140,14 +141,14 @@ try {
     await page.waitForSelector('#loading .ls-logo', { state: 'visible', timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('.ls-art img')?.naturalWidth > 0, null, { timeout: 15000 });
     const art = await page.evaluate(() => document.querySelector('.ls-art img').currentSrc);
-    check('Phone gets the smaller background image', /loading-bg-854/.test(art), art);
+    check('Phone gets the smaller background image', /key-art-960/.test(art), art);
     const fits = await page.evaluate(() => {
       const vw = innerWidth, vh = innerHeight;
       const inside = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= vw + 0.5 && r.bottom <= vh + 0.5 && r.width > 0; };
-      const a = document.querySelector('.ls-tip').getBoundingClientRect(), b = document.querySelector('.ls-progress').getBoundingClientRect(), c = document.querySelector('.ls-brand').getBoundingClientRect();
-      return { logo: inside('.ls-brand'), tip: inside('.ls-tip'), bar: inside('.ls-progress'), noOverlap: a.bottom <= b.top + 1 && c.bottom <= a.top + 1 };
+      const a = document.querySelector('.ls-tip').getBoundingClientRect(), b = document.querySelector('.ls-bar').getBoundingClientRect(), c = document.querySelector('.ls-logo').getBoundingClientRect();
+      return { logo: inside('.ls-logo'), tip: inside('.ls-tip'), bar: inside('.ls-bar'), noOverlap: a.bottom <= b.top + 1 && c.bottom <= a.top + 1 };
     });
-    check('Logo, tip panel and bar fit the phone screen without overlapping', fits.logo && fits.tip && fits.bar && fits.noOverlap, JSON.stringify(fits));
+    check('Logo, tip and bar fit the phone screen without overlapping', fits.logo && fits.tip && fits.bar && fits.noOverlap, JSON.stringify(fits));
     await page.waitForTimeout(1200);
     if (SHOTS) await page.screenshot({ path: 'docs/screenshots/21-loading-phone.png' });
     release();

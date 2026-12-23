@@ -1,5 +1,13 @@
 # Development Status
 
+## New title and loading screen (2026-12-23, user request with a Free Fire video)
+✅ The game's loading screen shows the new key art over the whole screen: the logo in the corner, one tip, one thin gold bar with
+what is loading and how far. The frame, hourglass, arrows, dots and portal are gone. Tapping the tip shows the next one.
+- It is the same picture as the lobby's opening screen, so going from the lobby into a level looks like one screen.
+- Progress, order and error handling are unchanged (see "Cinematic loading screen" below); Reload is now called Try again.
+- The lobby, title screen and profile are described in `website/docs/DEVELOPMENT_STATUS.md`.
+- Not done: a generated video behind the title. The cheapest one priced was 727 ElevenLabs credits and 356 were left.
+
 ## Enemy, Combat & Boss system: Milestone 4 (2026-12-23)
 ✅ The first two **advanced enemies**, the **Crystal Stalker** and the **Chronari Drone**, in a new loading hall at the end of Level 8.
 - New behaviours: a crystal shell that turns strikes aside, and a ranged attack with an aim that locks before it fires.
@@ -97,6 +105,8 @@ Build it with `npm run android:apk`; see `PUBLISHING_GUIDE.md`.
 
 
 ## Cinematic loading screen (2026-12-18, user request with a loading-screen reference image)
+*The look described here was replaced on 2026-12-23 (top of this file). How it loads is still as described.*
+
 ✅ The plain "Loading…" bar is replaced by a cinematic 16:9 loading screen, built as a working interface:
 - **Art** — a text-free painting (Aaron from behind: teal jacket, red scarf, cyan Time Core; floating islands,
   ruins, waterfalls; the Chrono Engine portal on the right), generated with ElevenLabs `gpt-image-2` from a written

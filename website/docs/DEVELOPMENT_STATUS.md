@@ -31,27 +31,22 @@ of the camera cut-out. The corner logo is now the round TIMEFOLD emblem (`public
 `game/scripts/make-logo.py`); the older wordmark file is kept but unused. Phones up to 760 px wide held sideways now
 get the sideways lobby layout instead of the upright one.
 
-## Lobby — the Chrono Sanctum (2026-12-18)
-Home (`#/` and unknown routes) is now a full-screen 3D lobby, built from the lobby prompt and its reference image
-as real three.js scenery, not a background picture.
+## Lobby, title screen and profile (2026-12-23, user request with a Free Fire video)
+The user found the lobby crowded and the opening screen plain. Layout ideas come from the video; the art and names are TIMEFOLD's own.
 
-| Feature | Status |
-|---|---|
-| Thin icon-only menu rail on the left: Settings, Chapters, Characters (no other items) | ✅ |
-| Chrono Sanctum scene: central platform, Chrono Engine (dial, armillary rings, gears), floating islands with waterfalls, columns, arches, banners, blossom trees, particles; mirror floor + bloom on High | ✅ |
-| Real Meshy 3D models: chosen character in the centre, the other eight on surrounding platforms; characters not in the party shown as translucent echoes | ✅ |
-| Characters made bigger (centre ×1.5, others ×1.3) at the user's request | ✅ |
-| Drag to turn the centre character, pinch/wheel/± to zoom, tap a character or name for its panel | ✅ |
-| Character panel: Overview, Skills, Story, Voice Lines, Animations (plays the model's own clips), "Stand in the centre", Full profile | ✅ |
-| TIMEFOLD wordmark logo (ElevenLabs) top-left; "THE WORLD THAT CHANGES" | ✅ |
-| World Map tile in the top-left corner (opens the full map) | ✅ |
-| Rubies badge: "Undiscovered · Level 12" until Level 12 | ✅ |
-| Play Game: continues the game's checkpoint, else the next unlocked level, else Level 1; never a locked or unbuilt level | ✅ |
-| Chapters card, Play buttons on the map's level panel and Chapters page level chips | ✅ |
-| Settings: Audio, Graphics, Display (character style), Controls, Language (English only), Accessibility — written into the game's own save | ✅ |
-| Text-free 1:1 app icon (ElevenLabs) as favicon, apple-touch-icon and web manifest | ✅ |
-| Phones: name strip, stacked Play / Chapters, bottom-sheet panel; landscape phones: compact bar | ✅ |
-| Browser full screen: button left of the sound button on every screen, and Settings › Display › Full screen (On/Off); hidden where the browser does not allow it | ✅ |
+- **Title screen** (`#boot` in `index.html`, `services/boot/bootScreen.ts`): the key art fills the screen while the lobby loads.
+  The thin gold bar follows real steps: script, save, scene, then the bytes of the character's model. Then **Tap to begin**: a tap or key opens the lobby.
+  It appears once per visit; returning from a level goes straight to the lobby.
+  - The picture moves because its layers do: Aaron is cut out from the background and both drift, with light and sparks. **It is not a video.**
+    `TITLE_VIDEO` in `bootScreen.ts` is the place for one; it fades in only once it plays.
+  - It never traps the player: after 20 s without progress the lobby opens anyway, and missing scripts give a message with Try again.
+  - There is no account and no log-in.
+- **Lobby** (`LobbyPage.tsx`, `lobby/LobbyStage.ts`): one character in full view on a painted plaza. Player card top left, small system buttons top right,
+  World Map / Chapters / Characters on the left, the next level and Play bottom right. Party members who have joined stand behind and get small buttons on the right.
+  Removed: icon rail, map tile, name labels, ruby badge, zoom buttons, big name plate and the 3D scenery. Characters not yet met are on the Characters page.
+- **Profile** (`#/profile`, opened from the player card): name (14 characters at most) and picture, kept on this device; levels, chapters, party,
+  Time Shards, discoveries and the game's six badges, all read from the real save. Rubies say "From Level 12".
+- Other pages keep the rail and header, with the same painted icons.
 
 ### How the website and the game connect
 - `npm run game:sync` copies `../TIMEFOLD_MULTIPLATFORM/dist` into `public/game/` (not committed), so the

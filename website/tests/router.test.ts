@@ -15,6 +15,6 @@ describe('router', () => {
     expect(parseHash('#/nope')).toEqual({ page: 'lobby' });
   });
   it('round-trips', () => {
-    for (const h of ['#/map', '#/map/region/echo-caverns', '#/map/level/7', '#/settings', '#/chapters']) expect(toHash(parseHash(h))).toBe(h);
+    for (const h of ['#/map', '#/map/region/echo-caverns', '#/map/level/7', '#/settings', '#/chapters', '#/profile']) expect(toHash(parseHash(h))).toBe(h);
   });
 });
