@@ -1,7 +1,7 @@
 # Asset manifest
 
 All art and sound were generated with ElevenLabs (AI-generated) in this project's flow.
-No video was generated; all animation is CSS/SVG in code.
+The only videos are the two title screen clips (last section); all other animation is CSS/SVG in code.
 
 ## Images (model gpt-image-2.5, 16:9, 95 credits each)
 | File | Size | ElevenLabs generation | sha256 (first 16) |
@@ -65,9 +65,23 @@ ElevenLabs flow `U0zfK4c4RupqmAQ5eGVM`, 833 credits in all.
 |---|---|---|
 | `public/ui/loading/title-hero.webp` (Aaron, cut out) | key art `OA2qUZs8KXyRt6wCVHmG` (`gpt-image-2.5-sunburst`, also the game's loading screen) through `birefnet-v2-bg-removal`, generation `A47uCGejog4NFim8K3rD` | 433 + 30 |
 | `public/ui/loading/title-back.webp` | the same key art with Aaron's area blurred out in Python, so he can move over it | – |
-| `public/ui/lobby-bg.webp` | `gpt-image-2`, generation `jkJ54XBs4Hw3TjLXjCG8` | 185 |
+| `public/ui/lobby-bg.webp` (first version, replaced below) | `gpt-image-2`, generation `jkJ54XBs4Hw3TjLXjCG8` | 185 |
 | `public/ui/menu/*.webp` (9 icons, 6 badges, 112 px) | one sheet, `gpt-image-2`, generation `uuCGvIIBJ3sSp8Sy9R8s`, cut apart in Python | 185 |
 
 ## Mission icons (2026-12-23)
 Same flow, one sheet: `gpt-image-2`, generation `L6awhPsNmFhPVSMKxHfE`, 185 credits. Seven of its eight icons are used, cut apart in Python (128 px):
 `public/ui/menu/{missions,star,star-explorer,star-unbroken,star-racer,rank,rank-top}.webp` and `game/public/ui/star.webp`.
+
+## Title animation and the furnished lobby (2026-12-23)
+ElevenLabs flow `Nn8sL3gJIZ56SCx1Athn`, 4,327 credits charged in all (with the connector's 50% launch discount). All 1280×720.
+The key art and the first lobby picture were the references.
+| File | Made from | Credits |
+|---|---|---|
+| `public/ui/lobby-bg.webp` | `gpt-image-2.5-sunburst`, generation `lTZUpf1Agao280bonwQW` | 216 |
+| `public/ui/loading/title-intro.webm` (2.4 s, 60 pictures a second, plays once) | two `veo-3.1-lite` clips: Aaron glides in `y9VLKVgcb6SzHvtMBvZE` and breaks the Time Stone `hchvEoIOtehSWHYfJVcM` | 364 + 364 |
+| – their first, middle and last pictures (not shipped) | `gpt-image-2.5-sunburst`: `BupsWdz1KRNgRj7IMW7I`, `UIZPbICuzilCVB8P7gJt`, `70lae6H1NGLWeNgZhTTd` | 216 + 216 + 338 |
+| `public/ui/loading/title-loop.webm` (8 s, loops) | no video model: `title-hero`, stones cut from the key art and a background without them (`gpt-image-2.5-sunburst`, `HC4r7B07Yvd9Y4jw1Cmp`), each floating on its own | 216 |
+| not used: Time Stone picture and three earlier clips | `o12OiOYvqtTPGoWmUdnC`, `OkOL9StzgWleel90hlEX`, `VInpLKT1BIhowyQ8BL5w`, `NWArJrMONuWQEa791Qo7` | 216 + 3 × 727 |
+
+`scripts/make-title.py` builds both clips (VP9, no sound). It speeds the generated clips up with motion blur and draws the speed streaks, the ball
+of light, the glass shards and all the floating in code. Speed and timing were measured from the user's Free Fire video; none of its pictures are used.

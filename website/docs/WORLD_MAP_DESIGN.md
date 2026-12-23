@@ -40,4 +40,4 @@ SVG over the art. Segments between built levels are solid flowing gold; future s
 
 ## Motion
 Flowing path, pulsing markers, drifting light motes, panel rise. All turned off under
-`prefers-reduced-motion`. No video is used (see the asset manifest for why).
+`prefers-reduced-motion`. No video is used on the map.

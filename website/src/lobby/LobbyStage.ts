@@ -1,7 +1,8 @@
 /**
  * The lobby's real-time 3D characters (three.js), loaded lazily by LobbyPage.
  *
- * The selected character stands large in the middle; party members who have joined stand behind.
+ * Only the selected character is shown, large in the middle. Another party member's model is
+ * downloaded when they are chosen, then kept.
  * The place around them is a painting (public/ui/lobby-bg.webp) behind this transparent canvas, so a
  * phone only draws the characters, their shadow, their light and some drifting motes.
  *
@@ -22,7 +23,7 @@ export interface LobbyCharacter {
 export interface LobbyEvents {
   /** A character was tapped in the scene. */
   onPick(id: string): void;
-  /** A model finished loading (ok=false: failed; its pedestal keeps a light pillar). */
+  /** A model finished loading (ok=false: failed; a pillar of light stays in its place). */
   onModel(id: string, ok: boolean, clips: string[]): void;
   /** Share of the first character's model downloaded so far, 0..1. */
   onProgress(share: number): void;
@@ -43,16 +44,14 @@ interface Actor {
   /** Per clip: the turn that makes it face the player on average. */
   turn: Map<string, number>;
   current: THREE.AnimationAction | null;
-  slot: number;
   yaw: number;
+  loading: boolean;
 }
-
-interface Slot { pos: THREE.Vector3; face: number }
 
 const TAU = Math.PI * 2;
 /** Characters are shown larger than life so they read clearly on a phone. */
 const HERO_SCALE = 1.5;
-const SIDE_SCALE = 1.3;
+const HERO_Z = 0.9;
 
 export class LobbyStage {
   private renderer: THREE.WebGLRenderer;
@@ -61,7 +60,6 @@ export class LobbyStage {
   private clock = new THREE.Clock();
   private loader = new GLTFLoader();
   private actors = new Map<string, Actor>();
-  private slots: Slot[] = [];
   private heroId = '';
   private heroLight: THREE.PointLight;
   private keyLight: THREE.DirectionalLight;
@@ -101,7 +99,6 @@ export class LobbyStage {
     cv.style.touchAction = 'none';
     host.appendChild(cv);
 
-
     // ---- lights
     this.scene.add(new THREE.HemisphereLight(0xe2dcf4, 0x7a6058, 1.9));
     this.keyLight = new THREE.DirectionalLight(0xffe7c2, 2.3);
@@ -119,7 +116,7 @@ export class LobbyStage {
     this.scene.add(dusk);
     this.scene.add(back);
     this.heroLight = new THREE.PointLight(0xffe2c4, 7, 9, 1.4); // soft warm light on the face
-    this.heroLight.position.set(0.8, 2.6, 3.4);
+    this.heroLight.position.set(0.8, 2.6, HERO_Z + 2.5);
     this.scene.add(this.heroLight);
     this.buildGround();
     this.buildParticles();
@@ -137,37 +134,27 @@ export class LobbyStage {
 
   // ================================================================== public API
 
-  /** Places the roster (first call) and loads every model in turn, the selected character first. */
+  /** Everyone who can be chosen. Only the selected character is loaded and shown. */
   setRoster(chars: LobbyCharacter[], heroId: string): void {
-    this.heroId = heroId;
-    const others = chars.filter((c) => c.id !== heroId);
-    this.layoutSlots(others.length);
-    const order = [chars.find((c) => c.id === heroId)!, ...others].filter(Boolean);
-    order.forEach((c, i) => {
-      const a = this.makeActor(c, i);
-      this.actors.set(c.id, a);
-      a.group.position.copy(this.slots[i].pos);
-    });
-    // The first character alone, then the others two at a time.
-    const rest = order.slice(1);
-    void this.loadModel(order[0].id).then(async () => {
-      const lanes = [0, 1].map(async (lane) => { for (let i = lane; i < rest.length; i += 2) await this.loadModel(rest[i].id); });
-      await Promise.all(lanes);
-    });
-    this.applyHeroLook();
+    for (const c of chars) this.actors.set(c.id, this.makeActor(c));
+    this.show(heroId);
   }
 
-  /** Swap the selected character onto the central platform (the previous one takes their pedestal). */
+  /** Swap the selected character: the one before leaves, the new one steps out of the light. */
   setHero(id: string): void {
-    if (id === this.heroId) return;
-    const next = this.actors.get(id), prev = this.actors.get(this.heroId);
-    if (!next || !prev) return;
-    prev.slot = next.slot;
-    next.slot = 0;
+    if (id !== this.heroId && this.actors.has(id)) this.show(id);
+  }
+
+  private show(id: string): void {
     this.heroId = id;
-    next.yaw = 0;
-    this.applyHeroLook();
-    if (this.reducedMotion) for (const a of this.actors.values()) a.group.position.copy(this.slots[a.slot].pos);
+    for (const a of this.actors.values()) a.group.visible = a.c.id === id;
+    this.host.dataset.shown = [...this.actors.values()].filter((a) => a.group.visible).map((a) => a.c.id).join(' ');
+    const a = this.actors.get(id);
+    if (!a) return;
+    a.yaw = this.yawVel = 0;
+    if (!this.reducedMotion) a.group.scale.setScalar(HERO_SCALE * 0.9);
+    this.heroLight.color.set(0xffe2c4).lerp(new THREE.Color(a.c.accent), 0.12);
+    void this.loadModel(id);
   }
 
   clipsOf(id: string): string[] { return [...(this.actors.get(id)?.actions.keys() ?? [])]; }
@@ -207,19 +194,7 @@ export class LobbyStage {
     this.renderer.domElement.remove();
   }
 
-  // ================================================================== layout
-
-  /** The selected character in front; the others behind, right then left, further out and back each time. */
-  private layoutSlots(n: number): void {
-    this.slots = [{ pos: new THREE.Vector3(0, 0, 0.9), face: 0 }];
-    const portrait = this.aspect < 1.05;
-    for (let i = 0; i < n; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      const rank = Math.floor(i / 2);
-      const x = side * (portrait ? 0.75 + rank * 0.6 : 1.75 + rank * 1.2);
-      this.slots.push({ pos: new THREE.Vector3(x, 0, -1.1 - rank * 0.9), face: -x * 0.09 });
-    }
-  }
+  // ================================================================== scene
 
   /** The floor is painted; this only catches the characters' shadows. */
   private buildGround(): void {
@@ -229,16 +204,18 @@ export class LobbyStage {
     this.scene.add(ground);
   }
 
-  private makeActor(c: LobbyCharacter, slot: number): Actor {
+  private makeActor(c: LobbyCharacter): Actor {
     const group = new THREE.Group();
     const pivot = new THREE.Group();
     group.add(pivot);
+    group.position.z = HERO_Z;
+    group.scale.setScalar(HERO_SCALE);
+    group.visible = false;
     const accent = new THREE.Color(c.accent);
 
     // invisible hit volume for taps
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.9, 10), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = 0.95;
-    hit.userData.actor = c.id;
     group.add(hit);
 
     // floor aura in the character's colour
@@ -273,16 +250,17 @@ export class LobbyStage {
     this.scene.add(group);
     return {
       c, group, pivot, hit, aura, sparks, pillar, model: null, mixer: null, actions: new Map(), turn: new Map(), idle: null, current: null,
-      slot, yaw: 0,
+      yaw: 0, loading: false,
     };
   }
 
   private async loadModel(id: string): Promise<void> {
     const a = this.actors.get(id);
-    if (!a || this.disposed) return;
+    if (!a || a.model || a.loading || this.disposed) return;
+    a.loading = true;
     try {
       const gltf = await this.loader.loadAsync(a.c.url, (e) => {
-        if (a.slot === 0 && e.total > 0) this.events.onProgress(Math.min(1, e.loaded / e.total));
+        if (e.total > 0) this.events.onProgress(Math.min(1, e.loaded / e.total));
       });
       if (this.disposed) { disposeTree(gltf.scene); return; }
       const root = gltf.scene;
@@ -303,8 +281,6 @@ export class LobbyStage {
       a.idle = a.actions.get('idle') ?? a.mixer.clipAction(gltf.animations[0]) ?? null;
       if (a.idle) {
         a.idle.play();
-        // the one in front starts at the beginning, facing the player; the others are out of step with each other
-        a.idle.time = a.slot === 0 ? 0 : Math.random() * a.idle.getClip().duration;
         a.current = a.idle;
         root.rotation.y = a.turn.get(a.idle.getClip().name) ?? 0;
       }
@@ -312,7 +288,7 @@ export class LobbyStage {
       this.events.onModel(id, true, [...a.actions.keys()]);
     } catch (e) {
       if (!this.disposed) { console.warn(`[lobby] ${id} model failed to load`, e); this.events.onModel(id, false, []); }
-    }
+    } finally { a.loading = false; }
   }
 
   private fadeTo(a: Actor, to: THREE.AnimationAction): void {
@@ -322,12 +298,6 @@ export class LobbyStage {
     to.setEffectiveTimeScale(1).setEffectiveWeight(1).play();
     if (from) from.crossFadeTo(to, 0.3, false);
     a.current = to;
-  }
-
-  private applyHeroLook(): void {
-    const hero = this.actors.get(this.heroId);
-    if (!hero) return;
-    this.heroLight.color.set(0xffe2c4).lerp(new THREE.Color(hero.c.accent), 0.12);
   }
 
   private buildParticles(): void {
@@ -354,16 +324,10 @@ export class LobbyStage {
 
   private resize(): void {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
-    const prevPortrait = this.aspect < 1.05;
     this.aspect = w / h;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
-    // Re-arrange the party when the screen turns between portrait and landscape.
-    if (this.slots.length > 1 && prevPortrait !== this.aspect < 1.05) {
-      this.layoutSlots(this.slots.length - 1);
-      for (const a of this.actors.values()) a.group.position.copy(this.slots[a.slot].pos);
-    }
   }
 
   /** Camera framing for the current aspect, blended toward a close-up of the hero by `zoom`. */
@@ -412,32 +376,22 @@ export class LobbyStage {
       p.needsUpdate = true;
     }
 
-    // characters: glide to their slot, hero spins by drag, others idle facing the centre
-    const lerpK = this.reducedMotion ? 1 : 1 - Math.pow(0.02, dt);
-    for (const a of this.actors.values()) {
-      const slot = this.slots[a.slot];
-      a.group.position.lerp(slot.pos, lerpK);
+    const a = this.actors.get(this.heroId);
+    if (a) {
+      const lerpK = this.reducedMotion ? 1 : 1 - Math.pow(0.02, dt);
       a.mixer?.update(dt);
-      const isHero = a.c.id === this.heroId;
-      if (isHero) {
-        if (!this.dragging) { a.yaw += this.yawVel; this.yawVel *= 0.92; }
-        a.pivot.rotation.y = a.yaw;
-      } else {
-        a.pivot.rotation.y += (slot.face - a.pivot.rotation.y) * lerpK;
-      }
+      if (!this.dragging) { a.yaw += this.yawVel; this.yawVel *= 0.92; }
+      a.pivot.rotation.y = a.yaw;
       if (a.model && a.current) {
         const turn = a.turn.get(a.current.getClip().name) ?? 0;
         a.model.rotation.y += (turn - a.model.rotation.y) * Math.min(1, dt * 6);
       }
-      const scale = isHero ? HERO_SCALE : SIDE_SCALE;
-      a.group.scale.setScalar(THREE.MathUtils.lerp(a.group.scale.x, scale, lerpK));
-      a.sparks.rotation.y += dt * (isHero ? 0.9 : 0.4) * motion;
-      (a.aura.material as THREE.MeshBasicMaterial).opacity = (isHero ? 0.95 : 0.55) + Math.sin(t * 2 + a.slot) * 0.08 * motion;
+      a.group.scale.setScalar(THREE.MathUtils.lerp(a.group.scale.x, HERO_SCALE, lerpK));
+      a.sparks.rotation.y += dt * 0.9 * motion;
+      (a.aura.material as THREE.MeshBasicMaterial).opacity = 0.95 + Math.sin(t * 2) * 0.08 * motion;
       a.aura.rotation.z += dt * 0.3 * motion;
-      if (a.pillar.visible) (a.pillar.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 3 + a.slot) * 0.2;
+      if (a.pillar.visible) (a.pillar.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 3) * 0.2;
     }
-    const hero = this.actors.get(this.heroId);
-    if (hero) this.heroLight.position.set(hero.group.position.x + 0.8, 2.6, hero.group.position.z + 2.5);
 
     this.frame(dt);
     this.renderer.render(this.scene, this.camera);
@@ -498,8 +452,8 @@ export class LobbyStage {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
-    const hits = this.raycaster.intersectObjects([...this.actors.values()].map((a) => a.hit), false);
-    return (hits[0]?.object.userData.actor as string | undefined) ?? null;
+    const hero = this.actors.get(this.heroId);
+    return hero && this.raycaster.intersectObject(hero.hit, false).length > 0 ? this.heroId : null;
   }
 }
 

@@ -16,8 +16,16 @@ let waiting = false;
 const STALL_MS = 20_000;
 const BEGUN = 'timefold:begun';
 
-/** A looping clip behind the title. None yet: the picture's layers move instead (see #boot in index.html). */
-const TITLE_VIDEO: string | null = null;
+/**
+ * The title animation, shown the first time per visit (made by scripts/make-title.py). Loading shows the title
+ * picture. When everything is ready the intro plays once: Aaron glides in, breaks the Time Stone with a fist and
+ * lands in the title picture. The second clip carries on from there, Aaron and the stones floating, until the
+ * player taps. If a clip cannot play, the title picture's own layers move instead.
+ */
+const INTRO = 'ui/loading/title-intro.webm';
+const LOOP = 'ui/loading/title-loop.webm';
+let intro: HTMLVideoElement | null = null;
+let loop: HTMLVideoElement | null = null;
 
 export const bootOpen = (): boolean => open && !!root();
 
@@ -60,7 +68,7 @@ export function bootReady(): void {
   el.classList.add('ready');
   const begin = part('bt-begin') as HTMLButtonElement | null;
   if (begin) { begin.hidden = false; begin.focus({ preventScroll: true }); }
-  if (TITLE_VIDEO && !matchMedia('(prefers-reduced-motion: reduce)').matches) playVideo(el, TITLE_VIDEO);
+  playTitle(el);
   el.addEventListener('click', () => {
     try { sessionStorage.setItem(BEGUN, '1'); } catch { /* storage blocked: the title shows again next time */ }
     waiting = false;
@@ -68,14 +76,42 @@ export function bootReady(): void {
   }, { once: true });
 }
 
-/** The clip fades in only once it really plays, so a slow or refused video never leaves a hole. */
-function playVideo(el: HTMLElement, src: string): void {
-  const v = document.createElement('video');
-  Object.assign(v, { src, muted: true, loop: true, playsInline: true });
-  v.className = 'bt-video';
-  v.addEventListener('playing', () => v.classList.add('on'), { once: true });
-  el.querySelector('.bt-art')?.append(v);
-  void v.play().catch(() => v.remove());
+/** Starts fetching both clips early, so the intro starts the moment loading is done. */
+export function prepareTitle(): void {
+  const art = begunBefore() || matchMedia('(prefers-reduced-motion: reduce)').matches ? null : part('bt-art');
+  if (!art || intro) return;
+  const clip = (src: string, repeat: boolean) => {
+    const v = document.createElement('video');
+    Object.assign(v, { muted: true, loop: repeat, playsInline: true, preload: 'auto', src, className: 'bt-video' });
+    // Shown only once it really plays, so a slow or refused clip never leaves a hole.
+    v.addEventListener('playing', () => v.classList.add('on'), { once: true });
+    art.append(v);
+    return v;
+  };
+  intro = clip(INTRO, false);
+  loop = clip(LOOP, true);
+}
+
+function playTitle(el: HTMLElement): void {
+  prepareTitle();
+  const first = intro, second = loop;
+  if (!first || !second) return;
+  let done = false;
+  el.classList.add('intro');
+  /** The title picture is on screen (or has to be): bring in the logo and "Tap to begin". */
+  const title = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(late);
+    el.classList.remove('intro');
+    void second.play().catch(() => second.remove());
+  };
+  const skip = () => { if (!done) { first.remove(); title(); } };
+  const late = window.setTimeout(skip, 5000); // the clip has not started: do not keep the player waiting
+  first.addEventListener('playing', () => clearTimeout(late), { once: true });
+  first.addEventListener('ended', title, { once: true });
+  first.addEventListener('error', skip, { once: true });
+  void first.play().catch(skip);
 }
 
 /** Fade out to whatever is underneath. Safe to call more than once. */
@@ -88,7 +124,7 @@ export function finishBoot(): void {
   clearInterval(tipTimer);
   tipTimer = 0;
   el.classList.add('done');
-  setTimeout(() => { if (!open) { el.hidden = true; el.querySelector('video')?.remove(); } }, 500);
+  setTimeout(() => { if (!open) { el.hidden = true; el.classList.remove('intro'); el.querySelectorAll('.bt-video').forEach((n) => n.remove()); } }, 500);
 }
 
 /** Cover the lobby while the page changes to the game, whose own loading screen shows the same picture. */

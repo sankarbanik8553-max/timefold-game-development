@@ -71,9 +71,8 @@ export function LobbyPage() {
     setHeroId(id);
     try { localStorage.setItem(HERO_KEY, id); } catch { /* storage blocked */ }
   };
-  // Tapping a companion brings them forward; tapping the one in front opens their details.
+  // Tapping the character opens their details; the pictures on the right choose who stands here.
   pickRef.current = (id: string) => {
-    if (owned.has(id) && id !== heroId) { bringForward(id); return; }
     play('panel');
     setPanelId(id);
   };
@@ -169,7 +168,7 @@ export function LobbyPage() {
         <div className="lb-party" data-testid="lobby-roster" role="group" aria-label="Your party">
           {party.map((c) => (
             <button key={c.id} type="button" data-char={c.id} aria-pressed={c.id === hero.id} style={{ ['--accent' as string]: c.accent }}
-              aria-label={`${c.name} — bring to the front`} title={c.name} onClick={() => bringForward(c.id)}>
+              aria-label={`${c.name} — show in the lobby`} title={c.name} onClick={() => bringForward(c.id)}>
               <img src={c.portrait} alt="" width={40} height={40} />
             </button>
           ))}

@@ -81,10 +81,22 @@ try {
     });
   });
   await page.goto(BASE);
+  check('while loading, the title picture is up', await page.isVisible('.bt-hero') && await page.isVisible('.bt-bar'));
   await page.waitForSelector('#boot.ready', { timeout: 90000 });
   const bar = await page.evaluate(() => window.__bar);
   check('opening screen: the bar only moves forward and ends at 100', bar.length > 2 && bar.every((v, i) => i === 0 || v >= bar[i - 1]) && bar.at(-1) === 100, bar.join(' '));
   check('opening screen: waits on "Tap to begin"', await page.isVisible('.bt-begin') && !(await page.isVisible('.bt-bar')));
+  const runs = (sel) => page.waitForSelector(sel, { timeout: 15000 }).then((h) => h.evaluate(async (v) => {
+    const t = v.currentTime; await new Promise((r) => setTimeout(r, 400));
+    return { file: v.currentSrc.split('/').pop(), moves: v.currentTime !== t, w: v.videoWidth, secs: v.duration, muted: v.muted, loop: v.loop };
+  })).catch((e) => ({ err: String(e) }));
+  const burst = await runs('#boot.intro .bt-video.on');
+  await page.screenshot({ path: `${SHOTS}/18a-title-intro.png` });
+  check('the intro comes first, 2.4 seconds long: plays once, silent', burst.file === 'title-intro.webm' && burst.moves && Math.abs(burst.secs - 2.4) < 0.1 && burst.w === 1280 && burst.muted && !burst.loop, JSON.stringify(burst));
+  await page.waitForSelector('#boot:not(.intro)', { timeout: 40000 });
+  await page.waitForTimeout(1500);
+  const idle = await runs('.bt-video.on:last-of-type');
+  check('then the title picture loops with "Tap to begin"', idle.file === 'title-loop.webm' && idle.moves && idle.loop && await page.evaluate(() => getComputedStyle(document.querySelector('.bt-begin')).opacity > 0.4), JSON.stringify(idle));
   const t1 = await page.screenshot(); await page.waitForTimeout(700); const t2 = await page.screenshot({ path: `${SHOTS}/18-title.png` });
   check('title picture is moving', !t1.equals(t2));
   await page.keyboard.press('Enter');
@@ -113,6 +125,7 @@ try {
     && (await page.getAttribute('[data-testid="fullscreen-toggle"]', 'aria-pressed')) === 'false');
   check('player card: name and level', /Explorer/.test(await page.textContent('[data-testid="lobby-profile"]')) && /Level 1/.test(await page.textContent('[data-testid="lobby-profile"]')));
   check('no party buttons while Aaron travels alone', !(await page.$('[data-testid="lobby-roster"]')));
+  check('only Aaron is in the scene', (await page.getAttribute('[data-testid="lobby-scene"]', 'data-shown')) === 'aaron');
   check('Aaron stands in the centre', (await page.textContent('[data-testid="hero-plate"]')).includes('Aaron'));
   check('Play Game names its target (new game, Level 1)', /Level 1/.test(await page.textContent('[data-testid="play-detail"]')));
   const sc = await page.$('[data-testid="lobby-scene"]');
@@ -451,7 +464,8 @@ try {
     && /Level 4/.test(await page.textContent('[data-testid="play-detail"]')));
   await page.click('[data-testid="lobby-roster"] [data-char="aerin"]');
   await page.waitForTimeout(2500);
-  check('tapping Aerin brings her to the front', /Aerin/.test(await page.textContent('[data-testid="hero-plate"]')));
+  check('tapping Aerin puts Aerin in the lobby', /Aerin/.test(await page.textContent('[data-testid="hero-plate"]')));
+  check('only the chosen character is shown: Aerin, not Aaron', (await page.getAttribute('[data-testid="lobby-scene"]', 'data-shown')) === 'aerin');
   check('lobby controls still clear with a party', (await clashes(page)).length === 0, (await clashes(page)).join(', '));
   await page.screenshot({ path: `${SHOTS}/20-lobby-party.png` });
   check('no page errors in the game', gerr.length === 0, gerr.join(' | '));

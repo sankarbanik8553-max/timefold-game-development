@@ -22,7 +22,9 @@
       .bt-back { animation: bt-back 14s ease-in-out infinite alternate; }
       .bt-hero { transform-origin: 40% 45%; animation: bt-hero 7s ease-in-out infinite alternate; }
       .bt-glow { background: radial-gradient(circle at 50% 46%, rgba(120, 240, 255, .5), transparent 26%); mix-blend-mode: screen; animation: bt-glow 3.4s ease-in-out infinite; }
-      .bt-video { opacity: 0; transition: opacity .6s; }
+      #boot.intro :is(.bt-logo, .bt-begin) { opacity: 0; animation: none; }
+      .bt-logo { transition: opacity .8s; }
+      .bt-video { opacity: 0; transition: opacity .06s; }
       .bt-video.on { opacity: 1; }
       @keyframes bt-back { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1.2%, .6%); } }
       @keyframes bt-hero { from { transform: scale(1.02) translate(-.6%, .5%); } to { transform: scale(1.1) translate(1%, -1.2%) rotate(.6deg); } }
@@ -46,6 +48,12 @@
       .bt-error button { min-height: 44px; padding: 0 30px; border: 0; border-radius: 10px; background: #ffd66e; color: #1c1404; font-weight: 700; font-size: 15px; cursor: pointer; }
       @media (orientation: portrait) {
         .bt-art > img, .bt-video { object-position: 31% 42%; }
+        /* upright, only a strip of the entrance fits: follow Aaron, then the fist, then the title picture */
+        #boot.intro .bt-video.on { animation: bt-follow 2.4s linear both; }
+        @keyframes bt-follow {
+          0% { object-position: 62% 42%; } 22%, 34% { object-position: 47% 42%; } 47%, 62.4% { object-position: 58% 42%; }
+          62.5%, 100% { object-position: 31% 42%; }
+        }
         .bt-logo { top: auto; right: auto; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); width: min(38vw, 220px); transform: translateX(-50%); }
         .bt-foot { width: 84vw; bottom: calc(48px + env(safe-area-inset-bottom)); }
       }
