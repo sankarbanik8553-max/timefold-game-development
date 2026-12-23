@@ -22,7 +22,7 @@ export function NavBar({ route }: { route: Route }) {
     <>
       <header className="top">
         <a className="brand" href="#/" onClick={() => play('tap')} aria-label="TIMEFOLD — The World That Changes, back to the lobby" data-testid="brand">
-          <img className="brand-logo" src="ui/timefold-logo.webp" alt="TIMEFOLD" width={760} height={372} />
+          <img className="brand-logo" src="ui/timefold-emblem.webp" alt="TIMEFOLD" width={480} height={480} />
           <span className="brand-sub">The World That Changes</span>
         </a>
         {fullscreenSupported() && (

@@ -1,3 +1,4 @@
+import { isNativeApp } from '../services/display/native';
 import { useEffect, useState } from 'react';
 import { onSoundChange, play, setSound, soundOn } from '../services/audio/sfx';
 import { useGameSave, setGameSave } from '../services/game/useGameSave';
@@ -79,14 +80,14 @@ export function SettingsPage() {
 
       <section className="set-group frame" aria-labelledby="set-display">
         <h2 id="set-display">Display</h2>
-        <div className="set-row">
+        {!isNativeApp() && <><div className="set-row">
           <span className="set-label">Full screen (this website)</span>
           {fullscreenSupported()
             ? <Seg name="fullscreen" value={full ? 'on' : 'off'} onChange={(v) => { if ((v === 'on') !== full) { play('tap'); void toggleFullscreen(); } }}
                 options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
             : <span className="muted small" data-testid="fullscreen-unavailable">Not available in this browser or embedded view</span>}
         </div>
-        <p className="muted small">Full screen ends when you open the game; the game has its own full-screen button (bottom right). Press Esc to leave.</p>
+        <p className="muted small">Full screen ends when you open the game; the game has its own full-screen button (bottom right). Press Esc to leave.</p></>}
         <div className="set-row">
           <span className="set-label">Character style in the game</span>
           <Seg name="characterStyle" value={s.characterStyle} onChange={(v) => save({ characterStyle: v })}

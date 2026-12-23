@@ -4,11 +4,13 @@
 ✅ The game builds as an Android app with Capacitor 8 (`android/`, app id `com.timefold.game`, Android 7.0+).
 Build it with `npm run android:apk`; see `PUBLISHING_GUIDE.md`.
 - Landscape only, full screen under the camera cut-out, screen stays on during play.
-- The phone's Back button closes the open panel, else pauses or resumes; on the main menu it leaves the app.
+- The phone's Back button closes the open panel, else pauses or resumes; on the main menu it goes to the lobby, and in the lobby it leaves the app.
+- **The lobby is the first screen** (`website/`, the Chrono Sanctum): Play Game opens the game on the same save, and
+  the game's menu has Back to Lobby. The app packages `website/dist`, which holds the game build in `game/`.
 - Sound stops while the app (or the browser tab) is hidden, and returns with it.
 - **Permanent logo**: the owner's image is the app icon, splash screen and browser icon. The loading screen and menu
   use the same emblem in the forest style, made with ForgeGUI. On phones the menu logo stands beside the buttons.
-- Not done: a release-signed build for Google Play, and any test on a real phone. The website still has its old logo.
+- Not done: a release-signed build for Google Play, and any test on a real phone. The website's browser icons are still the old ones; the lobby itself shows the new emblem.
 
 ## Clear-view HUD (2026-12-23, user request with a Free Fire reference screenshot)
 ✅ During play nothing solid covers the game any more:

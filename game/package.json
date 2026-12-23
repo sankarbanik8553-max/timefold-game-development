@@ -20,7 +20,7 @@
     "smoke:combat2": "node scripts/combat2-test.mjs",
     "package:itch": "npm run build && node scripts/package-itch.mjs",
     "logo": "python3 scripts/make-logo.py",
-    "android:sync": "npm run build && cap sync android",
+    "android:sync": "npm run build && npm --prefix ../website run build:app && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {

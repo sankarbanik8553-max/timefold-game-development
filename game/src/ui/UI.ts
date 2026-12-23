@@ -1,3 +1,4 @@
+import { goToLobby, openedFromLobby } from '../platform/native';
 import { CHARACTERS, CHARACTER_ORDER, type CharacterId } from '../config/characters';
 import { ABILITIES } from '../config/abilities';
 import type { Settings } from '../save/SaveData';
@@ -174,6 +175,7 @@ export class UI {
           <button data-m="chapters" class="btn">Chapters</button>
           <button data-m="settings" class="btn">Settings</button>
           <button data-m="credits" class="btn">Credits</button>
+          ${openedFromLobby() ? '<button data-m="lobby" class="btn">Back to Lobby</button>' : ''}
         </nav>
         <nav class="menu-alt"></nav>
         <div class="menu-foot">Milestone 4 · Chapter 1: The Ancient Forest (Levels 1–4) · Chapters 2–8 in development</div>
@@ -184,6 +186,7 @@ export class UI {
     this.menu.querySelector('[data-m="chapters"]')!.addEventListener('click', () => { this.menuH.onUiSound(); this.menuH.onChapters(); });
     this.menu.querySelector('[data-m="settings"]')!.addEventListener('click', () => { this.menuH.onUiSound(); this.openSettings(this.menu); });
     this.menu.querySelector('[data-m="credits"]')!.addEventListener('click', () => { this.menuH.onUiSound(); this.show(this.credits); });
+    this.menu.querySelector('[data-m="lobby"]')?.addEventListener('click', () => { this.menuH.onUiSound(); goToLobby(); });
 
     // ---------- Pause
     this.pause = h('div', 'overlay dim hidden');

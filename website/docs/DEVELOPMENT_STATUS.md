@@ -24,6 +24,13 @@ ElevenLabs art and sound, code animations respecting reduced motion, tests and d
 | 6 | Ruby wallet, recruitment, ownership, saving | Ownership from the game save ✅; Ruby wallet not started |
 | 7 | Animations, polish, mobile, testing | Not started |
 
+## In the Android app (2026-12-23)
+The Android app (`game/android`) opens on this lobby. `npm run build:app` copies the game build in and builds the site.
+Inside the app the full-screen controls are hidden, Back closes a panel or returns to the lobby, and controls keep clear
+of the camera cut-out. The corner logo is now the round TIMEFOLD emblem (`public/ui/timefold-emblem.webp`, made by
+`game/scripts/make-logo.py`); the older wordmark file is kept but unused. Phones up to 760 px wide held sideways now
+get the sideways lobby layout instead of the upright one.
+
 ## Lobby — the Chrono Sanctum (2026-12-18)
 Home (`#/` and unknown routes) is now a full-screen 3D lobby, built from the lobby prompt and its reference image
 as real three.js scenery, not a background picture.

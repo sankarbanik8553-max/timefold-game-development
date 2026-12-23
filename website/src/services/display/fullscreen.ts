@@ -2,6 +2,8 @@
 // Handles the older webkit-prefixed API (Safari on iPad). iPhone Safari has no element full screen,
 // and a page embedded without permission to go full screen reports it as unavailable.
 
+import { isNativeApp } from './native';
+
 type WebkitDoc = Document & {
   webkitFullscreenEnabled?: boolean;
   webkitFullscreenElement?: Element | null;
@@ -12,6 +14,7 @@ type WebkitEl = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | 
 const doc = () => document as WebkitDoc;
 
 export function fullscreenSupported(): boolean {
+  if (isNativeApp()) return false; // the app is always full screen
   if (typeof document === 'undefined') return false;
   return !!(document.fullscreenEnabled || doc().webkitFullscreenEnabled);
 }

@@ -3,16 +3,19 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "TIMEFOLD \u2014 game lobby, world map and character directory website",
+  "description": "TIMEFOLD — game lobby, world map and character directory website",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "build:app": "npm run game:sync && npm run build",
     "preview": "vite preview --host",
     "test": "vitest run",
     "e2e": "node scripts/e2e.mjs",
     "game:sync": "node scripts/sync-game.mjs"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0"
