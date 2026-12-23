@@ -55,6 +55,6 @@ Running total for the website ≈ 2,600.
 | Output | Source | Model | Credits |
 |---|---|---|---|
 | public/ui/timefold-logo.webp (760×372, transparent; black removed with alpha = max channel) — wordmark in the corner and inside screens | ElevenLabs generation, variant 1 of 4 | gpt-image-2 | ≈369 (4 × ~92) |
-| public/icons/app-icon-{1024.jpg,512,192,180,48,32.png} — text-free 1:1 main app icon (favicon, apple-touch-icon, manifest) | ElevenLabs generation, variant 3 of 4 | gpt-image-2 | ≈654 (4 × ~164) |
+| public/icons/app-icon-{1024.jpg,512,192,180,48,32.png} and public/ui/timefold-emblem.webp — the TIMEFOLD emblem (favicon, apple-touch-icon, manifest, corner logo); replaced the earlier ElevenLabs icon on 2026-12-23 | ForgeGUI generation from the owner's logo picture; sizes made by game/scripts/make-logo.py | ForgeGUI | not recorded |
 
 Running total for the website ≈ 3,620.

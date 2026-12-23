@@ -8,9 +8,9 @@ Build it with `npm run android:apk`; see `PUBLISHING_GUIDE.md`.
 - **The lobby is the first screen** (`website/`, the Chrono Sanctum): Play Game opens the game on the same save, and
   the game's menu has Back to Lobby. The app packages `website/dist`, which holds the game build in `game/`.
 - Sound stops while the app (or the browser tab) is hidden, and returns with it.
-- **Permanent logo**: the owner's image is the app icon, splash screen and browser icon. The loading screen and menu
-  use the same emblem in the forest style, made with ForgeGUI. On phones the menu logo stands beside the buttons.
-- Not done: a release-signed build for Google Play, and any test on a real phone. The website's browser icons are still the old ones; the lobby itself shows the new emblem.
+- **One logo everywhere** (owner's choice, 2026-12-23): the forest emblem made with ForgeGUI from the owner's image is
+  the app icon, splash screen, browser and website icons, and the logo in the lobby, loading screen and menu. On phones the menu logo stands beside the buttons.
+- Not done: a release-signed build for Google Play, and any test on a real phone.
 
 ## Clear-view HUD (2026-12-23, user request with a Free Fire reference screenshot)
 ✅ During play nothing solid covers the game any more:

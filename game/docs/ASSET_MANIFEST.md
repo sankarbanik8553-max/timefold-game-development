@@ -7,8 +7,8 @@ fonts are bundled. No asset is presented as final.
 
 | Asset | Type | Source | Licence | Final? |
 |---|---|---|---|---|
-| **Game logo** `branding/timefold-logo.png` (1254×1254 master) → browser icons `public/icons/icon-*.png`, Android launcher icons and splash, `branding/play-store-icon-512.png` | PNG / WebP | supplied by the project owner (2026-12-23) as the permanent logo; other sizes made by `scripts/make-logo.py` | supplied by the owner | **final** |
-| **In-game logo** `branding/timefold-logo-ingame.png` (1254×1254 master) → loading screen and main menu `public/ui/loading/timefold-logo.webp` | PNG / WebP | generated with ForgeGUI (through Composio, 2026-12-23) from the game logo and a screenshot of Level 1, at the owner's request; job `7989a058-588e-47e3-9fc6-21232542a2e1` | ForgeGUI account output | **final** |
+| **Original logo picture** `branding/timefold-logo.png` (1254×1254) — kept as the source of the logo below; not shown in the game | PNG / WebP | supplied by the project owner (2026-12-23) as the permanent logo; other sizes made by `scripts/make-logo.py` | supplied by the owner | **final** |
+| **Game logo** `branding/timefold-logo-ingame.png` (1254×1254 master) → lobby, loading screen and menu, Android icons and splash, browser icons, website icons, `branding/play-store-icon-512.png` (all by `scripts/make-logo.py`) | PNG / WebP | generated with ForgeGUI (through Composio, 2026-12-23) from the original logo picture and a screenshot of Level 1, at the owner's request; job `7989a058-588e-47e3-9fc6-21232542a2e1` | ForgeGUI account output | **final** |
 | UI icons `src/ui/icons.ts` (Time Shift, ability, jump, characters, pause, lock, fullscreen, interact) | inline SVG | hand-written for this project | project-owned | final-style placeholder |
 | Character portraits `src/ui/portraits.ts` (Aaron, Aerin, Kael, Nyra) | inline SVG | hand-written for this project from the character bible | project-owned | placeholder (to be replaced by painted key art) |
 | Aaron model + animation | procedural code (`AaronModel.ts`) | original | project-owned | placeholder |

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Generate every logo / icon size from the two masters in branding/.
+"""Generate every logo / icon size from branding/timefold-logo-ingame.png.
 
-timefold-logo.png         the permanent logo: app icon, splash, browser icon, store icon
-timefold-logo-ingame.png  the same emblem in the game world's style: loading screen and menu
+One logo everywhere: app icon, splash, store icon, browser icons, lobby, loading screen and menu,
+for the game and the website. branding/timefold-logo.png is the owner's original picture that this
+forest version was made from; it is kept, not used.
 
 Usage: python3 scripts/make-logo.py   (needs Pillow)
 """
@@ -21,8 +22,7 @@ def master(name):
     return im
 
 
-logo = master('timefold-logo.png')
-ingame = master('timefold-logo-ingame.png')
+logo = master('timefold-logo-ingame.png')
 
 
 def sized(px):
@@ -42,10 +42,18 @@ def save(im, path, **kw):
     print(path.resolve().relative_to(ROOT.resolve().parent), im.size, f'{path.stat().st_size // 1024} KB')
 
 
-save(ingame.resize((480, 480), Image.LANCZOS), ROOT / '../website/public/ui/timefold-emblem.webp', quality=88, method=6)  # lobby
-save(ingame.resize((760, 760), Image.LANCZOS), ROOT / 'public/ui/loading/timefold-logo.webp', quality=88, method=6)
+save(sized(480), ROOT / '../website/public/ui/timefold-emblem.webp', quality=88, method=6)  # lobby
+save(sized(760), ROOT / 'public/ui/loading/timefold-logo.webp', quality=88, method=6)
 for px in (32, 192):
     save(sized(px), ROOT / f'public/icons/icon-{px}.png', optimize=True)
+# Website icons: small ones see-through; home-screen and share sizes on navy (iOS turns see-through black).
+WEB = ROOT / '../website/public/icons'
+for px in (32, 48, 192):
+    save(sized(px), WEB / f'app-icon-{px}.png', optimize=True)
+for px in (180, 512):
+    save(centred(px, round(px * 0.96), NAVY).convert('RGB'), WEB / f'app-icon-{px}.png', optimize=True)
+save(centred(1024, 983, NAVY).convert('RGB'), WEB / 'app-icon-1024.jpg', quality=90)
+
 save(centred(512, 500, NAVY).convert('RGB'), ROOT / 'branding/play-store-icon-512.png', optimize=True)
 
 for name, k in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
