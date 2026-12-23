@@ -215,7 +215,7 @@ try {
     const el = document.querySelector('.interact-prompt');
     return el && !el.classList.contains('hidden') ? el.textContent.trim() : '';
   });
-  const waitEcho = async (phase, ms = 12000) => {
+  const waitEcho = async (phase, ms = 30000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) { if ((await echo()).phase === phase) return true; await sleep(100); }
     return false;

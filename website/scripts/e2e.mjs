@@ -335,7 +335,10 @@ try {
   check('sound on by default: the subtitle does not ask for it', !(await page.textContent('[data-testid="subtitle"]')).includes('Sound is off'));
   check('view modes enabled with the model', await page.$$eval('.view-modes button', (b) => b.length === 3 && b.every((x) => !x.disabled)));
   await page.screenshot({ path: `${SHOTS}/09-characters-solaris.png` });
-  // with sound on by default the greeting has already played one, so look at what plays, not at the network
+  // with sound on the character is already greeting aloud: the same button stops that first
+  const voice = page.locator('[data-testid="voice-btn"]');
+  if (/Stop/.test(await voice.innerText())) await voice.click();
+  check('The voice button stops a line that is playing', /Play Voice/.test(await voice.innerText()));
   const spoken = await page.evaluate(() => window.__sounds.length);
   await page.click('[data-testid="voice-btn"]');
   const said = await page.waitForFunction((n) => window.__sounds.slice(n).find((s) => s.src.includes('audio/characters/solaris/solaris_') && s.duration > 0.5)?.src.split('/').pop(), spoken, { timeout: 10000 }).then((x) => x.jsonValue(), () => null);

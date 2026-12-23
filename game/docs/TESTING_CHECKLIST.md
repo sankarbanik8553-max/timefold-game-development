@@ -4,7 +4,19 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-23, Past Self, stars and Missions (all executed here, on the code of commit `cd9fccb`)
+## Latest full run — 2026-12-23, Combat Milestone 5, new music, long roads (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 431 / 431. New: `roads.test.ts` crosses every road and wins every fight with real physics |
+| skills 37 (new) · combat 27 · combat2 14 · guardian 16 · canyons 24 · advanced 22 | ✅ all passed |
+| screens 16 · touch 27 · loading 25 · campaign 27 · sculpted 12 · pastself 15 | ✅ all passed |
+| smoke 42 · trials 27 | ✅ passed. With another suite beside them each timed out on one check; alone (smoke) and in a second run (trials) all passed. The smoke wait is now longer |
+| Speed against the previous version, same machine | Level 2: 16.2 / 12.2 frames a second, Level 3: 8.8 / 8.7, Level 8: 11.7 / 11.0 (new / old, software rendering, readings vary by a few frames) |
+| Website | ✅ 61 / 61 unit, 149 / 149 end-to-end |
+| Real Android phone, listening to the music, difficulty for a person | ❌ not done |
+
+## Earlier full run — 2026-12-23, Past Self, stars and Missions (all executed here, on the code of commit `cd9fccb`)
 
 | Check | Result |
 |---|---|
