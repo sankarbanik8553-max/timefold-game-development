@@ -10,9 +10,12 @@ rates there (10–15 fps) say nothing about real-device performance.
 |---|---|
 | Typecheck, `npm test` | ✅ 19 files, 271 / 271 |
 | Browser suites | ✅ smoke 42/42 · touch 27/27 · trials 27/27 · campaign 27/27 · sculpted 12/12 · loading 25/25 · combat 25/25 · combat2 14/14. Smoke, loading and sculpted each failed one check while two suites shared the machine, and passed in full when run alone |
-| `./gradlew assembleDebug` | ✅ 15.2 MB debug APK; signature verified; every file of the web build is inside it |
+| `./gradlew assembleDebug` | ✅ 31.6 MB debug APK with the lobby (15.2 MB before it); signature verified; every file of the web build is inside it |
 | Back button (browser with a simulated Android bridge) | ✅ closes Settings, pauses, resumes, minimises from the main menu |
 | Menu and loading screen at 1280×720, 915×412 and 640×360 | ✅ reviewed in screenshots, nothing cut off |
+| Lobby in the app (browser with a simulated Android bridge, 915×412 and 640×360) | ✅ opens on the lobby, Play Game, Back to Lobby, saved level shown; Back steps checked at 915×412 |
+| After the lobby change | ✅ website 46 / 46 unit, 115 / 115 end-to-end; game 271 / 271 unit, smoke 42/42, touch 27/27, loading 25/25 (the other game suites were not repeated) |
+| Android 14 emulator (no hardware acceleration here) | ⚠️ installs, starts, logo splash shown full screen in landscape. The emulator's WebView then crashes; a plain text page in the same shell crashes identically, so the lobby and game could not be seen running on Android |
 | Real Android phone | ❌ not done |
 
 ## Earlier full run — 2026-12-23, Enemy Milestone 2 (all executed here, SwiftShader Chromium)
