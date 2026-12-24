@@ -3,7 +3,7 @@ import type { RoadDef } from '../road';
 /**
  * The road at the end of each level. Every level's is longer than the one before, and from
  * Level 3 on it is held by enemies. With the fights already in the levels (encounters.ts) that
- * makes 5 enemies in Levels 3 and 4, then 7, 8, 9 and 10.
+ * makes 5 enemies in Levels 3 and 4, then 7, 8, 9, 10, 11, 12 and 13.
  */
 const walk = (w: number) => ({ kind: 'walk', w }) as const;
 const gap = { kind: 'gap' } as const;
@@ -80,6 +80,52 @@ export const ROADS = {
         kind: 'fight', id: 'l8-iron-gate', name: 'The Iron Gate', objective: 'Break the last guard', enemies: ['thornCrawler', 'chronariDrone', 'crystalStalker', 'shadowling'], together: 3, post: true,
       },
       gap, mover, stones, walk(10),
+    ],
+  },
+  l9: {
+    level: 9, levelId: 'ch4-gear-street', at: 99.6, top: 0, look: 'city',
+    pieces: [
+      walk(8), stones,
+      {
+        kind: 'fight', id: 'l9-tram-square', name: 'Tram Square', objective: 'Clear the square', enemies: ['riftHound', 'shadowling', 'chronariDrone', 'shadowling'], together: 3, bell: true,
+      },
+      mover, past, steps,
+      {
+        kind: 'fight', id: 'l9-long-market', name: 'The Long Market', objective: 'Break through', enemies: ['shadowling', 'riftHound', 'thornCrawler', 'echoWisp', 'riftHound'], together: 3, bell: true,
+      },
+      walk(6), gap, stones, mover, walk(10),
+    ],
+  },
+  l10: {
+    level: 10, levelId: 'ch4-workshop', at: 96, top: 0, look: 'city',
+    pieces: [
+      walk(7), gap,
+      {
+        kind: 'fight', id: 'l10-foundry-row', name: 'Foundry Row', objective: 'Clear the row', enemies: ['shadowling', 'chronariDrone', 'memoryPhantom', 'shadowling', 'chronariDrone'], together: 3, post: true,
+      },
+      steps, mover, present, stones,
+      {
+        kind: 'fight', id: 'l10-night-shift', name: 'The Night Shift', objective: 'Win the crossing', enemies: ['riftHound', 'shadowling', 'memoryPhantom', 'riftHound', 'crystalStalker'], together: 3, bell: true,
+      },
+      gap, stones, mover, steps, walk(10),
+    ],
+  },
+  l11: {
+    level: 11, levelId: 'ch4-wardens-works', at: 91, top: 0, look: 'city',
+    pieces: [
+      walk(6), stones,
+      {
+        kind: 'fight', id: 'l11-outer-yard', name: 'The Outer Yard', objective: 'Clear the yard', enemies: ['shadowling', 'riftHound', 'chronariDrone', 'shadowling'], together: 3, post: true,
+      },
+      mover, steps,
+      {
+        kind: 'fight', id: 'l11-boiler-hall', name: 'The Boiler Hall', objective: 'Break through', enemies: ['thornCrawler', 'memoryPhantom', 'riftHound', 'shadowling'], together: 3, bell: true,
+      },
+      past, gap, stones,
+      {
+        kind: 'fight', id: 'l11-last-guard', name: 'The Last Guard', objective: 'Reach the Warden', enemies: ['riftHound', 'crystalStalker', 'chronariDrone', 'memoryPhantom', 'shadowling'], together: 3, post: true,
+      },
+      steps, walk(14),
     ],
   },
 } satisfies Record<string, RoadDef>;

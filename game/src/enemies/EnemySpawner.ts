@@ -58,7 +58,9 @@ export class EnemySpawner {
         continue;
       }
       if (!p.warned) {
-        const coming = this.queue.filter((o) => o.warned && o.req.encounter === p.req.encounter).length;
+        // on their way, or out this very step (not yet counted by `room`)
+        const mine = (o: { req: SpawnRequest }) => o.req.encounter === p.req.encounter;
+        const coming = this.queue.filter((o) => o.warned && mine(o)).length + ev.filter((o) => o.type === 'spawn' && mine(o)).length;
         if (room(p.req) - coming <= 0) continue;
         const at = this.placeAway(p.req, playerX);
         if (!at) continue; // nowhere fair to appear yet: try again next step

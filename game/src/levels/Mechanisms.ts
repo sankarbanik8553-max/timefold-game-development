@@ -26,7 +26,8 @@ export type MechEvent =
   | { type: 'needs'; character: CharacterId; text: string }
   | { type: 'info'; text: string }
   | { type: 'grown'; id: string }
-  | { type: 'powered'; id: string }
+  /** `waiting`: the door it feeds needs another generator as well. */
+  | { type: 'powered'; id: string; waiting: boolean }
   | { type: 'recruit'; character: CharacterId; lore?: LoreEntry }
   /** A prism was turned. */
   | { type: 'turned'; id: string }
@@ -223,7 +224,7 @@ export class Mechanisms {
     if (!i) return [];
     const out: MechEvent[] = [];
     if (i.kind === 'vineSeed') return this.useVine(i, character);
-    if (i.kind === 'generator') return this.useGenerator(i, character);
+    if (i.kind === 'generator') return this.useGenerator(i, character, era);
     if (i.kind === 'prism') {
       if (this.beams.isSettled(i.id)) return [{ type: 'info', text: 'The light is steady. Leave it be.' }];
       this.beams.turn(i.id);
@@ -311,16 +312,24 @@ export class Mechanisms {
     return out;
   }
 
-  private useGenerator(i: InteractableDef, character: CharacterId): MechEvent[] {
+  /** Does every generator wired to this door run? (False if none is.) */
+  private poweredDoor(door: string): boolean {
+    const wired = [...this.generators.values()].filter((g) => g.def.opens === door);
+    return wired.length > 0 && wired.every((g) => g.powered);
+  }
+
+  private useGenerator(i: InteractableDef, character: CharacterId, era: Era): MechEvent[] {
     const g = this.generators.get(i.id)!;
     if (g.powered) return [{ type: 'info', text: 'The generator hums steadily.' }];
-    if (character !== 'nyra') {
+    if (character !== 'nyra' && i.runsIn !== era) {
+      if (i.runsIn) return [{ type: 'dormant', text: i.dormantText ?? `Broken in this age. Nyra could repair it, or start it in the ${i.runsIn === 'past' ? 'Past' : 'Present'}.` }];
       return [{ type: 'needs', character: 'nyra', text: 'A broken Chronari generator. Nyra could repair it.' }];
     }
     g.powered = true;
     this.used.add(i.id);
-    const out: MechEvent[] = [{ type: 'powered', id: i.id }];
-    if (i.opens && this.openDoor(i.opens)) out.push({ type: 'doorOpened', id: i.opens });
+    const waiting = i.opens !== undefined && !this.poweredDoor(i.opens);
+    const out: MechEvent[] = [{ type: 'powered', id: i.id, waiting }];
+    if (i.opens && !waiting && this.openDoor(i.opens)) out.push({ type: 'doorOpened', id: i.opens });
     if (i.lore) out.push({ type: 'lore', lore: i.lore, heading: 'CHRONARI MACHINE' });
     return out;
   }
@@ -404,9 +413,8 @@ export class Mechanisms {
     for (const d of this.doors.values()) {
       if (d.def.style === 'seal') continue; // the fights decide (setSeal)
       const opener = this.def.puzzles?.find((p) => p.opens === d.def.id);
-      const gen = [...this.generators.values()].find((g) => g.def.opens === d.def.id);
       const vine = [...this.vines.values()].find((v) => v.def.opens === d.def.id);
-      const open = (opener ? this.puzzles.get(opener.id)!.solved : false) || (gen?.powered ?? false) || (vine?.grown ?? false) || this.beams.opensDoor(d.def.id);
+      const open = (opener ? this.puzzles.get(opener.id)!.solved : false) || this.poweredDoor(d.def.id) || (vine?.grown ?? false) || this.beams.opensDoor(d.def.id);
       d.open = open;
       d.anim = open ? 1 : 0;
       d.collider.setEnabled(!open);
@@ -493,6 +501,11 @@ export class Mechanisms {
         g.gear.rotation.z -= dt * 3;
         g.lamp.emissive.setHex(NYRA_COLOR);
         g.lamp.emissiveIntensity = 2.4;
+      } else if (g.def.runsIn === this.era) {
+        // whole in this age, only switched off: a calm lamp, the gear just ticking
+        if (Math.sin(time * 2) > 0.9) g.gear.rotation.z -= dt;
+        g.lamp.emissive.setHex(0x5ff2ff);
+        g.lamp.emissiveIntensity = 1.2 + 0.5 * Math.sin(time * 2);
       } else {
         g.lamp.emissive.setHex(0xff3b2f);
         g.lamp.emissiveIntensity = Math.sin(time * 9) > 0.6 ? 2.2 : 0.25; // broken: stuttering red lamp

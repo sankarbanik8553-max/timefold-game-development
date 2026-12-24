@@ -75,7 +75,7 @@ export class CombatHUD {
   }
 
   /** Guardian readout; null hides it. Cheap to call every frame: only changes touch the page. */
-  setGuardian(g: { name: string; phase: number; phaseName: string; phases: number; hp: number; maxHp: number; status: 'open' | 'ward' | 'danger' | '' } | null): void {
+  setGuardian(g: { name: string; phase: number; phaseName: string; phases: number; hp: number; maxHp: number; status: 'open' | 'ward' | 'sealed' | 'danger' | '' } | null): void {
     const key = g ? JSON.stringify(g) : '';
     if (key === this.guardianKey) return;
     this.guardianKey = key;
@@ -85,7 +85,7 @@ export class CombatHUD {
     const q = (c: string) => box.querySelector<HTMLElement>(c)!;
     q('.gd-name').textContent = g.name;
     q('.gd-phase').textContent = `Phase ${g.phase + 1}/${g.phases} · ${g.phaseName}`;
-    q('.gd-state').textContent = { open: 'STRIKE', ward: 'WARDED', danger: 'DODGE', '': '' }[g.status];
+    q('.gd-state').textContent = { open: 'STRIKE', ward: 'WARDED', sealed: 'SEALED', danger: 'DODGE', '': '' }[g.status];
     box.dataset.status = g.status;
     const bars = q('.gd-bars');
     while (bars.children.length < g.phases) bars.appendChild(document.createElement('i'));

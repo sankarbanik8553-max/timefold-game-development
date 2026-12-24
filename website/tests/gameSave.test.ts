@@ -53,8 +53,8 @@ describe('Play Game target', () => {
     expect(playTarget(view({ completedLevels: [1, 2, 3] }))).toEqual({ level: 4, mode: 'play', kind: 'continue' });
   });
   it('never targets an unbuilt level: all built levels done replays the last one', () => {
-    const t = playTarget(view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8] }));
-    expect(t).toEqual({ level: 8, mode: 'play', kind: 'replay' });
+    const t = playTarget(view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }));
+    expect(t).toEqual({ level: 11, mode: 'play', kind: 'replay' });
   });
 });
 
@@ -66,7 +66,7 @@ describe('canPlayLevel', () => {
     expect(canPlayLevel(2, view({ completedLevels: [1] }))).toBe(true);
   });
   it('refuses levels that are not built', () => {
-    expect(canPlayLevel(9, view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8] }))).toBe(false);
+    expect(canPlayLevel(12, view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }))).toBe(false);
   });
 });
 

@@ -48,9 +48,9 @@ describe('Guardian data', () => {
     for (const d of GUARDIANS) expect(validateGuardian(d, campaignLevel(d.level))).toEqual([]);
     expect(guardianForLevel(L.id)).toBe(DEF);
   });
-  it('only Level 6 has one so far; the four named bosses are still not built', () => {
-    expect(CAMPAIGN_LEVELS.filter((l) => guardianForLevel(l.id)).map((l) => l.number)).toEqual([6]);
-    expect(BOSSES.every((b) => !b.implemented)).toBe(true);
+  it('Level 6 has a nameless one, Level 11 the first named boss: the Warden', () => {
+    expect(CAMPAIGN_LEVELS.filter((l) => guardianForLevel(l.id)).map((l) => l.number)).toEqual([6, 11]);
+    expect(BOSSES.filter((b) => b.implemented).map((b) => b.name)).toEqual([guardianForLevel('ch4-wardens-works')!.name]);
     expect(BOSSES.map((b) => b.name)).not.toContain(DEF.name);
   });
   it('each phase teaches its idea for keyboard and touch', () => {

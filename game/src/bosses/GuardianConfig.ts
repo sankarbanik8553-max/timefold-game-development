@@ -1,14 +1,16 @@
 import type { BoxDef } from '../levels/LevelData';
 import { ROADS } from '../levels/data/roads';
 import { roadLength } from '../levels/road';
+import type { ControlPostDef } from '../levels/data/encounters';
 
 /** The guardian waits at the end of the level's road. */
 const FAR = roadLength(ROADS.l6);
+const CITY = roadLength(ROADS.l11);
 
 /**
- * Data for a Time Spear guardian (ENCOUNTER_DESIGN.md · Guardians). A guardian is
- * neither a regular enemy (EnemyRegistry) nor one of the four named story bosses
- * (BossManager): it is the keeper of one level's Time Spear.
+ * Data for the keeper of a Time Spear (ENCOUNTER_DESIGN.md · Guardians). It is not a regular
+ * enemy (EnemyRegistry). Level 6 has a nameless guardian; Level 11's keeper is the first of
+ * the four named story bosses (BossManager): the Warden.
  */
 export type GuardianAttack =
   /** Fists come down: hurts everything within `reach` on both sides. Step back or leap. */
@@ -16,7 +18,9 @@ export type GuardianAttack =
   /** One wave runs along the ground toward the player. Leap it, or be in the other age. */
   | 'wave'
   /** A slam that sends a wave both ways. */
-  | 'tidebreak';
+  | 'tidebreak'
+  /** Every other grate in the floor lights up, then blows steam. Stand between the lit ones. */
+  | 'vents';
 
 export interface GuardianPhase {
   /** Shown in the HUD: "Phase 2 · The Ward". */
@@ -31,6 +35,11 @@ export interface GuardianPhase {
   speed: number;
   /** A ward that exists in one age only: strike from the other age. */
   ward: boolean;
+  /**
+   * Its hatch stays shut after an attack. Overloading it opens it: at a post in the arena, or
+   * with Nyra's Shock Pulse. It also bursts open by itself in the end (PLATE_PATIENCE).
+   */
+  plated?: boolean;
   hint: { keyboard: string; touch: string };
 }
 
@@ -52,15 +61,34 @@ export interface GuardianDef {
   slam: { reach: number; height: number; damage: number };
   wave: { speed: number; halfWidth: number; height: number; damage: number };
   phases: GuardianPhase[];
+  /** Steam grates in the floor (x of each), lit in turn: the even ones, then the odd ones. */
+  vents?: { xs: number[]; halfWidth: number; height: number; damage: number };
+  /** Posts in the arena that overload it while it is plated. */
+  posts?: ControlPostDef[];
+  /** 'machine': iron, gears and steam instead of stone and water. */
+  look?: 'machine';
+  texts: {
+    /** Shown when its spear is discovered. */
+    found: string;
+    /** A strike met a closed core. */
+    closed: string;
+    /** A strike met the sealed hatch of a plated phase. */
+    plated?: string;
+    sleeps: string;
+  };
   objectives: { fight: number; claim: number };
   lore: { title: string; text: string };
 }
 
 /** Attacks the ward soaks up before it cracks by itself, so no one can be stuck behind it. */
 export const WARD_PATIENCE = 3;
+/** Attacks after which the pressure forces a sealed hatch open by itself. */
+export const PLATE_PATIENCE = 4;
+/** How close to a post it must stand to be overloaded. */
+export const POST_REACH = 3.4;
 /** Falls before the guardian goes gentler (fewer strikes needed, longer openings). */
 export const MERCY_AFTER = 3;
-export const GUARDIAN_TIMES = { discover: 1.6, reveal: 1.8, strike: 0.28, shift: 1.3, fall: 1.6 } as const;
+export const GUARDIAN_TIMES = { discover: 1.6, reveal: 1.8, strike: 0.28, rest: 0.8, shift: 1.3, fall: 1.6 } as const;
 
 export const STILLWATER_GUARDIAN: GuardianDef = {
   id: 'stillwater-guardian',
@@ -99,6 +127,11 @@ export const STILLWATER_GUARDIAN: GuardianDef = {
       },
     },
   ],
+  texts: {
+    found: 'The Time Spear. Dark bands hold it — and the statue beside it is turning its head.',
+    closed: 'Its core is closed. Wait for the slam.',
+    sleeps: 'The guardian returns to its post.',
+  },
   objectives: { fight: 7, claim: 8 },
   lore: {
     title: 'The Time Spear',
@@ -106,7 +139,73 @@ export const STILLWATER_GUARDIAN: GuardianDef = {
   },
 };
 
-export const GUARDIANS: readonly GuardianDef[] = [STILLWATER_GUARDIAN];
+/**
+ * The Warden — the boss of Chapter 4 (Level 11). A Chronari gate machine that has walked the
+ * same hall since the city was left. Four phases, each with one idea: read the floor, seal and
+ * overload, the two ages, and all of it faster.
+ */
+const post = (id: string, x: number): ControlPostDef => ({ id, x: x + CITY, y: 0, duration: 0, recharge: 7 });
+export const WARDEN: GuardianDef = {
+  id: 'warden',
+  level: 11,
+  levelId: 'ch4-wardens-works',
+  name: 'Warden',
+  look: 'machine',
+  trigger: { x: 105 + CITY, y: 1.5, w: 13, h: 4 },
+  arena: { minX: 94 + CITY, maxX: 112.4 + CITY, groundY: 0 },
+  home: 110.4 + CITY,
+  spear: { x: 107.6 + CITY, y: 0.2 },
+  leaveDistance: 5,
+  halfWidth: 0.95,
+  height: 3.2,
+  slam: { reach: 2.7, height: 1.1, damage: 2 },
+  wave: { speed: 7, halfWidth: 0.35, height: 0.75, damage: 1 },
+  vents: { xs: [95.4, 97.9, 100.4, 102.9, 105.4, 107.9, 110.4].map((x) => x + CITY), halfWidth: 0.7, height: 3.4, damage: 1 },
+  posts: [post('warden-post-west', 99.15), post('warden-post-east', 104.15)],
+  phases: [
+    {
+      name: 'The Watch', health: 3, attacks: ['slam', 'vents'], telegraph: 1.1, open: 2.1, speed: 1.8, ward: false,
+      hint: {
+        keyboard: 'Steam comes from the grates that glow: stand between them. After each attack, strike the open hatch (F).',
+        touch: 'Steam comes from the grates that glow: stand between them. After each attack, strike the open hatch.',
+      },
+    },
+    {
+      name: 'Sealed Armour', health: 3, attacks: ['slam', 'wave', 'vents'], telegraph: 1, open: 3.2, speed: 2, ward: false, plated: true,
+      hint: {
+        keyboard: 'Its hatch is sealed. Lead it to a gold post and overload it (E). Nyra\'s Shock Pulse does it too.',
+        touch: 'Its hatch is sealed. Lead it to a gold post and use the hand button. Nyra\'s Shock Pulse does it too.',
+      },
+    },
+    {
+      name: 'Two Ages', health: 3, attacks: ['wave', 'slam', 'vents'], telegraph: 1, open: 2.4, speed: 2, ward: true,
+      hint: {
+        keyboard: 'A ward of one age: shift (T) to the other and strike. Leap the steam that runs along the floor.',
+        touch: 'A ward of one age: Time Shift to the other and strike. Leap the steam that runs along the floor.',
+      },
+    },
+    {
+      name: 'Overpressure', health: 3, attacks: ['tidebreak', 'vents', 'slam'], telegraph: 0.9, open: 1.9, speed: 2.4, ward: false,
+      hint: {
+        keyboard: 'No ward, no seal, no patience left. Steam runs both ways now: step back, leap, strike.',
+        touch: 'No ward, no seal, no patience left. Steam runs both ways now: step back, leap, strike.',
+      },
+    },
+  ],
+  texts: {
+    found: 'The Time Spear, wired into the works. Behind it, a boiler lights by itself.',
+    closed: 'The hatch is shut. It opens after an attack.',
+    plated: 'Sealed. A gold post can overload it.',
+    sleeps: 'The Warden walks back to its place.',
+  },
+  objectives: { fight: 7, claim: 8 },
+  lore: {
+    title: 'The Second Time Spear',
+    text: 'The Warden sinks to one knee, and the steam goes out of it like a long breath. On its hatch, under the soot, someone once scratched a tally of days. It stops at nine thousand.',
+  },
+};
+
+export const GUARDIANS: readonly GuardianDef[] = [STILLWATER_GUARDIAN, WARDEN];
 
 export function guardianForLevel(levelId: string): GuardianDef | null {
   return GUARDIANS.find((g) => g.levelId === levelId) ?? null;

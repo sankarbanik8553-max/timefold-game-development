@@ -8,6 +8,10 @@
 | 4 | Editing, export/import, mobile polish | Not started |
 | 5 | Connect to the game | ✅ Play Game / Play Level open the game at the chosen level |
 
+## Levels 9–11 and the Missions page (2026-12-24)
+✅ The Abandoned City is playable from the map, chapters and missions. ✅ Missions shows 11 levels in three columns without scrolling;
+the whole card can be tapped. Room for 12 levels: Level 13 will need another layout.
+
 ## Every page on one screen (2026-12-23, user request)
 ✅ Held sideways and on computers, the map, chapters, characters, missions, profile and settings pages are exactly as tall as the screen: no page scrolling (checked at 800×360, 667×375, 1366×768 and 1920×1080). Upright phones keep stacked, scrolling pages.
 - A slim bar holds the logo, page name, map button, full screen, sound and a close button. `src/styles/fit.css` has all the rules.
@@ -85,7 +89,7 @@ touch, and play pauses; turning back to landscape shows the Pause menu with Resu
 - The lobby's choice of centre character is display only; the game picks its own starting character.
 - The talk animation is a body and hand gesture; there is no lip sync. Fingers, hair and cloth do not move on their own.
 - The five new heroes are not playable yet: their moves are shown in the lobby and on the Characters page only.
-- The prompt said Levels 1–4 are built; the game actually has Levels 1–8, so 1–8 are playable.
+- The prompt said Levels 1–4 are built; the game actually has Levels 1–11, so 1–11 are playable.
 - Rubies and Ruby purchases are not implemented (locked until Level 12; no real-money purchases).
 - Progress lives in this browser only and does not sync between devices. There is no account system.
 - The game is served from the same site only after `npm run game:sync`; without it Play Game says the game build is missing.

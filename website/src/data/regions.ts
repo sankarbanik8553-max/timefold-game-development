@@ -35,7 +35,7 @@ export const REGIONS: readonly Region[] = [
     label: { x: 1032, y: 548, w: 236, h: 52 }, focus: { x: 900, y: 260, w: 380, h: 400 }, image: 'regions/crystal-canyons.jpg',
   },
   {
-    id: 'abandoned-city', number: 4, name: 'Abandoned City', firstLevel: 9, lastLevel: 11, status: 'comingSoon',
+    id: 'abandoned-city', number: 4, name: 'Abandoned City', firstLevel: 9, lastLevel: 11, status: 'developed',
     identity: ['Ancient city structures', 'Broken generators', 'Damaged machinery', 'Overgrown streets'],
     summary: 'A silent Chronari city of broken machines and overgrown streets.',
     accent: '#ffb35c',

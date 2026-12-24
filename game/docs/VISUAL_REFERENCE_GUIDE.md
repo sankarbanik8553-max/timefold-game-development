@@ -112,7 +112,7 @@ Aerin L3, Kael L6, Nyra L10 (asserted in `tests/spec.test.ts`).
 
 ## 12. Enemies & Bosses
 Time Wraith (common), Chronari Drone (ranged), Fracture Beast (elite), Temporal Sentinel (heavy);
-Bosses: The Warden (ch.4), Echo Guardian (ch.5), The Collapsed Core (ch.7), The Keeper (ch.8).
+Bosses: ✅ The Warden (ch.4, Level 11), Echo Guardian (ch.5), The Collapsed Core (ch.7), The Keeper (ch.8).
 → `GAME_DESIGN.md` §Enemies. Status ⏳ (no combat in Milestone 1).
 
 ## 13. Gameplay Visual References (in-game style)

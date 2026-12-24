@@ -42,7 +42,11 @@ export type EnemyEvent =
   | { type: 'reappear'; enemy: Enemy }
   | { type: 'shieldUp'; enemy: Enemy }
   | { type: 'shieldDown'; enemy: Enemy }
+  | { type: 'split'; enemy: Enemy }
   | { type: 'rebooted'; enemy: Enemy };
+
+/** A false echo of a mimic: looks like it, moves like it, can't hurt. */
+export interface Decoy { x: number; facing: 1 | -1 }
 
 let nextUid = 1;
 
@@ -82,6 +86,13 @@ export class Enemy {
   disabledFor = 0;
   /** Seconds held in place by vines (Aerin's Vine Snare), counted from the snare. */
   snaredFor = 0;
+  /** tracker: the bell it is listening to, and for how long. */
+  lure: { x: number; left: number } | null = null;
+  /** mimic: its false echoes, and where they will appear while it is gone. */
+  decoys: Decoy[] = [];
+  decoySpots: number[] = [];
+  private decoyLeft = 0;
+  private splits = 0;
   /** Seconds it still moves slowly, and how slowly (a weapon or guard effect). */
   private slowLeft = 0;
   private slowScale = 1;
@@ -158,6 +169,9 @@ export class Enemy {
     this.aim = null;
     this.disabledFor = 0;
     this.snaredFor = 0;
+    this.lure = null;
+    this.dropDecoys();
+    this.phaseTimer = this.cfg.echoes ? this.cfg.echoes.every - 0.6 : 0; // a mimic opens with its trick
     this.slowLeft = 0;
     this.altitude = this.cfg.hover ?? 0;
     this.fsm.reset();
@@ -192,6 +206,7 @@ export class Enemy {
     const dealt = this.health.damage(damage);
     if (dealt <= 0) return 0;
     this.provoked = true;
+    this.dropDecoys(); // the real one was found: the trick is over
     const away = this.x >= fromX ? 1 : -1;
     if (this.health.defeated) {
       this.fsm.go('defeated');
@@ -200,6 +215,7 @@ export class Enemy {
       this.blinkTo = null;
       this.disabledFor = 0;
       this.snaredFor = 0;
+      this.lure = null;
       this.aim = null;
     } else if (this.cfg.steadyWindup && (this.state === 'prepareAttack' || this.state === 'attack')) {
       // rooted: the hit counts, but the bristle carries on
@@ -213,7 +229,7 @@ export class Enemy {
   knock(away: 1 | -1, speed: number): void {
     if (!this.alive || this.disabledFor > 0 || this.snaredFor > 0) return;
     if (this.phased) this.reappear();
-    this.phaseTimer = 0;
+    if (!this.cfg.echoes) this.phaseTimer = 0;
     this.aim = null;
     this.fsm.go('stagger');
     this.vx = away * speed;
@@ -226,6 +242,35 @@ export class Enemy {
     this.knock(this.facing === 1 ? -1 : 1, 0);
     this.snaredFor = seconds;
     return true;
+  }
+
+  /** A bell rings at `x`: it runs there and listens for `seconds`. False if it does not hear it. */
+  distract(x: number, seconds: number): boolean {
+    if (!this.cfg.keenEars || !this.alive || this.dormant || this.snaredFor > 0) return false;
+    if (this.state === 'prepareAttack' || this.state === 'attack') this.fsm.go('stagger');
+    this.vx = 0;
+    this.lure = { x, left: seconds };
+    return true;
+  }
+
+  get distracted(): boolean {
+    return this.alive && this.lure !== null;
+  }
+
+  /** Body box of a false echo. */
+  decoyBox(d: Decoy): Box2 {
+    const c = this.cfg;
+    return { x0: d.x - c.halfWidth, x1: d.x + c.halfWidth, y0: this.y, y1: this.y + c.height };
+  }
+
+  popDecoy(d: Decoy): void {
+    this.decoys = this.decoys.filter((o) => o !== d);
+  }
+
+  private dropDecoys(): void {
+    this.decoys = [];
+    this.decoySpots = [];
+    this.decoyLeft = 0;
   }
 
   /** Slow it for a while. */
@@ -284,6 +329,10 @@ export class Enemy {
       this.altitude += Math.sign(want - this.altitude) * Math.min(Math.abs(want - this.altitude), HOVER_SPEED * t);
     }
     if (c.shield) this.shieldStep(t, ctx, ev);
+    // its trick gets ready while it fights, not only while it walks
+    if (c.echoes && !this.phased && !this.decoys.length && this.state !== 'idle' && this.state !== 'patrol') this.phaseTimer += t;
+    if (this.decoys.length) this.moveDecoys(t, ctx);
+    if (this.lure && (this.lure.left -= t) <= 0) this.lure = null;
 
     const p = ctx.player;
     const dx = p.x - this.x;
@@ -293,7 +342,12 @@ export class Enemy {
     const sees = p.alive && adx <= c.detectRange && Math.abs(dy) <= c.detectHeight && this.inBounds(p.x, 1.5);
     const el = this.fsm.elapsed;
 
-    switch (this.state) {
+    const listening = this.lure !== null && this.state !== 'stagger' && this.state !== 'recover' && this.state !== 'attack';
+    if (listening) {
+      const d = this.lure!.x - this.x;
+      this.facing = d >= 0 ? 1 : -1;
+      this.vx = Math.abs(d) > 0.5 ? this.facing * c.chaseSpeed : 0;
+    } else switch (this.state) {
       case 'idle':
         this.vx = 0;
         if (sees) this.detect(ev, toward);
@@ -318,6 +372,7 @@ export class Enemy {
       case 'chase': {
         this.facing = toward;
         if (c.phase && this.phaseStep(t, ctx, ev)) break;
+        if (c.echoes && this.splitStep(t, ctx, ev)) break;
         const inReach = adx <= c.attackRange && Math.abs(dy) <= (c.attack.shape === 'bolt' ? c.detectHeight : 1.4);
         if (inReach && this.attackCd <= 0 && p.alive && ctx.mayAttack(this)) {
           this.vx = 0;
@@ -344,6 +399,8 @@ export class Enemy {
       case 'prepareAttack':
         // direction is committed during the wind-up: jumping over or stepping away dodges it
         this.vx = c.attack.bolt ? 0 : -this.facing * 0.35; // small coil back — part of the readable telegraph
+        // a tracker turns with the player until its leap is set
+        if (c.turnLock !== undefined && el < c.attack.telegraph - c.turnLock) this.facing = toward;
         // a gunner follows the player at first, then its aim locks: moving from then on dodges the bolt
         if (c.attack.bolt && el < c.attack.telegraph - c.attack.bolt.lock) {
           this.aim = { x: p.x, y: p.y };
@@ -466,7 +523,58 @@ export class Enemy {
     return null;
   }
 
+  /**
+   * Mimic: gone for a moment, then back in one of several places around the player with a
+   * false echo in each of the others. Returns true while it is gone.
+   */
+  private splitStep(t: number, ctx: AIContext, ev: EnemyEvent[]): boolean {
+    const ec = this.cfg.echoes!;
+    if (this.phased) {
+      this.vx = 0;
+      this.phaseLeft -= t;
+      if (this.phaseLeft <= 0) {
+        const spots = this.decoySpots;
+        this.reappear();
+        this.decoys = spots.map((x) => ({ x, facing: x < ctx.player.x ? 1 : -1 }));
+        this.decoyLeft = ec.last;
+        this.facing = this.x < ctx.player.x ? 1 : -1;
+        this.delayAttack(0.7); // time to look for the shadow
+        ev.push({ type: 'reappear', enemy: this });
+      }
+      return true;
+    }
+    if (this.decoys.length) return false;
+    if (this.phaseTimer < ec.every) return false;
+    const spots = ec.spots.map((d) => ctx.player.x + d).filter((x) => this.safe(x, ctx)).slice(0, 3);
+    if (spots.length < 2) {
+      this.phaseTimer = ec.every * 0.5;
+      return false;
+    }
+    const pick = ((this.uid * 2654435761 + ++this.splits * 40503) >>> 7) % spots.length;
+    this.phased = true;
+    this.blinkTo = spots[pick];
+    this.decoySpots = spots.filter((_, i) => i !== pick);
+    this.phaseLeft = ec.fade;
+    this.vx = 0;
+    ev.push({ type: 'split', enemy: this });
+    return true;
+  }
+
+  /** The echoes walk at the player like the real one, and burst like bubbles when their time is up. */
+  private moveDecoys(t: number, ctx: AIContext): void {
+    this.decoyLeft -= t;
+    if (this.decoyLeft <= 0) return this.dropDecoys();
+    const still = this.state === 'prepareAttack' || this.state === 'attack' || this.state === 'recover';
+    for (const d of this.decoys) {
+      const dx = ctx.player.x - d.x;
+      d.facing = dx >= 0 ? 1 : -1;
+      const nx = d.x + d.facing * this.cfg.chaseSpeed * t;
+      if (!still && Math.abs(dx) > this.cfg.attackRange * 0.75 && this.safe(nx, ctx)) d.x = nx;
+    }
+  }
+
   private reappear(): void {
+    this.decoySpots = [];
     if (this.blinkTo !== null) this.x = this.blinkTo;
     this.phased = false;
     this.blinkTo = null;

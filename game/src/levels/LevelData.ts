@@ -45,7 +45,9 @@ export interface TriggerDef {
 export interface DecorDef {
   kind: 'pillar' | 'brokenPillar' | 'arch' | 'statue' | 'vines' | 'mushrooms' | 'rock'
     /** Crystal Canyons: a cluster of glowing crystals; a rock hanging in the air. */
-    | 'crystals' | 'floatingRock';
+    | 'crystals' | 'floatingRock'
+    /** Abandoned City: a great bronze gear, a dead machine with its pipes, a street lamp. */
+    | 'gear' | 'machine' | 'lampPost';
   x: number; y: number; z: number;
   scale?: number;
   presence?: Presence;
@@ -92,7 +94,12 @@ export interface InteractableDef {
   objective?: number;
   /** vineSeed: vine platforms that grow (solid once grown). */
   grows?: BoxDef[];
-  /** generator: id of the mechanical door it powers open. vineSeed: a door its roots heave open (plant mechanism). */
+  /**
+   * generator: the age in which it still runs, so anyone can start it there (started once, it
+   * never stopped). In the other age it is broken and only Nyra can repair it.
+   */
+  runsIn?: 'past' | 'present';
+  /** generator: id of the mechanical door it powers open; a door named by several needs them all. vineSeed: a door its roots heave open (plant mechanism). */
   opens?: string;
   /** recruit: the companion who joins. */
   character?: CharacterId;

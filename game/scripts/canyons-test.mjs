@@ -200,7 +200,7 @@ try {
   check('Level 8 ends with the Chapter 3 ending', (await tf('state()')) === 'complete' && /End of Chapter 3/i.test(done) && /Abandoned City/.test(done), done.slice(0, 90).replace(/\n/g, ' | '));
   await sleep(600);
   await shot('ch3-11-chapter-ending');
-  check('No next level is offered (Level 9 is not built)', !(await page.locator('[data-x="next"]').isVisible()));
+  check('The next level (9, the Abandoned City) is offered', await page.locator('[data-x="next"]').isVisible());
   await page.close();
 
   // ------------------------------------------------------------- phone

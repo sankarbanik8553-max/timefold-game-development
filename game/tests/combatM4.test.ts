@@ -42,7 +42,7 @@ describe('Advanced tier', () => {
       expect(c.attack.telegraph).toBeGreaterThanOrEqual(MIN_TELEGRAPH);
       expect(c.attack.damage).toBe(1); // new behaviour, not bigger numbers
     }
-    expect(PLANNED_ENEMIES.map((p) => p.id)).toEqual(['riftHound', 'memoryPhantom']);
+    expect(PLANNED_ENEMIES.some((p) => p.tier === 'advanced')).toBe(false); // all four advanced ones exist
   });
 });
 

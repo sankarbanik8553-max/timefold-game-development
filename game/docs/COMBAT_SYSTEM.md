@@ -68,6 +68,14 @@ the spear goes `sealed → free → claimed`.
 - The win is saved in the run as the flag `guardian:<id>`, so Continue resumes with the spear free.
 - It gives no Rubies and no farmable reward.
 
+### Additions for the Warden (Milestone 6)
+- `GuardianDef` now also describes `vents` (grates that light up, then blow steam), `posts` (gold posts in the arena), `look` and the
+  fight's own `texts`; a phase can be `plated` (sealed until overloaded). The Stillwater Guardian uses none of these and is unchanged.
+- **Overload**: E beside a gold post while the boss is within 3.4 m of it, or Nyra's Shock Pulse. After four attacks without one, the hatch opens anyway.
+- **Bells and posts** share one prompt (`postPrompt`). A bell sets `distract()` on enemies with `keenEars`.
+- **Echoes** (`decoys`) never touch the player and are not counted as enemies.
+- **Fixed**: an enemy that had just appeared was not counted in the same step, so fights meant for one enemy at a time could start with two.
+
 ## Time Shift and abilities
 
 - **Time Shift**: Shadowlings exist only in the Present. Shifting to the Past makes them dormant:

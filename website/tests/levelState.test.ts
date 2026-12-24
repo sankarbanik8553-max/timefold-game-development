@@ -9,8 +9,8 @@ describe('markerState', () => {
     expect(markerState(L(1))).toBe('available');
     expect(markerState(L(6))).toBe('available');
     expect(markerState(L(8))).toBe('available');    // Crystal Canyons
-    expect(markerState(L(9))).toBe('comingSoon');   // Abandoned City
-    expect(markerState(L(11))).toBe('comingSoon');  // Abandoned City
+    expect(markerState(L(9))).toBe('available');    // Abandoned City
+    expect(markerState(L(11))).toBe('available');   // Abandoned City
     expect(markerState(L(12))).toBe('planned');     // Echo Caverns
     expect(markerState(L(50))).toBe('planned');
   });

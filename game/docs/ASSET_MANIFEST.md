@@ -125,6 +125,14 @@ they were simplified and their textures made WebP (1024 px; the fist, Stalker an
 (`src/enemies/SculptedEnemy.ts`). The procedural bodies remain as the fallback when a file cannot be loaded.
 Check Meshy's terms before commercial release.
 
+Added for Enemy Milestone 6 on 2026-12-24, **90 credits** (30 each), slimmed the same way:
+
+| File | Triangles | Preview task → texture task |
+|---|---|---|
+| `public/models/enemies/riftHound.glb` | 9,000 | `01a2a646-eba8-775b-ae45-4b34b9c9b71d` → `01a2a648-9609-76ca-a06a-4f156ec9260a` |
+| `public/models/enemies/memoryPhantom.glb` | 9,000 | `01a2a646-f73e-71dc-954e-845a1f277e87` → `01a2a648-95de-703e-8244-59c03e564887` |
+| `public/models/enemies/warden-body.glb` | 10,494 | `01a2a646-dcad-7615-b471-aa30f371919d` → `01a2a648-95f4-700c-ac18-d36cd8895ab4` |
+
 ## Star icon (2026-12-23)
 `public/ui/star.webp`: from the mission icon sheet described in `website/docs/ASSET_MANIFEST.md`.
 
@@ -137,6 +145,16 @@ Check Meshy's terms before commercial release.
 | `public/ui/chapter3-canyons.jpg` | crop of the Present picture | — |
 
 There is no new audio: the canyons use the existing music and ambience.
+
+## Chapter 4 art (ElevenLabs, 2026-12-24)
+
+| File | Generation | Credits |
+|---|---|---|
+| `public/environments/city-present.jpg` | `7H1hMLSvlnbAiz2GYjPJ` | 95 |
+| `public/environments/city-past.jpg` | `o8JrPBE2afBBrme02Mpn` (edit of the Present picture) | 216 |
+| `public/ui/chapter4-city.jpg` | crop of the Present picture | — |
+
+The street bell, steam, overload and phantom sounds are synthesised in code; nothing was recorded or generated for them.
 
 ## Combat (Enemy Milestones 1–3) — effects made in code
 

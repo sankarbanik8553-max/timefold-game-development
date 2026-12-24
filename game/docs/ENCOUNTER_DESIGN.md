@@ -34,6 +34,9 @@
 | 6 | 8 and the guardian | Vault Exit (2), The Lower Hall (3), The Road to the Spear (3) | 141 m |
 | 7 | 9 | Prism Road (3), The Glass Pass (3), The Caravan's End (3) | 160 m |
 | 8 | 10 | Loading Hall (1), Loading Dock (1), The Crystal Yard (4), The Iron Gate (4) | 165 m |
+| 9 | 11 | Something on the Trail (2), Tram Square (4), The Long Market (5) | 173 m |
+| 10 | 12 | Three of the Same (2), Foundry Row (5), The Night Shift (5) | 190 m |
+| 11 | 13 and the Warden | The Outer Yard (4), The Boiler Hall (4), The Last Guard (5) | 194 m |
 
 The road is the stretch added before each goal (`levels/road.ts`, `levels/data/roads.ts`; see LEVEL_DESIGN). Road fights give no
 reward. The first fights of each level, described below, teach its new enemy and give that level's upgrade.
@@ -135,9 +138,31 @@ with a waystone before each one. The first fight ends before the second can begi
 
 Checked by `tests/combatM4.test.ts` and `npm run smoke:advanced`.
 
+## Level 9 — The Street of Gears: *Something on the Trail* (`l9-bell-corner`, Milestone 6)
+
+Two Rift Hounds, one at a time, at a corner with a street bell. The first hint names the bell. Ringing it draws the hound away and shows
+its back. The bell is used again in Tram Square and The Long Market.
+
+## Level 10 — The Engineer's Workshop: *Three of the Same* (`l10-assembly-hall`, Milestone 6)
+
+Two Memory Phantoms, one at a time. Echo Sight, learned in Level 2, shows which of the three is real. Nyra joins right after this fight, so
+her Shock Pulse is there for the drones of Foundry Row.
+
+## Level 11 — finale: *The Warden* (`warden`, Milestone 6)
+
+- **Arena**: 18 m of flat floor with seven grates and two gold posts; the Time Spear stands inside it. A waystone stands before it.
+- **Start**: reaching the hall shows the spear, then the Warden, and the camera frames both fighters. The readout at the top
+  names it, its phase, and STRIKE, DODGE or SEALED.
+- **Losing**: falling or leaving starts the fight again from phase 1; the way back is never closed.
+- **Winning** frees the spear. Taking it ends the level and the chapter. The win is saved, so Continue does not repeat the fight.
+- The phases are described in ENEMY_BIBLE.
+
+Checked by `tests/abandonedCity.test.ts`, `tests/combatM6.test.ts` (simulated players win with the posts, with Nyra's pulse, and by
+patience alone) and `npm run smoke:city` (real key presses).
+
 ## Next encounters (planned)
 
 | Level | Idea | Needs |
 |---|---|---|
-| 9+ | Rift Hound, Memory Phantom, mixed groups of advanced enemies | Levels 9 and later |
-| Later levels | More guardians and Time Spears | The levels, and the owner's choice of which get one |
+| 12–15 | Mixed groups of the advanced enemies, the Echo Guardian (boss) | Echo Caverns, Levels 12 and later |
+| 16+ | Four elite enemies | Levels 16 and later (owner's decision, 2026-12-24) |

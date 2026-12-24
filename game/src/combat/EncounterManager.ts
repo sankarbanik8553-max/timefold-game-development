@@ -143,7 +143,7 @@ export function validateEncounter(def: EncounterDef, level: LevelDef | undefined
   if (def.reward.kind === 'ruby' && def.level < RUBY_FIRST_LEVEL) p.push(`${def.id}: Rubies only from Level ${RUBY_FIRST_LEVEL}`);
   if (def.required && def.reward.kind === 'ruby') p.push(`${def.id}: a mandatory encounter can't depend on Rubies`);
   if (def.post && (def.post.x < def.arena.minX || def.post.x > def.arena.maxX)) p.push(`${def.id}: control post outside the arena`);
-  if (def.post && !def.spawns.some((s) => getEnemy(s.enemy)?.machine)) p.push(`${def.id}: a control post needs a machine to switch off`);
+  if (def.post && !def.spawns.some((s) => (def.post!.kind === 'bell' ? getEnemy(s.enemy)?.keenEars : getEnemy(s.enemy)?.machine))) p.push(`${def.id}: a control post needs a machine to switch off, a bell something that hears it`);
   for (const s of def.spawns) {
     const cfg = getEnemy(s.enemy);
     if (!cfg) p.push(`${def.id}: enemy '${s.enemy}' is not implemented`);

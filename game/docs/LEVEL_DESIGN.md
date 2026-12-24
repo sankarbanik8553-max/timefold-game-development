@@ -2,7 +2,7 @@
 
 ## Roads (2026-12-23)
 
-Every level ends with a long road between its last puzzle and its goal, longer in each level (81 m in Level 1, 165 m in Level 8).
+Every level ends with a long road between its last puzzle and its goal, longer in each level (81 m in Level 1, 194 m in Level 11).
 `src/levels/data/roads.ts` lists the pieces; `src/levels/road.ts` cuts the level open on flat ground, moves what lies beyond
 further out and lays them. The puzzles before the cut are untouched. **Goal positions below are those before the road was laid.**
 
@@ -30,7 +30,7 @@ further out and lays them. The puzzles before the cut are untouched. **Goal posi
 | 4 | Ancient Forest | ✅ The Heartwood (Milestone 4) — chapter finale |
 | 5–6 | Sunken Ruins | ✅ The Drowned Causeway, The Stillwater Vault (Milestone 5a) — Kael recruited |
 | 7–8 | Crystal Canyons | ✅ The Prism Road, The Stillpoint — chapter finale |
-| 9–11 | Abandoned City | ⏳ |
+| 9–11 | Abandoned City | ✅ The Street of Gears, The Engineer's Workshop (Nyra recruited), The Warden's Works — chapter finale, first boss |
 | 12–13 | Echo Caverns | ⏳ |
 | 14–15 | Temporal Peaks | ⏳ |
 | 16–18 | Time Lab | ⏳ |
@@ -170,3 +170,32 @@ Optional: Echo Sight steps to the **Lamplighter's Rest** (secret, x 96.5), a Tim
 
 Optional: Echo Sight steps to the **Sealed Office** (secret, x 101.5), finds as in Level 7. Goal x 142; completing it shows
 the chapter ending (leads into Chapter 4). The loading hall (x 106–141) lies before the goal, with two fights against advanced enemies (`ENCOUNTER_DESIGN.md`).
+
+## Chapter 4 · Abandoned City — environment `abandonedCity`
+New idea: **generators that belong to an age**. Broken in the Present, whole in the Past: started there, they have been running ever since.
+A door can need several. Nyra repairs a broken one where it stands. Aaron alone can finish every level.
+
+### Level 9 · The Street of Gears (`gearStreet.ts`)
+1. **Works gate (x 17)** — start the generator (x 9) in the Past.
+2. **The canal (x 24–34)** — a tram car still crosses it. Aerin: root bridge.
+3. **The power court (x 34–66)** — two generators for one door: one on a ledge (lift), one behind rubble that did not lie there in the Past.
+4. **Bell Corner (x 84–98)** — the first Rift Hounds.
+
+Optional: Echo Sight steps to the **Watchmaker's Room**, a Time Shard, two memories, a relic, a data log.
+
+### Level 10 · The Engineer's Workshop (`workshop.ts`)
+1. **The shift clock (x 20)** — three stones in order; the Moon stone works only in the Past, the Sun stone only in the Present.
+2. **The assembly line (x 24–36)** — plates that flicker now and were whole then. Kael holds them; Aerin: root bridge.
+3. **The assembly hall (x 38–52)** — the first Memory Phantoms.
+4. **Nyra joins (x 58)**, then the workshop door (x 79) needs two generators, one on the crane ledge.
+
+Optional: Echo Sight steps to the **Drawing Room**, and finds as in Level 9.
+
+### Level 11 · The Warden's Works (`wardensWorks.ts`) — chapter finale
+1. **Coal gate (x 18)** — in the Past crates stand in the way, so where you shift matters.
+2. **The broken gantry (x 22–38)** — flickering plates, then a crane hook. Aerin: iron root.
+3. **The furnace lamp (x 38–62)** — a beam that burns only in the Past, over the coal and down.
+4. **The twin generators (x 64–74)** — one runs in the Past, one in the Present. The door needs both.
+5. **The road, then the Warden** (ENEMY_BIBLE) and the second Time Spear; taking it shows the chapter ending.
+
+Optional: Echo Sight steps to the **Foreman's Office**, and finds as in Level 9.

@@ -27,10 +27,12 @@ export type Sfx =
 export type CombatSfx = 'swing' | 'enemyHit' | 'enemyDefeat' | 'enemyWarn' | 'enemyTelegraph' | 'enemyLunge' | 'playerHurt' | 'encounterClear' | 'wispFade' | 'wispReturn' | 'thornBurst'
   | 'skillPulse' | 'skillHeavy' | 'skillVine' | 'skillField' | 'skillGuard' | 'guardStop' | 'turretShot'
   | 'crystalUp' | 'crystalBreak' | 'droneShot' | 'droneOff' | 'droneOn'
+  | 'bell' | 'phantomSplit' | 'echoPop' | 'steam' | 'overload'
   | 'guardianWake' | 'guardianSlam' | 'guardianWave' | 'guardianOpen' | 'guardianBlock' | 'guardianPhase' | 'guardianFall' | 'spearFree' | 'spearClaim';
 export const COMBAT_SFX: readonly CombatSfx[] = ['swing', 'enemyHit', 'enemyDefeat', 'enemyWarn', 'enemyTelegraph', 'enemyLunge', 'playerHurt', 'encounterClear', 'wispFade', 'wispReturn', 'thornBurst',
   'skillPulse', 'skillHeavy', 'skillVine', 'skillField', 'skillGuard', 'guardStop', 'turretShot',
   'crystalUp', 'crystalBreak', 'droneShot', 'droneOff', 'droneOn',
+  'bell', 'phantomSplit', 'echoPop', 'steam', 'overload',
   'guardianWake', 'guardianSlam', 'guardianWave', 'guardianOpen', 'guardianBlock', 'guardianPhase', 'guardianFall', 'spearFree', 'spearClaim'];
 
 export const SFX_NAMES: readonly Sfx[] = [
@@ -467,6 +469,11 @@ export class AudioSystem {
       case 'guardianFall': tone('sine', 110, 36, 1.5, 0.36); [659, 554, 440, 330].forEach((f, i) => tone('sine', f, f * 0.9, 0.6, 0.09, i * 0.2)); break;
       case 'spearFree': [523, 784, 1046, 1568].forEach((f, i) => tone('sine', f, f, 1.1, 0.12, i * 0.12)); break;
       case 'spearClaim': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone('sine', f, f * 1.003, 1.2, 0.13, i * 0.1)); tone('sine', 98, 196, 1.4, 0.2); break;
+      case 'bell': [523, 1046, 1396, 2093].forEach((f, i) => tone('sine', f, f * 0.998, 2.4 - i * 0.45, 0.16 / (i + 1))); break;
+      case 'phantomSplit': [440, 466, 494].forEach((f, i) => tone('sine', f, f * 1.8, 0.7, 0.07, i * 0.07)); break;
+      case 'echoPop': tone('sine', 900, 1700, 0.12, 0.12); tone('triangle', 450, 220, 0.2, 0.05, 0.02); break;
+      case 'steam': tone('sawtooth', 2600, 900, 0.5, 0.035); tone('sawtooth', 3100, 1300, 0.55, 0.025, 0.02); tone('sine', 90, 50, 0.4, 0.22); break;
+      case 'overload': tone('square', 120, 960, 0.3, 0.07); tone('sawtooth', 60, 40, 0.8, 0.12, 0.25); tone('sine', 1400, 300, 0.5, 0.1, 0.25); break;
       case 'crystalUp': [660, 880, 1175].forEach((f, i) => tone('triangle', f, f * 1.2, 0.3, 0.09, i * 0.05)); break;
       case 'crystalBreak': [1760, 1320, 990, 740].forEach((f, i) => tone('triangle', f, f * 0.6, 0.22, 0.09, i * 0.03)); tone('square', 200, 80, 0.12, 0.05); break;
       case 'droneShot': tone('square', 760, 190, 0.2, 0.08); tone('sine', 1200, 300, 0.25, 0.08); break;

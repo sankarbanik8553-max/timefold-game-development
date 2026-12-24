@@ -30,7 +30,7 @@ export interface EnvTheme {
   /** Loading-screen line while this world is built. */
   loadingText: string;
   /** What stands behind the play lane. */
-  scenery: 'trees' | 'colonnade' | 'crystals';
+  scenery: 'trees' | 'colonnade' | 'crystals' | 'city';
   /** Grass/reed density multiplier on walkable tops (1 = forest turf). */
   grass: number;
   /** God-ray tint. */
@@ -43,7 +43,7 @@ export interface EnvTheme {
   retheme?: (M: Materials) => void;
 }
 
-export type EnvironmentId = 'ancientForest' | 'sunkenRuins' | 'crystalCanyons';
+export type EnvironmentId = 'ancientForest' | 'sunkenRuins' | 'crystalCanyons' | 'abandonedCity';
 
 const c = (hex: number) => new THREE.Color(hex);
 
@@ -185,8 +185,56 @@ const CRYSTAL_CANYONS: EnvTheme = {
   },
 };
 
+/**
+ * Chapter 4 — Abandoned City: overgrown streets, bronze machinery, evening light. In the Past
+ * the works are busy, the stone is clean and the windows are lit.
+ */
+const ABANDONED_CITY: EnvTheme = {
+  id: 'abandonedCity',
+  looks: {
+    present: {
+      skyTop: c(0x4a5f78), skyHorizon: c(0xf0b67a), fog: c(0xb08f6c), sun: c(0xffc98a), sunIntensity: 2.7,
+      hemiSky: c(0xd6dcea), hemiGround: c(0x3c3a28), hemiIntensity: 1.1, particle: c(0xffd9a0),
+      foliage: c(0x4a6a34), foliageLight: c(0x7d9446), shaftOpacity: 0.26,
+    },
+    past: {
+      skyTop: c(0x4f86c4), skyHorizon: c(0xffe2ae), fog: c(0xdcc69c), sun: c(0xffe0a0), sunIntensity: 3.2,
+      hemiSky: c(0xfff0d4), hemiGround: c(0x6a5838), hemiIntensity: 1.25, particle: c(0xffe9b8),
+      foliage: c(0x4f8a3c), foliageLight: c(0x8fbe58), shaftOpacity: 0.3,
+    },
+  },
+  backdrop: { present: 'city-present.jpg', past: 'city-past.jpg' },
+  loadingText: 'Winding up the Abandoned City…',
+  scenery: 'city',
+  grass: 0.3, // weeds between the paving stones
+  shaftColor: 0xffdca8,
+  floorColor: 0x2a2418,
+  retheme: (M) => {
+    // Paved streets on brown stone; moss and leaves stay green.
+    bareRock(M.rock);
+    M.rockDark.map = M.rock.map;
+    copyMaps(M.grass, M.ruin);
+    copyMaps(M.grassDark, M.ruin);
+    copyMaps(M.dirt, M.rock);
+    copyMaps(M.dirtDark, M.rock);
+    M.grass.color.setHex(0xb8a98e);
+    M.grassDark.color.setHex(0x978a72);
+    M.dirt.color.setHex(0x7d6a52);
+    M.dirtDark.color.setHex(0x584a3a);
+    M.rock.color.setHex(0x8f8070);
+    M.rockDark.color.setHex(0x51473b);
+    M.ruin.color.multiply(c(0xf4e4cc));
+    M.moss.color.setHex(0x5a6236);
+    copyMaps(M.gold, M.rock); // cast metal, mottled: brushed lines looked like planks on parts this big
+    M.gold.color.setHex(0xb08a52); // old bronze: weathered, no mirror
+    M.gold.roughness = 0.68;
+    M.gold.metalness = 0.45;
+  },
+};
+
 export const THEMES: Record<EnvironmentId, EnvTheme> = {
   ancientForest: ANCIENT_FOREST,
   sunkenRuins: SUNKEN_RUINS,
   crystalCanyons: CRYSTAL_CANYONS,
+  abandonedCity: ABANDONED_CITY,
 };

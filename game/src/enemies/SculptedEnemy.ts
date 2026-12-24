@@ -9,8 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  * The procedural bodies stay as the fallback: a view shows them until its sculpt has
  * loaded, and keeps them if it cannot be loaded.
  */
-export type SculptId = 'shadowling' | 'thornCrawler' | 'echoWisp' | 'crystalStalker' | 'chronariDrone' | 'guardian-body' | 'guardian-fist';
-export const SCULPT_IDS: readonly SculptId[] = ['shadowling', 'thornCrawler', 'echoWisp', 'crystalStalker', 'chronariDrone', 'guardian-body', 'guardian-fist'];
+export type SculptId = 'shadowling' | 'thornCrawler' | 'echoWisp' | 'crystalStalker' | 'chronariDrone' | 'riftHound' | 'memoryPhantom' | 'guardian-body' | 'guardian-fist' | 'warden-body';
+export const SCULPT_IDS: readonly SculptId[] = ['shadowling', 'thornCrawler', 'echoWisp', 'crystalStalker', 'chronariDrone', 'riftHound', 'memoryPhantom', 'guardian-body', 'guardian-fist', 'warden-body'];
 
 export const enemyModelPath = (id: SculptId): string => `models/enemies/${id}.glb`;
 
@@ -45,7 +45,8 @@ export class Sculpt {
   readonly mat: THREE.MeshStandardMaterial;
   private white = new THREE.Color('#ffffff');
 
-  constructor(source: THREE.Mesh, name: string, /** How brightly its own colours shine in the dark. */ private rest = 0.35) {
+  constructor(source: THREE.Mesh, name: string, /** How brightly its own colours shine in the dark. */ private rest = 0.35, tint?: string) {
+    if (tint) this.white.set(tint);
     this.mat = (source.material as THREE.MeshStandardMaterial).clone();
     // The painted colours also light the model: eyes and crystals are bright, bodies dark.
     this.mat.emissiveMap = this.mat.map;
@@ -77,7 +78,7 @@ export class Sculpt {
 }
 
 /** Load `id` and hand a copy to `use`; does nothing if it cannot be loaded or `alive` says no. */
-export function withSculpt(id: SculptId, name: string, rest: number, alive: () => boolean, use: (s: Sculpt) => void): void {
+export function withSculpt(id: SculptId, name: string, rest: number, alive: () => boolean, use: (s: Sculpt) => void, tint?: string): void {
   if (typeof document === 'undefined') return;
-  loadSculpt(id).then((m) => { if (alive()) use(new Sculpt(m, name, rest)); }, () => undefined);
+  loadSculpt(id).then((m) => { if (alive()) use(new Sculpt(m, name, rest, tint)); }, () => undefined);
 }

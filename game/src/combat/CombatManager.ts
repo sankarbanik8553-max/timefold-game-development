@@ -46,7 +46,10 @@ export type CombatEvent =
   | { type: 'swing'; weapon: WeaponConfig; x: number; y: number; facing: 1 | -1 }
   | { type: 'warning'; enemy: string; x: number; y: number }
   | { type: 'spawned'; enemy: Enemy }
-  | { type: 'detected' | 'telegraph' | 'enemyAttack' | 'fade' | 'reappear' | 'shieldUp' | 'shieldDown' | 'enemyBlocked' | 'disabled' | 'rebooted'; enemy: Enemy }
+  | { type: 'detected' | 'telegraph' | 'enemyAttack' | 'fade' | 'reappear' | 'shieldUp' | 'shieldDown' | 'enemyBlocked' | 'disabled' | 'rebooted' | 'split' | 'distracted'; enemy: Enemy }
+  /** A strike burst a false echo. */
+  | { type: 'echoPopped'; enemy: Enemy; x: number; y: number }
+  | { type: 'bell'; x: number; y: number }
   | { type: 'skill'; skill: CombatSkill; x: number; y: number; facing: 1 | -1; range: number; missed: boolean }
   | { type: 'skillNotReady'; skill: CombatSkill }
   | { type: 'snared'; enemy: Enemy }
@@ -69,7 +72,7 @@ export interface CombatSnapshot {
   invulnerable: boolean;
   swing: string;
   swings: number;
-  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; phased: boolean; blinkTo: number | null; encounter: string; shielded: boolean; disabled: boolean; snared: boolean; slowed: boolean; hover: number }[];
+  enemies: { uid: number; id: string; state: string; x: number; y: number; hp: number; telegraph: number; dormant: boolean; phased: boolean; blinkTo: number | null; encounter: string; shielded: boolean; disabled: boolean; snared: boolean; slowed: boolean; hover: number; distracted: boolean; decoys: number[] }[];
   bolts: { x: number; y: number }[];
   posts: { id: string; x: number; ready: boolean }[];
   encounters: { id: string; state: string; remaining: number }[];
@@ -82,6 +85,7 @@ export interface CombatSnapshot {
   guardian: {
     id: string; state: string; x: number; phase: number; hp: number; maxHp: number; telegraph: number; attack: string;
     warded: boolean; wardEra: Era; waves: { x: number; era: Era }[]; spear: string; falls: number;
+    sealed: boolean; lit: number[];
   } | null;
 }
 
@@ -172,27 +176,54 @@ export class CombatManager {
   }
 
   get posts(): ControlPostDef[] {
-    return this.encounters.defs.flatMap((d) => (d.post ? [d.post] : []));
+    return [...this.encounters.defs.flatMap((d) => (d.post ? [d.post] : [])), ...(this.guardian?.def.posts ?? [])];
   }
 
   postReady(id: string): boolean {
     return (this.postCd.get(id) ?? 0) <= 0;
   }
 
-  /** The control post in reach, while its encounter has a machine out that it could switch off. */
+  /** The post in reach, while there is something out there that it works on. */
   nearPost(px: number, py: number): ControlPostDef | null {
+    const g = this.guardian;
+    if (g?.sealed) {
+      const post = g.def.posts?.find((c) => Math.abs(px - c.x) <= 1.2 && Math.abs(py - c.y) <= 2);
+      if (post) return post;
+    }
     for (const d of this.encounters.defs) {
       if (!d.post || Math.abs(px - d.post.x) > 1.2 || Math.abs(py - d.post.y) > 2) continue;
-      if (this.enemies.alive(d.id).some((e) => e.cfg.machine)) return d.post;
+      if (this.enemies.alive(d.id).some((e) => (d.post!.kind === 'bell' ? e.cfg.keenEars : e.cfg.machine))) return d.post;
     }
     return null;
   }
 
-  /** Switch off every machine of the post's encounter. Nothing happens while it recharges. */
+  /** What the prompt at a post says, and whether using it would do anything. */
+  postPrompt(post: ControlPostDef): { text: string; ready: boolean } {
+    const g = this.guardian;
+    const ready = this.postReady(post.id);
+    if (post.kind === 'bell') return { text: ready ? 'Ring the bell' : 'The bell is still humming', ready };
+    if (!ready) return { text: 'Post recharging', ready };
+    if (!g?.def.posts?.includes(post)) return { text: 'Switch the drone off', ready };
+    return g.inPostReach(post.x) ? { text: `Overload the ${g.def.name}`, ready } : { text: `Lead the ${g.def.name} closer`, ready: false };
+  }
+
+  /** Use the post in reach on everything of its encounter. Nothing happens while it recharges. */
   usePost(px: number, py: number): CombatEvent[] {
     const post = this.nearPost(px, py);
+    const g = this.guardian;
+    if (post && g?.def.posts?.includes(post)) {
+      if (!this.postPrompt(post).ready) return [];
+      const ev = g.overload();
+      if (ev.length) this.postCd.set(post.id, post.recharge);
+      return ev;
+    }
     const def = this.encounters.defs.find((d) => d.post === post);
     if (!post || !def || !this.postReady(post.id)) return [];
+    if (post.kind === 'bell') {
+      this.postCd.set(post.id, post.duration + post.recharge);
+      const heard = this.enemies.alive(def.id).filter((e) => e.distract(post.x, post.duration));
+      return [{ type: 'bell', x: post.x, y: post.y }, ...heard.map((enemy) => ({ type: 'distracted' as const, enemy }))];
+    }
     const off = this.enemies.alive(def.id).filter((e) => e.disable(post.duration * this.stats.post));
     if (off.length) this.postCd.set(post.id, post.duration * this.stats.post + post.recharge);
     return off.map((enemy) => ({ type: 'disabled', enemy }));
@@ -313,6 +344,8 @@ export class CombatManager {
       }
     }
 
+    if (hb) this.popEchoes(hb, ev);
+
     if (hb && g && !this.attack.hitThisSwing.has(GUARDIAN_UID) && overlaps(hb, g.hurtbox())) {
       const hits = g.hit(this.attack.damage, p.era, inField);
       if (hits.length) this.attack.hitThisSwing.add(GUARDIAN_UID);
@@ -339,6 +372,17 @@ export class CombatManager {
       for (const h of resolveEnemyAttacks(this.enemies.active, playerBox(p.x, p.y))) this.hurtPlayer(h.damage, h.fromX, h.enemy, p, ev);
     }
     return ev;
+  }
+
+  /** False echoes in `box` burst. They have no health and count for nothing. */
+  private popEchoes(box: Box2, ev: CombatEvent[]): void {
+    for (const e of this.enemies.active) {
+      for (const d of e.decoys) {
+        if (!overlaps(box, e.decoyBox(d))) continue;
+        e.popDecoy(d);
+        ev.push({ type: 'echoPopped', enemy: e, x: d.x, y: e.y + e.cfg.height / 2 });
+      }
+    }
   }
 
   /** One hit on an enemy, with everything that follows from it. False if it did no damage. */
@@ -397,6 +441,7 @@ export class CombatManager {
       this.strike(e, damage, p.x, ev, breaks);
       if (e.alive) also?.(e);
     }
+    this.popEchoes(box, ev);
     const g = this.guardian;
     if (g && overlaps(box, g.hurtbox())) ev.push(...g.hit(1, p.era, fieldTimeScale(inp.field, g.x, g.y + 1) < 1));
   }
@@ -415,12 +460,15 @@ export class CombatManager {
       case 'timePulse':
         this.strikeBox(around, damage, breaks, inp, ev, (e) => e.knock(e.x >= p.x ? 1 : -1, PULSE_PUSH));
         break;
-      case 'shockPulse':
+      case 'shockPulse': {
+        const g = this.guardian;
+        if (g?.sealed && overlaps(around, g.hurtbox())) ev.push(...g.overload()); // the boss is a machine too
         this.strikeBox(around, damage, breaks, inp, ev, (e) => {
           if (e.disable(k.duration)) ev.push({ type: 'disabled', enemy: e });
           else e.knock(e.x >= p.x ? 1 : -1, PULSE_PUSH / 2);
         });
         break;
+      }
       case 'timeStrike':
         this.strikeBox({ x0: Math.min(p.x - facing * 0.3, p.x + facing * range), x1: Math.max(p.x - facing * 0.3, p.x + facing * range), y0: p.y - 0.8, y1: p.y + 1 }, damage, breaks, inp, ev);
         break;
@@ -521,6 +569,7 @@ export class CombatManager {
         telegraph: +e.telegraph.toFixed(2), dormant: e.dormant, phased: e.phased,
         blinkTo: e.blinkTo === null ? null : +e.blinkTo.toFixed(2), encounter: e.encounter,
         shielded: e.shielded, disabled: e.disabled, snared: e.alive && e.snaredFor > 0, slowed: e.slowed, hover: +e.hover.toFixed(2),
+        distracted: e.distracted, decoys: e.decoys.map((d) => +d.x.toFixed(2)),
       })),
       bolts: this.bolts.live.map((b) => ({ x: +b.x.toFixed(2), y: +b.y.toFixed(2) })),
       posts: this.posts.map((c) => ({ id: c.id, x: c.x, ready: this.postReady(c.id) })),
@@ -533,6 +582,8 @@ export class CombatManager {
       guardian: this.guardian && {
         id: this.guardian.def.id, state: this.guardian.state, x: +this.guardian.x.toFixed(2), phase: this.guardian.phaseIndex,
         hp: this.guardian.hp, maxHp: this.guardian.maxHp, telegraph: +this.guardian.telegraph.toFixed(2), attack: this.guardian.attack,
+        sealed: this.guardian.sealed,
+        lit: this.guardian.attack === 'vents' && ['windup', 'strike'].includes(this.guardian.state) ? this.guardian.litVents : [],
         warded: this.guardian.warded(this.lastEra, false), wardEra: this.guardian.wardEra,
         waves: this.guardian.waves.map((w) => ({ x: +w.x.toFixed(2), era: w.era })), spear: this.guardian.spear, falls: this.guardian.falls,
       },

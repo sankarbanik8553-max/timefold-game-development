@@ -43,7 +43,7 @@ and **Aaron alone can finish every mandatory level** (companions open optional r
 
 ## Enemies & bosses (no combat in M1)
 Time Wraith (common), Chronari Drone (ranged), Fracture Beast (elite), Temporal Sentinel (heavy).
-Bosses: The Warden (ch.4), Echo Guardian (ch.5), The Collapsed Core (ch.7), The Keeper (ch.8, final).
+Bosses: The Warden (ch.4, built), Echo Guardian (ch.5), The Collapsed Core (ch.7), The Keeper (ch.8, final).
 Design rule: encounters are solved primarily with time mechanics, not reflex combat.
 
 ## Collectibles & progression

@@ -60,6 +60,8 @@ export abstract class BaseEnemyView {
   protected sculpt: Sculpt | null = null;
   protected simple: THREE.Object3D[] = [];
   private disposed = false;
+  /** How far the sculpt turns sideways (a runner shows more of its side). */
+  protected sculptYaw = SCULPT_YAW;
   private yaw = SCULPT_YAW;
   private lastFacing = 1;
   /** Bar shows once the enemy has noticed the player or taken damage. */
@@ -121,7 +123,7 @@ export abstract class BaseEnemyView {
 
     // reach strip on the ground: in front for a lunge, both sides for a burst
     // a long pounce shows all the ground it covers
-    const r = c.attack.reach + (c.behavior === 'shielder' ? c.attack.lungeSpeed * c.attack.active : 0);
+    const r = c.attack.reach + (c.behavior === 'shielder' || c.behavior === 'tracker' ? c.attack.lungeSpeed * c.attack.active : 0);
     if (c.attack.shape === 'burst') {
       this.reach.scale.x = 2 * r;
       this.reach.position.x = 0;
@@ -135,7 +137,7 @@ export abstract class BaseEnemyView {
     if (this.alert.visible) this.alert.rotation.y = t * 4;
 
     const f = e.health.fraction;
-    const showBar = this.engaged && st !== 'defeated' && !e.dormant && (!e.phased || echo > 0.3);
+    const showBar = this.engaged && st !== 'defeated' && !e.dormant && ((!e.phased && !e.decoys.length) || echo > 0.3); // a bar would give a mimic away
     this.barBg.visible = showBar;
     this.barFg.visible = showBar;
     this.barFg.scale.set(Math.max(0.001, 0.78 * f), 1, 1);
@@ -181,7 +183,7 @@ export abstract class BaseEnemyView {
     if (!turn) return;
     if (facing !== this.lastFacing) this.yaw = -this.yaw;
     this.lastFacing = facing;
-    this.yaw = still ? SCULPT_YAW : this.yaw + (SCULPT_YAW - this.yaw) * 0.18;
+    this.yaw = still ? this.sculptYaw : this.yaw + (this.sculptYaw - this.yaw) * 0.18;
     turn.rotation.y = this.yaw;
   }
 
@@ -754,6 +756,203 @@ export class ChronariDroneView extends BaseEnemyView {
   }
 }
 
+// ---------------------------------------------------------------- Rift Hound
+
+const RH_GEO = {
+  body: new THREE.CapsuleGeometry(0.24, 0.85, 4, 10).rotateZ(Math.PI / 2),
+  head: new THREE.ConeGeometry(0.17, 0.5, 6).rotateZ(-Math.PI / 2),
+  leg: new THREE.ConeGeometry(0.07, 0.62, 5).rotateX(Math.PI),
+  spike: new THREE.ConeGeometry(0.07, 0.34, 4),
+  ring: new THREE.TorusGeometry(0.2, 0.022, 6, 24),
+};
+
+/**
+ * Rift Hound: a lean running hunter with a ridge of crystal. It gallops, sinks back on its
+ * haunches before the leap, and while a bell has its attention it lowers its head and gold
+ * rings of sound spread above it.
+ */
+export class RiftHoundView extends BaseEnemyView {
+  private bodyMat: THREE.MeshStandardMaterial;
+  private ridgeMat: THREE.MeshBasicMaterial;
+  private rings: THREE.Mesh[] = [];
+  private lean = 0;
+
+  constructor(cfg: EnemyConfig) {
+    super(cfg);
+    this.sculptYaw = 1.12;
+    this.bodyMat = new THREE.MeshStandardMaterial({ color: cfg.colors.body, roughness: 0.7, flatShading: true, transparent: true });
+    this.ridgeMat = new THREE.MeshBasicMaterial({ color: this.glow, transparent: true });
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(x, y, z);
+      this.bodyGroup.add(o);
+      return o;
+    };
+    const body = add(RH_GEO.body, this.bodyMat, 0, 0.68);
+    body.name = 'rh-body';
+    body.castShadow = true;
+    add(RH_GEO.head, this.bodyMat, 0.8, 0.82);
+    for (const [x, z] of [[-0.45, 0.14], [-0.4, -0.14], [0.42, 0.14], [0.46, -0.14]]) add(RH_GEO.leg, this.bodyMat, x, 0.31, z);
+    for (const x of [-0.4, -0.15, 0.1, 0.35]) add(RH_GEO.spike, this.ridgeMat, x, 1.0);
+    this.simple = [...this.bodyGroup.children];
+    this.useSculpt('riftHound', 'rh-sculpt', this.bodyGroup, 0.6);
+    for (let i = 0; i < 2; i++) {
+      const ring = new THREE.Mesh(RH_GEO.ring, new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, depthWrite: false }));
+      ring.name = 'rh-listening';
+      ring.visible = false;
+      this.rings.push(ring);
+      this.root.add(ring);
+    }
+  }
+
+  protected animate(e: Enemy, s: AnimateState): void {
+    const { t, still, heat } = s;
+    const pace = still ? 0 : Math.min(1, Math.abs(e.vx) / 3);
+    const stride = Math.sin(t * (6 + 9 * pace));
+    const crouch = e.state === 'prepareAttack' ? e.telegraph : 0;
+    const leap = e.state === 'attack' ? 1 : 0;
+    this.lean += ((leap ? 0.2 : crouch * -0.16 + (e.distracted ? -0.14 : 0)) - this.lean) * (still ? 1 : 0.25);
+    this.bodyGroup.position.set(-e.facing * crouch * 0.22, Math.max(0, stride) * 0.12 * pace + leap * 0.25, 0);
+    this.bodyGroup.rotation.z = e.facing * (this.lean + stride * 0.075 * pace);
+    this.bodyGroup.scale.set(e.facing * (1 + leap * 0.12 - crouch * 0.06), 1 - crouch * 0.14 + (still ? 0 : Math.sin(t * 3) * 0.012), 1);
+    this.turnSculpt(e.facing, still);
+    this.sculpt?.set(s.opacity, heat, this.tele, e.distracted ? 0.5 : 1);
+    this.ridgeMat.color.copy(this.glow).lerp(this.tele, heat);
+    for (const m of [this.bodyMat, this.ridgeMat]) m.opacity = s.opacity;
+    this.rings.forEach((r, i) => {
+      r.visible = e.distracted;
+      const k = still ? 0.4 + i * 0.3 : (t * 0.8 + i * 0.5) % 1;
+      r.position.set(e.facing * 0.55, 1.55, 0.3);
+      r.scale.setScalar(0.4 + 1.3 * k);
+      (r.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
+    });
+  }
+
+  override dispose(): void {
+    super.dispose();
+    for (const m of [this.bodyMat, this.ridgeMat]) m.dispose();
+    for (const r of this.rings) (r.material as THREE.Material).dispose();
+  }
+}
+
+// ---------------------------------------------------------------- Memory Phantom
+
+const MP_GEO = {
+  robe: new THREE.ConeGeometry(0.5, 1.5, 12, 1, true).translate(0, 0.75, 0),
+  mask: new THREE.SphereGeometry(0.17, 14, 10).translate(0, 1.42, 0.12),
+};
+const VIOLET = new THREE.Color('#c48bff');
+
+/** A copy of the phantom's body with its own materials: a false echo. */
+class PhantomGhost {
+  readonly root = new THREE.Group();
+  private mats: (THREE.MeshStandardMaterial & { rest?: number })[] = [];
+
+  constructor(source: THREE.Object3D) {
+    this.root.name = 'mp-echo';
+    const copy = source.clone(true);
+    copy.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = false;
+      m.material = (m.material as THREE.MeshStandardMaterial).clone();
+      this.mats.push(m.material as THREE.MeshStandardMaterial);
+    });
+    this.root.add(copy);
+  }
+
+  /** Follow the real one's glow exactly; Echo Sight thins it out. */
+  look(opacity: number, from: THREE.MeshStandardMaterial | undefined): void {
+    for (const m of this.mats) {
+      m.transparent = true;
+      m.opacity = opacity;
+      if (!from?.emissive || !m.emissive) continue;
+      m.emissive.copy(from.emissive);
+      m.emissiveIntensity = from.emissiveIntensity;
+      m.color.copy(from.color);
+    }
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    for (const m of this.mats) m.dispose();
+  }
+}
+
+/**
+ * Memory Phantom: a floating robe with a white mask. Its echoes look and move exactly like
+ * it; only the real one has a shadow and marks the ground. Echo Sight fades the echoes and
+ * edges the real one in violet.
+ */
+export class MemoryPhantomView extends BaseEnemyView {
+  private robeMat: THREE.MeshStandardMaterial;
+  private maskMat: THREE.MeshStandardMaterial;
+  private float = new THREE.Group();
+  private ghosts: PhantomGhost[] = [];
+  private seen = 1;
+
+  constructor(cfg: EnemyConfig) {
+    super(cfg);
+    this.sculptYaw = 0.5;
+    this.robeMat = new THREE.MeshStandardMaterial({ color: '#3a4066', emissive: '#1a2048', roughness: 0.9, side: THREE.DoubleSide, transparent: true });
+    this.maskMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', emissive: '#6d7aa8', transparent: true });
+    const robe = new THREE.Mesh(MP_GEO.robe, this.robeMat);
+    robe.name = 'mp-body';
+    const mask = new THREE.Mesh(MP_GEO.mask, this.maskMat);
+    this.float.add(robe, mask);
+    this.bodyGroup.add(this.float);
+    this.simple = [robe, mask];
+    this.useSculpt('memoryPhantom', 'mp-sculpt', this.float, 0.75);
+  }
+
+  protected override onSculpt(): void {
+    for (const g of this.ghosts) g.dispose(); // copies of the simple body: build them again
+    this.ghosts = [];
+  }
+
+  protected animate(e: Enemy, s: AnimateState): void {
+    const { t, still, heat, echo } = s;
+    const goal = e.phased ? (echo > 0.3 ? 0.45 : 0) : 1;
+    this.seen += (goal - this.seen) * (still ? 1 : 0.16);
+    const opacity = s.opacity * (this.seen > 0.985 ? 1 : this.seen);
+    const pose = (o: THREE.Object3D, facing: number, phase: number) => {
+      o.position.y = this.cfg.hover! + (still ? 0 : Math.sin(t * 1.9 + phase) * 0.07) + 0.18 * e.telegraph * (e.state === 'prepareAttack' ? 1 : 0) - (e.state === 'attack' ? 0.08 : 0);
+      o.rotation.z = still ? 0 : Math.sin(t * 1.3 + phase) * 0.05 - facing * Math.min(0.12, Math.abs(e.vx) * 0.05);
+      const wide = e.state === 'attack' ? 1.14 : 1;
+      o.scale.set(facing * wide, wide, wide);
+    };
+    pose(this.bodyGroup, e.facing, 0);
+    this.turnSculpt(e.facing, still);
+    this.bodyGroup.visible = opacity > 0.02;
+    const show = echo * (e.decoys.length || e.phased ? 1 : 0); // Echo Sight marks the real one
+    if (heat > 0) this.sculpt?.set(opacity, heat, this.tele);
+    else this.sculpt?.set(opacity, 0.75 * show, VIOLET);
+    this.robeMat.emissive.set('#1a2048').lerp(this.tele, heat).lerp(VIOLET, 0.6 * show * (1 - heat));
+    for (const m of [this.robeMat, this.maskMat]) m.opacity = opacity;
+
+    while (this.ghosts.length < e.decoys.length) {
+      const g = new PhantomGhost(this.sculpt ? this.sculpt.mesh.parent! : this.float);
+      this.ghosts.push(g);
+      this.root.add(g.root);
+    }
+    this.ghosts.forEach((g, i) => {
+      const d = e.decoys[i];
+      g.root.visible = Boolean(d) && e.state !== 'defeated';
+      if (!d) return;
+      g.root.position.x = d.x - e.x;
+      pose(g.root, d.facing, 2 + i * 2);
+      g.look((0.995 - 0.82 * echo) * this.seen, heat > 0 || !show ? this.sculpt?.mat : undefined);
+    });
+  }
+
+  override dispose(): void {
+    super.dispose();
+    for (const g of this.ghosts) g.dispose();
+    this.robeMat.dispose();
+    this.maskMat.dispose();
+  }
+}
+
 /** The view for an enemy kind. */
 export function createEnemyView(cfg: EnemyConfig): BaseEnemyView {
   switch (cfg.id) {
@@ -761,6 +960,8 @@ export function createEnemyView(cfg: EnemyConfig): BaseEnemyView {
     case 'echoWisp': return new EchoWispView(cfg);
     case 'crystalStalker': return new CrystalStalkerView(cfg);
     case 'chronariDrone': return new ChronariDroneView(cfg);
+    case 'riftHound': return new RiftHoundView(cfg);
+    case 'memoryPhantom': return new MemoryPhantomView(cfg);
     default: return new ShadowlingView(cfg);
   }
 }

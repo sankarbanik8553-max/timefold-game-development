@@ -220,6 +220,33 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
   return g;
 }
 
+let gear: THREE.BufferGeometry | null = null;
+/** A spoked gear of radius 1, facing +Z. Built once and shared. */
+export function gearGeometry(): THREE.BufferGeometry {
+  if (gear) return gear;
+  const s = new THREE.Shape();
+  const teeth = 18;
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2;
+    const w = (Math.PI * 2) / teeth;
+    for (const [k, rad] of [[0, 0.86], [0.22, 0.88], [0.32, 1], [0.68, 1], [0.78, 0.88]] as const) {
+      const p = [Math.cos(a + w * k) * rad, Math.sin(a + w * k) * rad] as const;
+      if (i === 0 && k === 0) s.moveTo(...p); else s.lineTo(...p);
+    }
+  }
+  s.closePath();
+  for (let i = 0; i < 6; i++) { // openings between the spokes
+    const a0 = (i / 6) * Math.PI * 2 + 0.14, a1 = ((i + 1) / 6) * Math.PI * 2 - 0.14;
+    const h = new THREE.Path();
+    h.absarc(0, 0, 0.68, a0, a1, false);
+    h.absarc(0, 0, 0.3, a1 - 0.12, a0 + 0.12, true);
+    h.closePath();
+    s.holes.push(h);
+  }
+  gear = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.02, bevelSegments: 1, curveSegments: 5 }).translate(0, 0, -0.07);
+  return gear;
+}
+
 export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group {
   const g = new THREE.Group();
   g.position.set(d.x, d.y, d.z);
@@ -320,6 +347,63 @@ export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group
         s.rotation.set((r() - 0.5) * 0.5, r() * 3, (r() - 0.5) * 0.8);
         g.add(s);
       }
+      break;
+    }
+    case 'gear': {
+      // half sunk in the ground, leaning a little, with a second one behind it
+      const a = new THREE.Mesh(gearGeometry().clone(), M.gold);
+      a.scale.setScalar(1.7);
+      a.position.set(0, 0.75, 0);
+      a.rotation.set(-0.14, 0.2, r() * 3);
+      const b = new THREE.Mesh(gearGeometry().clone(), M.gold);
+      b.scale.setScalar(0.95);
+      b.position.set(1.7, 0.6, -0.35);
+      b.rotation.set(0.1, -0.15, r() * 3);
+      g.add(a, b);
+      if (!past) g.add(box(1.1, 0.14, 0.5, M.moss, -0.2, 0.08, 0.35));
+      break;
+    }
+    case 'machine': {
+      // a boiler on a stone plinth: rivet bands, a dial, pipes and a chimney
+      g.add(box(2.3, 0.35, 1.2, stoneM, 0, 0.17, 0));
+      const iron = M.gold;
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.9, 18), iron);
+      tank.rotation.z = Math.PI / 2;
+      tank.position.set(0, 1, 0);
+      g.add(tank);
+      for (const x of [-0.95, -0.35, 0.35, 0.95]) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 6, 22), stoneM);
+        band.rotation.y = Math.PI / 2;
+        band.position.set(x, 1, 0);
+        g.add(band);
+      }
+      const dial = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 22), iron);
+      dial.position.set(0, 1.12, 0.64);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.19, 20), past ? M.chronariGlow : M.ruinPast);
+      face.position.set(0, 1.12, 0.63);
+      g.add(dial, face);
+      const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.7, 12), iron);
+      stack.position.set(-0.6, 2.35, -0.05);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.05, 6, 16), iron);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(-0.6, 3.2, -0.05);
+      const bend = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 14, Math.PI), iron);
+      bend.position.set(0.55, 1.55, 0.05);
+      g.add(stack, rim, bend);
+      if (!past) g.add(box(0.9, 0.12, 0.9, M.moss, 0.35, 1.6, 0));
+      break;
+    }
+    case 'lampPost': {
+      g.add(box(0.5, 0.25, 0.5, stoneM, 0, 0.12, 0));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.085, 3, 10), M.gold);
+      pole.position.y = 1.7;
+      const arm = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 6, 14, Math.PI), M.gold);
+      arm.position.set(0.3, 3.2, 0);
+      const hood = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 10), M.gold);
+      hood.position.set(0.6, 3.18, 0);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), M.chronariGlow);
+      bulb.position.set(0.6, 3.02, 0);
+      g.add(pole, arm, hood, bulb);
       break;
     }
     case 'floatingRock': {

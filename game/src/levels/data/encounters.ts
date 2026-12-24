@@ -23,14 +23,19 @@ export interface EncounterSpawn {
   delay?: number;
 }
 
-/** A Chronari control post: anyone can use it to switch off the encounter's machines for a while. */
+/**
+ * Something in the arena anyone can use: a control post switches machines off for a while,
+ * a street bell draws away creatures that hunt by ear.
+ */
 export interface ControlPostDef {
   id: string;
+  /** Default: a control post. */
+  kind?: 'bell';
   x: number;
   y: number;
-  /** Seconds the machines stay off. */
+  /** Seconds the machines stay off (bell: how long it is listened to). */
   duration: number;
-  /** Seconds after they wake before it can be used again. */
+  /** Seconds after that before it can be used again. */
   recharge: number;
 }
 
@@ -270,7 +275,55 @@ export const LOADING_DOCK_DRONE: EncounterDef = {
   },
 };
 
-export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT, PRISM_ROAD_CROSSING, LOADING_HALL_STALKER, LOADING_DOCK_DRONE, ...Object.values(ROADS).flatMap(roadEncounters)];
+/**
+ * Level 9 · past the court door: the first Rift Hounds, one after the other. They turn with the
+ * player and leap far; the street bell in the middle draws them away.
+ */
+export const GEAR_STREET_HOUNDS: EncounterDef = {
+  id: 'l9-bell-corner',
+  level: 9,
+  levelId: 'ch4-gear-street',
+  name: 'Something on the Trail',
+  trigger: { x: 87.5, y: 2.5, w: 3, h: 6 },
+  arena: { minX: 84, maxX: 98, groundY: 0 },
+  spawns: [{ enemy: 'riftHound', x: 95, y: 0, delay: 0.4 }, { enemy: 'riftHound', x: 95, y: 0, delay: 1.5 }],
+  maxActive: 1,
+  difficulty: 'standard',
+  required: true,
+  objective: 'Defeat the Rift Hounds',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 3,
+  post: { id: 'corner-bell', kind: 'bell', x: 91.5, y: 0, duration: 5, recharge: 6 },
+  hint: {
+    keyboard: 'It turns with you, then leaps. Step back late. Ring the bell (E): it runs to the sound. Strike it there.',
+    touch: 'It turns with you, then leaps. Step back late. Ring the bell: it runs to the sound. Strike it there.',
+  },
+};
+
+/** Level 10 · the assembly hall: two Memory Phantoms, one at a time, each among its own echoes. */
+export const WORKSHOP_PHANTOMS: EncounterDef = {
+  id: 'l10-assembly-hall',
+  level: 10,
+  levelId: 'ch4-workshop',
+  name: 'Three of the Same',
+  trigger: { x: 41.5, y: 2.5, w: 3, h: 6 },
+  arena: { minX: 38, maxX: 52, groundY: 0 },
+  spawns: [{ enemy: 'memoryPhantom', x: 48, y: 0, delay: 0.4 }, { enemy: 'memoryPhantom', x: 48, y: 0, delay: 1.5 }],
+  maxActive: 1,
+  difficulty: 'standard',
+  required: true,
+  objective: 'Find the real one',
+  completion: 'defeatAll',
+  reward: { kind: 'none' },
+  leaveDistance: 3,
+  hint: {
+    keyboard: 'Only one of them is real: it casts a shadow. Echo Sight (Q) shows which. The echoes can\'t hurt you.',
+    touch: 'Only one of them is real: it casts a shadow. Echo Sight shows which. The echoes can\'t hurt you.',
+  },
+};
+
+export const ENCOUNTERS: readonly EncounterDef[] = [THORNWOOD_ROOT_YARD, HEARTWOOD_FOREST_EDGE, CAUSEWAY_COURT, VAULT_EXIT, PRISM_ROAD_CROSSING, LOADING_HALL_STALKER, LOADING_DOCK_DRONE, GEAR_STREET_HOUNDS, WORKSHOP_PHANTOMS, ...Object.values(ROADS).flatMap(roadEncounters)];
 
 export const encounterUpgrade = (e: EncounterDef): UpgradeId | null => (e.reward.kind === 'upgrade' ? e.reward.upgrade : null);
 

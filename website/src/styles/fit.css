@@ -54,7 +54,14 @@
   /* missions */
   .app .missions-page { display: grid; grid-template-columns: clamp(220px, 27%, 340px) minmax(0, 1fr); gap: 14px; align-items: start; }
   .app .ms-how { grid-template-columns: minmax(0, 1fr); }
-  .app .ms-list { height: 100%; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 118px); }
+  .app .ms-list { height: 100%; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 118px); }
+  .app .ms-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px; grid-template-rows: auto auto; align-content: center; gap: 4px 10px; position: relative; }
+  .app .ms-n, .app .ms-go { grid-row: 1 / 3; align-self: center; }
+  .app .ms-n { grid-column: 1; } .app .ms-go { grid-column: 3; }
+  .app .ms-name { grid-column: 2; grid-row: 1; } .app .ms-stars { grid-column: 2; grid-row: 2; justify-self: start; }
+  .app .ms-name strong { white-space: normal; line-height: 1.15; }
+  .app .ms-stars .art-icon { width: 24px; height: 24px; }
+  .app button.ms-go::after { content: ''; position: absolute; inset: 0; } /* the whole card can be tapped */
   .missions-page > .note { grid-column: 1 / -1; grid-row: 1; margin: 0; }
 
   /* profile */
@@ -148,16 +155,14 @@
   .app .ms-how strong { font-size: 13px; }
   .app .ms-how small, .app .ms-name small { font-size: 11px; line-height: 1.25; }
   .app .ms-list { gap: 6px; grid-template-rows: repeat(4, minmax(0, 1fr)); }
-  .app .ms-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 40px; grid-template-rows: auto auto; align-content: center; padding: 2px 6px 2px 8px; gap: 2px 8px; }
-  .app .ms-n, .app .ms-go { grid-row: 1 / 3; align-self: center; }
-  .app .ms-n { grid-column: 1; }
-  .app .ms-go { grid-column: 3; }
-  .app .ms-name { grid-column: 2; grid-row: 1; }
-  .app .ms-stars { grid-column: 2; grid-row: 2; }
+  .app .ms-list li { min-height: 0; grid-template-columns: 16px minmax(0, 1fr) 30px; padding: 2px 6px 2px 8px; gap: 1px 6px; }
+  .app .ms-name { grid-column: 2 / 4; } .app .ms-go { grid-row: 2; }
   .app .ms-n { width: 16px; font-size: 16px; }
+  .app .ms-list .locked .ms-name small { display: none; }
   .app .ms-name strong { font-size: 12.5px; line-height: 1.15; white-space: normal; }
   .app .ms-stars .art-icon { width: 17px; height: 17px; }
-  .app .ms-go { width: 40px; height: 40px; }
+  .app .ms-stars { align-self: center; }
+  .app .ms-go { width: 28px; height: 28px; }
 
   .app .pf-grid { gap: 8px; grid-template-columns: minmax(150px, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr); align-items: stretch; }
   .app .pf-grid .set-group { padding: 8px 10px; }
@@ -235,7 +240,8 @@
 /* The narrowest phones, held sideways */
 @media (orientation: landscape) and (max-height: 620px) and (max-width: 760px) {
   .app .region-list .rl-name { font-size: 11px; line-height: 1.05; white-space: normal; }
-  .app .missions-page { grid-template-columns: 185px minmax(0, 1fr); }
+  .app .missions-page { grid-template-columns: 170px minmax(0, 1fr); }
+  .app .ms-name strong { font-size: 11.5px; } .app .ms-list li { padding: 1px 5px; } .app .ms-go { width: 24px; height: 24px; }
   .app .ms-list .locked .ms-name small { display: none; }
   .app .map-page .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .app .cc-num .emblem { width: 28px !important; height: 28px !important; }

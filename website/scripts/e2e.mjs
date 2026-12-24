@@ -177,12 +177,12 @@ try {
   check('exactly 50 level markers', (await page.$$('[data-level]')).length === 50);
   const states = await page.$$eval('[data-level]', (els) => els.map((e) => [Number(e.dataset.level), e.dataset.state]));
   const byState = (s) => states.filter(([, st]) => st === s).map(([n]) => n);
-  check('new player: Level 1 is current, built Levels 2–8 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
-    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6, 7, 8]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
-  check('Levels 9–11 coming soon', JSON.stringify(byState('comingSoon')) === JSON.stringify([9, 10, 11]));
+  check('new player: Level 1 is current, built Levels 2–11 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
+    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
+  check('No level is marked coming soon: 1–11 are built, the rest planned', byState('comingSoon').length === 0);
   check('Levels 12–50 planned', byState('planned').length === 39 && byState('planned')[0] === 12);
   check('nothing completed without a saved game', byState('completed').length === 0);
-  check('journey overview shows 8/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('8'));
+  check('journey overview shows 11/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('11'));
   check('world intro panel shown', !!(await page.$('[data-panel="world"]')));
 
   // Region selection
@@ -454,17 +454,17 @@ try {
   await page.reload();
   await page.waitForSelector('.pf-badges li.got');
   const pf = await page.textContent('.profile-page');
-  check('profile shows the real save', /3 of 8/.test(pf) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
+  check('profile shows the real save', /3 of 11/.test(pf) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
   await page.waitForFunction(() => document.getElementById('boot').hidden);
   await page.screenshot({ path: `${SHOTS}/19-profile.png` });
-  check('profile shows the rank and stars', /Trailfinder/.test(await page.textContent('[data-testid="pf-rank"]')) && /4 of 24/.test(pf), pf.slice(0, 200));
+  check('profile shows the rank and stars', /Trailfinder/.test(await page.textContent('[data-testid="pf-rank"]')) && /4 of 33/.test(pf), pf.slice(0, 200));
 
   // Missions: stars, best times and rank from the same save
   await page.goto(`${BASE}#/`);
   await page.click('[data-testid="lobby-missions"]');
   await page.waitForSelector('.missions-page');
   const row = (n) => page.locator(`[data-mission-level="${n}"]`);
-  check('missions: rank and stars from the real save', (await page.textContent('[data-testid="ms-rank"]')) === 'Trailfinder' && /4 of 24 stars · 6 more for Timekeeper/.test(await page.textContent('[data-testid="ms-stars"]')));
+  check('missions: rank and stars from the real save', (await page.textContent('[data-testid="ms-rank"]')) === 'Trailfinder' && /4 of 33 stars · 6 more for Timekeeper/.test(await page.textContent('[data-testid="ms-stars"]')));
   check('missions: Level 1 shows three stars and its time', await row(1).locator('.ms-stars .got').count() === 3 && /Past Self 1:23\.4/.test(await row(1).innerText()), await row(1).innerText());
   check('missions: a level without a run says so; a locked one cannot be started', /No Past Self yet/.test(await row(3).innerText()) && /Complete Level 4 first/.test(await row(5).innerText()) && await row(5).locator('button').count() === 0);
   await page.screenshot({ path: `${SHOTS}/21-missions.png` });

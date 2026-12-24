@@ -311,3 +311,10 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
 - The effects (`src/characters/PowerFx.ts`) are the lobby's, byte for byte; a unit test compares the two files. In play they have no light of their own and fewer sparks, to stay light on phones; reduced motion turns them off.
 - On a see-through canvas ordinary added light turned into dark specks over the painted background. The effects now leave the canvas's transparency alone.
 - The dark hero needs the opposite of light: smoke and a shade behind her take light away, with purple only at the edges.
+
+## 2026-12-24: Enemy Milestone 6, the Abandoned City and the Warden
+- Elite enemies belong to Levels 16 and later, so the owner chose Chapter 4 (Levels 9–11) and its boss first.
+- The Warden reuses the guardian's state machine: vents, posts and a sealed phase are data in `GuardianConfig.ts`.
+- `EnemySpawner` did not count an enemy in the step it appeared, so "one at a time" fights got two. Found by the Memory Phantom tests; it had been there since Level 8.
+- The Warden's model went over the phone budget; it was slimmed again instead of raising the limit.
+- Steam as plain cylinders looked like white boxes; it is now three soft sheets with moving noise. Brushed-metal lines looked like planks on gears two metres wide; the city's bronze is mottled.

@@ -66,21 +66,21 @@ describe('Enemy registry and progression', () => {
     expect(new Set(Object.values(ENEMIES).map((c) => c.behavior)).size).toBe(Object.keys(ENEMIES).length);
   });
 
-  it('the advanced enemies not built yet are reserved for Level 9+ and cannot spawn', () => {
-    expect(PLANNED_ENEMIES.map((p) => p.name)).toEqual(['Rift Hound', 'Memory Phantom']);
-    expect(PLANNED_ENEMIES.every((p) => p.tier === 'advanced' && p.firstLevel === 9)).toBe(true);
+  it('the elite enemies are not built yet: reserved for Level 16+ and cannot spawn', () => {
+    expect(PLANNED_ENEMIES.map((p) => p.name)).toEqual(['Fracture Beast', 'Temporal Sentinel', 'Void Stalker', 'Chrono Warden']);
+    expect(PLANNED_ENEMIES.every((p) => p.tier === 'elite' && p.firstLevel === 16)).toBe(true);
     for (const p of PLANNED_ENEMIES) expect(getEnemy(p.id)).toBeUndefined();
     const m = new EnemyManager(FLAT);
-    expect(m.spawn('riftHound', 5, 0, { minX: 0, maxX: 10 }, 1)).toBeNull();
+    expect(m.spawn('fractureBeast', 5, 0, { minX: 0, maxX: 10 }, 1)).toBeNull();
   });
 
   it('every attack telegraph is at least the fairness floor', () => {
     for (const c of Object.values(ENEMIES)) expect(c.attack.telegraph).toBeGreaterThanOrEqual(MIN_TELEGRAPH);
   });
 
-  it('bosses are reserved for Chapters 4, 5, 7 and 8 and none is built', () => {
+  it('bosses belong to Chapters 4, 5, 7 and 8; only the Warden is built', () => {
     expect(BOSSES.map((b) => [b.name, b.chapter])).toEqual([['Warden', 4], ['Echo Guardian', 5], ['Collapsed Core', 7], ['The Keeper', 8]]);
-    expect(BOSSES.every((b) => !b.implemented)).toBe(true);
+    expect(BOSSES.filter((b) => b.implemented).map((b) => b.name)).toEqual(['Warden']);
   });
 });
 
@@ -374,8 +374,8 @@ describe('Encounters', () => {
     const problems = validateEncounter(bad, lvl1).join(' | ');
     expect(problems).toContain('Levels 1–2 have no enemies');
     expect(problems).toContain(`Rubies only from Level ${RUBY_FIRST_LEVEL}`);
-    const planned: EncounterDef = { ...THORNWOOD_ROOT_YARD, spawns: [{ enemy: 'riftHound', x: 70, y: 0 }] };
-    expect(validateEncounter(planned, THORNWOOD).join()).toContain("'riftHound' is not implemented");
+    const planned: EncounterDef = { ...THORNWOOD_ROOT_YARD, spawns: [{ enemy: 'fractureBeast', x: 70, y: 0 }] };
+    expect(validateEncounter(planned, THORNWOOD).join()).toContain("'fractureBeast' is not implemented");
     // an enemy too early for the level is refused too
     const early: EncounterDef = { ...THORNWOOD_ROOT_YARD, spawns: [{ enemy: 'echoWisp', x: 70, y: 0 }] };
     expect(validateEncounter(early, THORNWOOD).length).toBeGreaterThan(0);

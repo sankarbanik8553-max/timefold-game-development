@@ -44,9 +44,11 @@ export interface EnemyAttackConfig {
  *  - guard: holds a short stretch of path around where it appeared (Thorn Crawler),
  *  - phaser: floats, fades out of time and reappears nearby (Echo Wisp),
  *  - shielder: grows a crystal shell that turns strikes aside until it pounces (Crystal Stalker),
- *  - gunner: hovers out of reach, keeps its distance and fires (Chronari Drone).
+ *  - gunner: hovers out of reach, keeps its distance and fires (Chronari Drone),
+ *  - tracker: fast, and keeps turning towards the player until late in its wind-up (Rift Hound),
+ *  - mimic: hides among false echoes of itself (Memory Phantom).
  */
-export type EnemyBehavior = 'lunger' | 'guard' | 'phaser' | 'shielder' | 'gunner';
+export type EnemyBehavior = 'lunger' | 'guard' | 'phaser' | 'shielder' | 'gunner' | 'tracker' | 'mimic';
 
 export interface ShieldConfig {
   /** Longest the shell stands; its own attack breaks it earlier. */
@@ -66,6 +68,17 @@ export interface PhaseConfig {
   duration: number;
   /** How far from the player it reappears. */
   hop: number;
+}
+
+export interface EchoesConfig {
+  /** Seconds of chasing between two splits. */
+  every: number;
+  /** How long it is gone before it returns among its echoes. */
+  fade: number;
+  /** Where the bodies return, measured from the player. The real one takes one of them. */
+  spots: readonly number[];
+  /** How long the false echoes last. */
+  last: number;
 }
 
 export interface EnemyConfig {
@@ -107,6 +120,11 @@ export interface EnemyConfig {
   hover?: number;
   phase?: PhaseConfig;
   shield?: ShieldConfig;
+  echoes?: EchoesConfig;
+  /** tracker: turns with the player until this many seconds before the attack. */
+  turnLock?: number;
+  /** A ringing street bell draws it away. */
+  keenEars?: boolean;
   /** gunner: the distance it tries to keep from the player. */
   keepAway?: number;
   /** A machine: a control post can switch it off for a while. */
@@ -290,4 +308,73 @@ export const CHRONARI_DRONE: EnemyConfig = {
   machine: true,
   presence: 'both',
   colors: { body: '#1d2b4a', glow: '#7ee8ff', telegraph: '#ff4fd8' },
+};
+
+/**
+ * Rift Hound — Level 9, Abandoned City. A lean hunter that runs down a trail. It turns
+ * with the player until just before it leaps, so running past it is not enough: step back
+ * once the leap is set. Its ears are its weakness: a street bell draws it away.
+ */
+export const RIFT_HOUND: EnemyConfig = {
+  id: 'riftHound',
+  behavior: 'tracker',
+  name: 'Rift Hound',
+  tier: 'advanced',
+  status: 'implemented',
+  firstLevel: 9,
+  description: 'A fast hunter that follows wherever you go and leaps far. It turns with you until just before the leap. A ringing street bell draws it away, and it does not look back while it listens.',
+  health: 4,
+  halfWidth: 0.7,
+  height: 1.05,
+  patrolSpeed: 1.6,
+  chaseSpeed: 3.7,
+  detectRange: 10,
+  detectHeight: 4,
+  detectTime: 0.4,
+  loseRange: 18,
+  loseTime: 4,
+  attackRange: 2.8,
+  attack: { shape: 'lunge', reach: 1.25, damage: 1, telegraph: 0.85, active: 0.3, lungeSpeed: 8.5, recover: 0.95, cooldown: 1.6 },
+  turnLock: 0.4,
+  keenEars: true,
+  staggerTime: 0.3,
+  knockback: 3.5,
+  defeatTime: 0.8,
+  presence: 'both',
+  colors: { body: '#191c33', glow: '#7ee8ff', telegraph: '#ff4fd8' },
+};
+
+/**
+ * Memory Phantom — Level 10, Abandoned City. A robe that remembers being a person. It
+ * steps out of time and comes back among false echoes of itself. The echoes can't hurt:
+ * only the real one casts a shadow and marks the ground before it strikes. Echo Sight
+ * shows it at once; striking an echo makes it burst.
+ */
+export const MEMORY_PHANTOM: EnemyConfig = {
+  id: 'memoryPhantom',
+  behavior: 'mimic',
+  name: 'Memory Phantom',
+  tier: 'advanced',
+  status: 'implemented',
+  firstLevel: 10,
+  description: 'Returns among false echoes of itself. The echoes cannot hurt you: only the real one casts a shadow and marks the ground before it strikes. Echo Sight shows which one is real; hitting it ends the trick.',
+  health: 5,
+  halfWidth: 0.45,
+  height: 1.75,
+  patrolSpeed: 0.8,
+  chaseSpeed: 2.3,
+  detectRange: 9,
+  detectHeight: 3,
+  detectTime: 0.5,
+  loseRange: 13,
+  loseTime: 2,
+  attackRange: 1.6,
+  attack: { shape: 'burst', reach: 1.55, damage: 1, telegraph: 0.9, active: 0.22, lungeSpeed: 0, recover: 1, cooldown: 1.7 },
+  staggerTime: 0.35,
+  knockback: 3,
+  defeatTime: 1,
+  hover: 0.12,
+  echoes: { every: 5, fade: 0.8, spots: [-3.6, 3.6, 5.8, -5.8], last: 7 },
+  presence: 'both',
+  colors: { body: '#23273f', glow: '#a9b8ff', telegraph: '#ff4fd8' },
 };

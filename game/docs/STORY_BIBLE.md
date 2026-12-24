@@ -76,3 +76,13 @@ stand here long ago?") to the Time Shrine. Story flag `proto-forest-gate-solved`
   were for, but does not name who ordered them.
 - **Chapter ending** — the laboratory's last record is a map: every wagon of crystal went to a city of machines in the east,
   where the parts of the Chrono Engine were made. Leads into Chapter 4, Abandoned City. All text is original.
+
+## Chapter 4 narrative content (Abandoned City, Levels 9–11)
+- **L9 The Street of Gears** — the city where the four thousand parts of the Chrono Engine were made. Nobody has lived here since the
+  Fracture, yet the road has been swept, every night, by something heavy.
+- **L10 The Engineer's Workshop** — **Nyra**, the Engineer, still repairs machines nobody needs. She joins the party.
+- **L11 The Warden's Works** — the guard of the assembly hall was told to let nothing through until its maker came back. It is not evil,
+  only faithful. "Your shift is over," says Nyra.
+- A data log mentions a visit by "the one who ordered the Engine", without a name.
+- **Chapter ending** — the Engine is gone: forty wagons took it east, into caverns where every sound comes back changed. Leads into
+  Chapter 5, Echo Caverns. All text is original.

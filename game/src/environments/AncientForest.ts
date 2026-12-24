@@ -3,7 +3,7 @@ import { Backdrop } from './Backdrop';
 import type { GraphicsPreset } from '../config/graphics';
 import type { LevelDef } from '../levels/LevelData';
 import { makeMaterials, radialTexture, shaftTexture, type Materials } from './materials';
-import { rng } from './props';
+import { gearGeometry, rng } from './props';
 import { applySurfaceDetail, canopyGeometry, trunkGeometry } from './realism';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { THEMES, type EnvTheme, type EraLook } from './themes';
@@ -46,6 +46,9 @@ export class AncientForest {
   private water?: THREE.Mesh;
   private waterMat?: THREE.MeshStandardMaterial;
   private waterNormal?: THREE.Texture;
+  /** Abandoned City: lit windows (Past only) and the great gears, which turn in the Past. */
+  private windowMat?: THREE.MeshBasicMaterial;
+  private bigGears: THREE.Mesh[] = [];
 
   constructor(private scene: THREE.Scene, level: LevelDef, preset: GraphicsPreset) {
     this.theme = THEMES[level.environment] ?? THEMES.ancientForest;
@@ -137,6 +140,7 @@ export class AncientForest {
     const maxX = level.bounds.maxX + 30;
     if (this.theme.scenery === 'trees') this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
     else if (this.theme.scenery === 'crystals') this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
+    else if (this.theme.scenery === 'city') this.buildCity(minX, maxX, preset.foliageDensity);
     else this.buildColonnade(minX, maxX, preset.foliageDensity);
     // With the painted backdrop (browser only) the distant forest is in the painting; the 3D mid and
     // far tree layers only fogged into flat grey slabs in front of it.
@@ -460,6 +464,74 @@ export class AncientForest {
     add(lists.rock, new THREE.DodecahedronGeometry(1, 0), this.M.rock);
   }
 
+  /**
+   * Abandoned City: a row of ruined house fronts behind the street, built from one storey
+   * module (so the stone is never stretched), with great bronze gears between them.
+   */
+  private buildCity(minX: number, maxX: number, density: number) {
+    const r = rng(47);
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(w, d) * 0.4, uv.getY(i) * h * 0.4);
+      return g;
+    };
+    // one storey, 5 wide and 3.2 high: piers and lintels around two deep windows
+    const storey = mergeGeometries([
+      box(5, 3.2, 1.6, 0, 1.6, -1.1),
+      ...[-2.2, 0, 2.2].map((x) => box(0.7, 3.2, 0.7, x, 1.6, 0)),
+      box(5.3, 0.4, 0.95, 0, 0.2, 0), box(5.1, 0.45, 0.8, 0, 2.95, 0),
+    ])!;
+    const cornice = mergeGeometries([box(5.7, 0.35, 2.6, 0, 0.17, -0.6), box(5.2, 0.3, 2.3, 0, 0.5, -0.6)])!;
+    const panes = mergeGeometries([-1.1, 1.1].map((x) => new THREE.PlaneGeometry(1.35, 1.9).translate(x, 1.55, -0.28)))!;
+    const lists = { storey: [] as THREE.Matrix4[], roof: [] as THREE.Matrix4[], panes: [] as THREE.Matrix4[], ivy: [] as THREE.Matrix4[] };
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const put = (list: THREE.Matrix4[], x: number, y: number, z: number, s = 1) => list.push(m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)).clone());
+    for (let x = minX; x < maxX; x += (6.2 + r() * 4.5) / Math.max(0.6, density)) {
+      const z = -8 - r() * 4;
+      const floors = 1 + Math.floor(r() * 3.2);
+      const broken = r() < 0.4;
+      q.identity();
+      for (let f = 0; f < floors; f++) {
+        put(lists.storey, x, f * 3.2 - 1.2, z);
+        put(lists.panes, x, f * 3.2 - 1.2, z);
+      }
+      if (!broken) put(lists.roof, x, floors * 3.2 - 1.2, z);
+      // ivy: small clumps hanging down the wall in strands
+      for (let strand = 0; strand < 3; strand++) {
+        const sx = x + (r() - 0.5) * 5;
+        const len = 2 + Math.floor(r() * 4);
+        for (let n = 0; n < len; n++) {
+          q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
+          put(lists.ivy, sx + (r() - 0.5) * 0.5, floors * 3.2 - 1 - n * 0.55, z + 0.32, 0.62 - n * 0.07 + r() * 0.15);
+        }
+      }
+      if (r() < 0.42) {
+        const s = 2.2 + r() * 1.8;
+        const g = new THREE.Mesh(gearGeometry(), this.M.gold);
+        g.position.set(x + 4.2, s * 0.55 - 0.4, z + 1.9);
+        g.rotation.z = r() * 3;
+        g.scale.setScalar(s);
+        g.userData.dir = this.bigGears.length % 2 ? 1 : -1;
+        this.bigGears.push(g);
+        this.group.add(g);
+      }
+    }
+    this.windowMat = new THREE.MeshBasicMaterial({ color: 0x15181c });
+    const add = (list: THREE.Matrix4[], geo: THREE.BufferGeometry, mat: THREE.Material) => {
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+      im.count = list.length;
+      list.forEach((mm, i) => im.setMatrixAt(i, mm));
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = false;
+      this.group.add(im);
+    };
+    add(lists.storey, storey, this.M.ruin);
+    add(lists.roof, cornice, this.M.ruin);
+    add(lists.panes, panes, this.windowMat);
+    add(lists.ivy, canopyGeometry(Math.min(1, this.canopyDetail), 5), this.canopyMat);
+  }
+
   /** Drowned Chronari colonnade behind the play lane (Sunken Ruins), instanced. */
   private buildColonnade(minX: number, maxX: number, density: number) {
     const r = rng(23);
@@ -612,6 +684,7 @@ export class AncientForest {
       this.water.position.y = w.present + (w.past - w.present) * t;
       this.waterMat.color.copy(w.color.present).lerp(w.color.past, t);
     }
+    this.windowMat?.color.setHex(0x15181c).lerp(this.tmpColor.setHex(0xffc56e), t);
     this.backdrop?.setEraBlend(t);
     this.backdrop?.setMistColor(this.fog.color);
     if (this.envMaps) {
@@ -629,6 +702,7 @@ export class AncientForest {
     this.sun.target.position.set(focus.x, focus.y, 0);
 
     this.grassTime.value = time;
+    if (this.eraBlend > 0.01) for (const g of this.bigGears) g.rotation.z += g.userData.dir * 0.004 * this.eraBlend; // the works run in the Past
     if (this.waterNormal) this.waterNormal.offset.set(time * 0.012, time * 0.02);
     this.skyMat.uniforms.time.value = time;
     if (this.shaftMat) {

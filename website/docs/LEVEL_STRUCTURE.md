@@ -6,8 +6,8 @@ Approved allocation — **do not change without approval**. Enforced by `tests/d
 |---|---|---|---|---|
 | 1 | Ancient Forest | 1–4 | 4 | Developed |
 | 2 | Sunken Ruins | 5–6 | 2 | Developed |
-| 3 | Crystal Canyons | 7–8 | 2 | Coming soon |
-| 4 | Abandoned City | 9–11 | 3 | Coming soon |
+| 3 | Crystal Canyons | 7–8 | 2 | Developed |
+| 4 | Abandoned City | 9–11 | 3 | Developed |
 | 5 | Echo Caverns | 12–19 | 8 | Planned |
 | 6 | Temporal Peaks | 20–27 | 8 | Planned |
 | 7 | Time Lab | 28–38 | 11 | Planned |
@@ -24,10 +24,13 @@ Approved allocation — **do not change without approval**. Enforced by `tests/d
 | 4 | The Heartwood | Ancient Forest | Chapter 1 ending |
 | 5 | The Drowned Causeway | Sunken Ruins | |
 | 6 | The Stillwater Vault | Sunken Ruins | Kael joins; chapter ending |
+| 7 | The Prism Road | Crystal Canyons | Light beams |
+| 8 | The Stillpoint | Crystal Canyons | Chapter ending |
+| 9 | The Street of Gears | Abandoned City | Generators in two ages |
+| 10 | The Engineer's Workshop | Abandoned City | Nyra joins |
+| 11 | The Warden's Works | Abandoned City | First boss; chapter ending |
 
-**Decision to confirm:** the brief listed Levels 1–4 as developed. Levels 5–6 were finished in the
-game (Milestone 5a) before this site was started, so the site marks 1–6 as developed. Changing that
-is one line in `src/data/levels.ts` and `regions.ts`.
+The site marks a level as developed once the game has it: now 1–11. The allocation of levels to regions is unchanged.
 
 **Scope difference to confirm:** the game's own design document (master prompt v3.0) plans 20 levels;
 this site follows the website brief's 50. The two will need reconciling before Milestone 5 (connect to the game).

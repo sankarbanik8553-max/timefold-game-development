@@ -21,6 +21,7 @@
     "smoke:guardian": "node scripts/guardian-test.mjs",
     "smoke:canyons": "node scripts/canyons-test.mjs",
     "smoke:advanced": "node scripts/advanced-test.mjs",
+    "smoke:city": "node scripts/city-test.mjs",
     "smoke:skills": "node scripts/skills-test.mjs",
     "smoke:pastself": "node scripts/pastself-test.mjs",
     "smoke:screens": "node scripts/screens-test.mjs",

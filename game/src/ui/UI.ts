@@ -26,7 +26,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): 
  */
 const uiArt = (file: string): string => new URL(`ui/${file}`, document.baseURI).href;
 /** Painted banner per chapter; chapters without art fall back to the plain card. */
-const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg', 3: 'chapter3-canyons.jpg' };
+const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg', 3: 'chapter3-canyons.jpg', 4: 'chapter4-city.jpg' };
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -613,6 +613,7 @@ export class UI {
         <h2>${title}</h2>
         <p class="complete-name">${esc(sub)}</p>
         ${extra.chapter ? `<p class="muted complete-chapter">Chapter · ${esc(extra.chapter)}</p>` : ''}
+        <div class="complete-cols"><div>
         ${starHtml}
         <div class="stats">
           <div><b>${mm}:${ss}</b><span>Time</span></div>
@@ -621,10 +622,12 @@ export class UI {
           ${extra.switches !== undefined ? `<div><b>${extra.switches}</b><span>Switches</span></div>` : ''}
         </div>
         <div class="stats finds">${findHtml}</div>
+        </div><div class="complete-words">
         ${ending ? `<div class="chapter-ending"><div class="lore-kind">${esc(ending.title)}</div><p>${esc(ending.text)}</p></div>` : ''}
         <p class="muted">${extra.preview
           ? 'Trials complete. Aerin, Kael and Nyra return to their own times — in the story they join in Levels 3, 6 and 10.'
           : esc(extra.outro ?? (extra.onNext ? 'The way ahead is open.' : 'The next chapter is still being built — your progress is saved.'))}</p>
+        </div></div>
         <div class="complete-actions">
           ${extra.onNext ? `<button class="btn btn-primary" data-x="next">${esc(extra.nextLabel ?? 'Next Level')}</button>` : ''}
           ${extra.onAgain ? '<button class="btn" data-x="again" aria-label="Race your Past Self">Race<span class="long"> your Past Self</span></button>' : ''}

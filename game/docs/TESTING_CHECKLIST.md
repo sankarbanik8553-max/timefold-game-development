@@ -4,7 +4,21 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-24, stances, signature moves and power effects (all executed here)
+## Latest full run — 2026-12-24, Enemy Milestone 6: Abandoned City and the Warden (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 486 / 486. New: `abandonedCity.test.ts` (every level crossed with the real physics), `combatM6.test.ts` (hound, phantom, Warden) |
+| `smoke:city` 23 (new) | ✅ Levels 9–11 with real key presses, the Warden's four phases, the chapter ending, a phone |
+| smoke 42 · skills 37 · combat 30 · touch 27 · campaign 27 · loading 25 · canyons 24 · advanced 22 · guardian 16 · screens 16 · pastself 15 · sculpted 15 | ✅ all passed; skills and campaign needed a second run alone |
+| combat2 14 | ✅ alone; one check failed beside another suite (as before) |
+| trials 27 | ✅ 27/27 on the third run. Two earlier runs failed on walks with a fixed number of seconds. The commit before this milestone passed 27/27 on the same machine; the frame rate is the same or better |
+| Website | ✅ 72 / 72 unit, 147 / 147 end-to-end |
+| Frame rate against older levels (software rendering, only for comparison) | Levels 9–11: 3.0–3.4; Levels 1, 4, 6, 8: 3.2–4.0 |
+| Android app | ✅ built, signature verified (debug), 54.5 MB |
+| Real Android phone, listening to the new sounds, a person judging the difficulty | ❌ not done |
+
+## Earlier full run — 2026-12-24, stances, signature moves and power effects (all executed here)
 
 | Check | Result |
 |---|---|

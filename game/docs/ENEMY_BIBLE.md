@@ -12,12 +12,12 @@ Source of truth in code: `src/enemies/EnemyConfig.ts` (stats), `src/enemies/Enem
 |---|---|---|---|
 | 1–2 | none | — no enemies; the player learns movement, Time Shift and Echo Sight in peace | enforced (`NO_ENEMY_LEVELS`, tested) |
 | 3–7 | basic | Shadowling (L3), Thorn Crawler (L4), Echo Wisp (L5) | **all three implemented** (Milestones 1–2) |
-| 8–15 | advanced | Crystal Stalker, Chronari Drone (L8); Rift Hound, Memory Phantom | **first two implemented** (Milestone 4); the others wait for Level 9 and later and cannot spawn |
+| 8–15 | advanced | Crystal Stalker, Chronari Drone (L8), Rift Hound (L9), Memory Phantom (L10) | **all four implemented** (Milestones 4 and 6) |
 | 16–30 | elite | — | not designed yet |
 | 31–50 | legendary | — | not designed yet |
 
-Bosses (data only, `src/combat/BossManager.ts`; none can be spawned yet): Warden (Ch 4),
-Echo Guardian (Ch 5), Collapsed Core (Ch 7), The Keeper (Ch 8).
+Bosses (`src/combat/BossManager.ts`): the **Warden (Ch 4) is implemented**. Echo Guardian (Ch 5), Collapsed Core (Ch 7) and
+The Keeper (Ch 8) are names only and cannot be spawned.
 
 An earlier tier may appear beside the current one (Level 8 mixes basic and advanced enemies), never a later one.
 
@@ -162,6 +162,44 @@ hunt; it holds its ground.*
 - **Look** (sculpted model, `chronariDrone.glb`): a round bronze and navy guard machine with a clock-face lens and two ring fins.
 - **What it teaches**: attacks can come from a distance, and technology in the room can help.
 
-## Rift Hound and Memory Phantom (reserved — not designed, cannot spawn)
+## Rift Hound — implemented (Milestone 6)
 
-They are listed in `PLANNED_ENEMIES` for Level 9 and later. `validateEncounter` rejects any enemy that is not implemented.
+- **Where**: Level 9, Bell Corner, then on the roads of Levels 9–11. **Era**: both.
+- **Behaviour**: a tracker. It follows you further and faster than anything before it (3.7 m/s before the level's threat) and leaps 8.5 m/s.
+  While it crouches it keeps turning with you; in the last 0.4 s it locks its direction. Dodge **then**, not at the first sign.
+- **Its weakness is its ears**: a **street bell** nearby draws it away. It does not look back while it listens, so it can be struck.
+- **Stats**: 4 HP before the level's threat · wind-up 0.85 s · 1 damage.
+- **Look** (sculpted model, `riftHound.glb`): a lean dark hound with cyan cracks in its hide.
+- **What it teaches**: dodge late, and use the street.
+
+## Memory Phantom — implemented (Milestone 6)
+
+- **Where**: Level 10, the assembly hall, then on the roads of Levels 10–11. **Era**: both.
+- **Behaviour**: a mimic. Every few seconds it fades and returns as **three**: itself and two echoes. Only the real one can hurt.
+- **Three ways to tell**: only the real one has a shadow and marks the ground before a strike; **Echo Sight** shows it at once; striking an echo bursts it.
+- Its health bar is hidden while the echoes are out (unless Echo Sight is on), because the bar would give it away.
+- **Stats**: 5 HP before the level's threat.
+- **Look** (sculpted model, `memoryPhantom.glb`): an empty robe that remembers being a person.
+- **What it teaches**: look before you strike.
+
+## The Warden — implemented (Milestone 6, first boss)
+
+- **Where**: the end of Level 11, in front of the second Time Spear. 3.2 m of bronze and iron with a furnace behind its hatch.
+- It was told to let nothing through until its maker came back, and nobody ever told it anything else.
+- Four phases with 3 HP each. Its hatch opens only after an attack; strikes at other moments do nothing.
+
+| Phase | Attacks | What is new |
+|---|---|---|
+| 1 The Watch | slam, steam vents | Grates in the floor glow, then blow steam: stand between them |
+| 2 Sealed Armour | slam, floor steam, vents | The hatch is sealed. Lead it to a gold post and overload it, or use Nyra's Shock Pulse |
+| 3 Two Ages | floor steam, slam, vents | A ward of one age: Time Shift to the other age and strike |
+| 4 Overpressure | steam both ways, vents, slam | Everything faster, no ward and no seal |
+
+- **Nobody can get stuck in phase 2**: after four attacks without an overload the hatch opens by itself (`PLATE_PATIENCE`).
+- **Era**: both; the ward of phase 3 belongs to one. **Reward**: the Time Spear and the end of Chapter 4. No Rubies.
+- **Look**: sculpted body (`warden-body.glb`), posts, grates and steam made in code. One piece without a skeleton, moved in code.
+
+## Elite enemies (planned, cannot spawn)
+
+Four names are reserved in `PLANNED_ENEMIES` for Levels 16 and later. The owner decided on 2026-12-24 that they wait until those
+levels exist. `validateEncounter` rejects any enemy that is not implemented.

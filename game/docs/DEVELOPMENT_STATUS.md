@@ -1,5 +1,16 @@
 # Development Status
 
+## Enemy, Combat & Boss system: Milestone 6, Chapter 4 (2026-12-24)
+✅ **Abandoned City, Levels 9–11**: generators that belong to an age, tram, foundry and works; Nyra joins in Level 10. 11 of 20 levels are built.
+✅ **Rift Hound** (Level 9), **Memory Phantom** (Level 10) and the first boss, **the Warden** (end of Level 11, four phases).
+✅ 11, 12 and 13 enemies in Levels 9, 10 and 11, on longer roads than any before.
+✅ Fixed an older fault: fights meant for one enemy at a time could start with two (also in Level 8).
+✅ The result card after a level has two columns and shows everything without scrolling (it was cut off at every screen size).
+- **Not built: elite enemies.** The owner chose to wait until Levels 16 and later exist; four are planned and cannot spawn.
+- Missing assets: recorded sounds for the new enemies, the bell and the Warden (synthesised for now), a voice for Nyra's meeting, own music for the boss
+  (it uses the battle track), skeletons (all enemies are moved in code).
+- Not done: a person has not judged the difficulty, nobody has listened to the new sounds, no real phone.
+
 ## New character models, posture and running (2026-12-23, user request)
 ✅ All nine heroes made again from realistic reference pictures with normal expressions; portraits cut from the same pictures.
 ✅ The face is one piece with the head (checked for every model by `website/tests/models.test.ts`), and every movement keeps the head level.
@@ -54,7 +65,7 @@ what is loading and how far. The frame, hourglass, arrows, dots and portal are g
 - New behaviours: a crystal shell that turns strikes aside, and a ranged attack with an aim that locks before it fires.
 - A **control post** switches the drone off. Any character can use it, because Nyra has not joined yet.
 - Both fights are optional and give no reward. Level 8's puzzles are unchanged; its goal moved from x 108.5 to x 142.
-- Rift Hound and Memory Phantom are not built: they wait for Level 9 and later, which do not exist yet.
+- Rift Hound and Memory Phantom came with Milestone 6.
 - Not done: moving legs for the monsters, recorded sounds (synthesised for now), difficulty tuning by a person, a test on a real phone.
 
 ## Chapter 3, Crystal Canyons, and sculpted monsters (2026-12-23, user requests)
@@ -327,7 +338,7 @@ crystal standing right behind him) is fixed.
 - Level 5 · The Drowned Causeway and Level 6 · The Stillwater Vault are built and playable; Kael joins in Level 6.
 - New environment theme (flooded ruins, rising/draining water, ElevenLabs backdrops, Chapter 2 banner).
 - Sculpted characters are shown on every launch; Classic box is a Settings choice for the current session.
-- 6 of 20 levels built. Chapters 3–8 (Levels 7–20) are next, one chapter at a time.
+- 6 of 20 levels were built at this point; see the top of this file for the present state.
 
 ## Not done / not claimed
 - A debug APK builds (2026-12-23). No release-signed APK or AAB yet: that needs a private key owned by the project owner.

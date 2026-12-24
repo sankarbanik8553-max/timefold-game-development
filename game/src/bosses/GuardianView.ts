@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import type { Guardian, Wave } from './Guardian';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { GuardianDef } from './GuardianConfig';
+import { gearGeometry } from '../environments/props';
 import { withSculpt, type Sculpt } from '../enemies/SculptedEnemy';
 
 /**
- * The Stillwater Guardian. A sculpted body and fists (SculptedEnemy.ts) replace the simple
+ * The keepers of the Time Spears. Look 'machine' is the Warden: iron instead of stone, a gear
+ * for a halo, a boiler hatch for a core (barred while it is sealed), steam from the floor.
+ * Otherwise the Stillwater Guardian. A sculpted body and fists (SculptedEnemy.ts) replace the simple
  * stone shapes once loaded; halo, core, shutters, ward and waves are always built here.
  * A tall Chronari statue of drowned stone and bronze: helm with a slit of light, a
  * tapering robe instead of legs, two free-floating stone fists, a halo ring at its
@@ -17,6 +22,41 @@ const HOT = new THREE.Color('#ff4fd8');
 const GOLD = new THREE.Color('#ffd27a');
 const WARD = { present: new THREE.Color('#4fd6ff'), past: new THREE.Color('#ffb45c') };
 const lerp = THREE.MathUtils.lerp;
+
+/** Cloudy white noise that tiles, for steam. Made once. */
+let cloud: THREE.DataTexture | null = null;
+function steamTexture(): THREE.DataTexture {
+  if (cloud) return cloud;
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  const TAU = Math.PI * 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x / n) * TAU, v = (y / n) * TAU;
+    const k = 0.5 + 0.2 * Math.sin(u * 2 + 1.7 * Math.sin(v)) + 0.18 * Math.sin(v * 3 + 2 * Math.sin(u * 2)) + 0.12 * Math.sin(u * 5 + v * 4);
+    data.set([255, 255, 255, Math.max(0, Math.min(1, k)) * 255], (y * n + x) * 4);
+  }
+  cloud = new THREE.DataTexture(data, n, n);
+  cloud.wrapS = cloud.wrapT = THREE.RepeatWrapping;
+  cloud.magFilter = cloud.minFilter = THREE.LinearFilter;
+  cloud.needsUpdate = true;
+  return cloud;
+}
+/** Upright sheets, 1 high, that fade out at the sides and the top and widen upwards. */
+function steamGeometry(half: number): THREE.BufferGeometry {
+  const sheets = [-0.35, 0, 0.35].map((z) => {
+    const g = new THREE.PlaneGeometry(2, 1, 8, 8).translate(0, 0.5, z);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    const color = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i);
+      color.set([1, 1, 1, (1 - x * x) * Math.min(1, (1 - y) * 2.2)], i * 4);
+      p.setX(i, x * half * (0.95 + 0.4 * y));
+      uv.setXY(i, uv.getX(i) * 0.7 + z, uv.getY(i) * 1.6 + z * 2);
+    }
+    return g.setAttribute('color', new THREE.BufferAttribute(color, 4));
+  });
+  return mergeGeometries(sheets)!;
+}
 
 interface WaveMesh { group: THREE.Group; mat: THREE.MeshBasicMaterial; foam: THREE.MeshBasicMaterial }
 
@@ -60,8 +100,18 @@ export class GuardianView {
   private hitT = 0;
   private wake = 0;
   private openK = 0;
+  private machine: boolean;
+  /** Bars across the hatch while it is sealed. */
+  private bars = new THREE.Group();
+  private vents: { grate: THREE.MeshBasicMaterial; column: THREE.Mesh; mat: THREE.MeshBasicMaterial; steam: number }[] = [];
 
-  constructor(private scene: THREE.Scene) {
+  constructor(private scene: THREE.Scene, def: GuardianDef) {
+    this.machine = def.look === 'machine';
+    if (this.machine) {
+      this.stone.color.set('#5a4d43');
+      this.stone.emissive.set('#1a0f08');
+      this.bronze.color.set('#8a6334');
+    }
     const add = (parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => {
       const o = new THREE.Mesh(g, m);
       o.position.set(x, y, z);
@@ -107,7 +157,8 @@ export class GuardianView {
       this.fists.push(f);
       b.add(f);
     }
-    withSculpt('guardian-body', 'guardian-body', 0.3, () => true, (s) => {
+    if (this.machine) this.buildMachine(b, simple, def);
+    else withSculpt('guardian-body', 'guardian-body', 0.3, () => true, (s) => {
       for (const o of simple) o.visible = false;
       const body = new THREE.Group();
       body.scale.set(1.18, 1, 1.18);
@@ -140,12 +191,13 @@ export class GuardianView {
         f.add(hand);
       });
       this.sculpts.push(s);
-    });
+    }, this.machine ? '#8c7767' : undefined);
     const wardGeo = new THREE.IcosahedronGeometry(1.65, 1);
     this.ward = new THREE.Mesh(wardGeo, this.wardMat);
     this.ward.name = 'guardian-ward';
     this.ward.add(new THREE.LineSegments(new THREE.EdgesGeometry(wardGeo), this.wardLine));
-    this.ward.position.y = 1.35;
+    this.ward.position.y = def.height * 0.51;
+    this.ward.scale.setScalar(def.height / 2.65);
     this.reach = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.6), this.reachMat);
     this.reach.name = 'guardian-reach';
     this.reach.rotation.x = -Math.PI / 2;
@@ -164,6 +216,90 @@ export class GuardianView {
     this.root.add(b, this.ward, this.reach, ...this.lanes, shadow, this.light);
     this.root.name = 'guardian';
     scene.add(this.root);
+  }
+
+  /** The Warden: its sculpt, the gear at its back, the barred hatch and the grates in the floor. */
+  private buildMachine(b: THREE.Group, simple: THREE.Object3D[], def: GuardianDef): void {
+    const HATCH = 1.84;
+    b.remove(this.halo);
+    this.halo = new THREE.Mesh(gearGeometry(), this.bronze);
+    this.halo.position.set(0, 2.15, -0.72);
+    this.halo.scale.setScalar(1.5);
+    b.add(this.halo);
+    for (const o of simple) o.scale.multiplyScalar(1.2); // the plain shapes until the sculpt is here
+    this.core.position.set(0, HATCH, 0.6);
+    this.coreSize = 1.45;
+    this.shutterX = [0.15, 0.46];
+    for (const m of this.shutters) {
+      m.scale.set(1.25, 1.25, 0.8);
+      m.position.set(m.position.x, HATCH, 0.74);
+    }
+    for (const r of [-0.72, 0.72]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.13, 0.09), this.stone);
+      bar.rotation.z = r;
+      this.bars.add(bar);
+      for (const s of [-1, 1]) {
+        const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), this.glow);
+        bolt.position.set(Math.cos(r) * 0.42 * s, Math.sin(r) * 0.42 * s, 0.06);
+        this.bars.add(bolt);
+      }
+    }
+    this.bars.name = 'guardian-bars';
+    this.bars.position.set(0, HATCH, 0.84);
+    this.bars.visible = false;
+    b.add(this.bars);
+    withSculpt('warden-body', 'warden-body', 0.3, () => true, (s) => {
+      for (const o of simple) o.visible = false;
+      b.add(s.mesh);
+      this.sculpts.push(s);
+    });
+
+    const v = def.vents;
+    if (!v) return;
+    const iron = new THREE.MeshStandardMaterial({ color: '#2c2622', metalness: 0.5, roughness: 0.6 });
+    const frame = new THREE.BoxGeometry(v.halfWidth * 2 + 0.2, 0.06, 1.7);
+    const slot = new THREE.PlaneGeometry(0.12, 1.4).rotateX(-Math.PI / 2);
+    const cone = steamGeometry(v.halfWidth);
+    const cloudy = steamTexture();
+    for (const x of v.xs) {
+      const g = new THREE.Group();
+      g.name = 'steam-grate';
+      g.position.set(x, def.arena.groundY + 0.02, 0.1);
+      const grate = new THREE.MeshBasicMaterial({ color: '#120d0a' });
+      g.add(new THREE.Mesh(frame, iron));
+      for (let i = -2; i <= 2; i++) {
+        const m = new THREE.Mesh(slot, grate);
+        m.position.set(i * 0.26, 0.035, 0);
+        g.add(m);
+      }
+      const mat = new THREE.MeshBasicMaterial({ color: '#f3f0ff', map: cloudy, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const column = new THREE.Mesh(cone, mat);
+      column.visible = false;
+      g.add(column);
+      this.scene.add(g);
+      this.vents.push({ grate, column, mat, steam: 0 });
+    }
+  }
+
+  /** The grates that are about to blow glow and leak; then the steam stands up from them. */
+  private syncVents(g: Guardian, dt: number, elapsed: number, still: boolean, echo: number): void {
+    const v = g.def.vents;
+    if (!v || !this.vents.length) return;
+    const active = g.attack === 'vents' && (g.state === 'windup' || g.state === 'strike');
+    const next = g.state === 'approach' && g.nextAttack === 'vents' && echo > 0.3; // Echo Sight sees the next set
+    if (!still) steamTexture().offset.y = -(elapsed * 2.4) % 1; // it shoots upwards
+    this.vents.forEach((o, i) => {
+      const lit = active && i % 2 === g.ventSet;
+      const soon = next && i % 2 !== g.ventSet;
+      const blow = lit && g.state === 'strike';
+      o.steam = blow ? 1 : Math.max(lit ? 0.16 * g.telegraph : 0, o.steam - dt * 2.6);
+      const flash = still ? 1 : 0.75 + 0.25 * Math.sin(elapsed * 18);
+      o.grate.color.set('#120d0a').lerp(HOT, blow ? 1 : lit ? (0.45 + 0.55 * g.telegraph) * flash : soon ? 0.35 * echo : 0);
+      o.column.visible = o.steam > 0.01;
+      o.column.scale.set(1 + 0.25 * (1 - o.steam), v.height * Math.min(1, o.steam * 1.4), 1 + 0.25 * (1 - o.steam));
+      o.mat.opacity = Math.min(1, o.steam * 1.3);
+      o.mat.color.set('#f3f0ff').lerp(HOT, blow || lit ? 0.3 : 0);
+    });
   }
 
   hit(): void { this.hitT = 0.22; }
@@ -190,21 +326,31 @@ export class GuardianView {
     // fists: at rest beside it; raised and swelling in the wind-up; down on the ground after
     this.fists.forEach((f, i) => {
       const side = i ? 1 : -1;
-      let x = side * lerp(0.72, 0.95, w);
+      const wide = this.machine ? 1.42 : 1;
+      let x = side * wide * lerp(0.72, 0.95, w);
       let y = lerp(0.9, 1.2, w) + Math.sin(t * 1.8 + i * 2) * 0.05 * w;
-      const slam = g.attack !== 'wave';
+      const slam = g.attack !== 'wave'; // calling the steam looks like a small slam: both fists down
       if (s === 'windup') {
         const k = Math.min(1, g.telegraph * 1.6);
-        x = slam ? side * lerp(0.95, 0.7, k) : lerp(x, g.facing * (0.5 + i * 0.35), k);
+        x = slam ? side * wide * lerp(0.95, 0.7, k) : lerp(x, g.facing * (0.5 + i * 0.35), k);
         y = lerp(y, slam ? 2.75 : 1.9, k);
       } else if (s === 'strike') {
-        x = slam ? side * 1.25 : g.facing * (0.9 + i * 0.4);
+        x = slam ? side * 1.25 * wide : g.facing * (0.9 + i * 0.4);
         y = 0.34;
       } else if (s === 'open') y = lerp(y, 0.45, this.openK);
       f.position.x += (x - f.position.x) * Math.min(1, dt * (s === 'strike' ? 40 : 9));
       f.position.y += (y - f.position.y) * Math.min(1, dt * (s === 'strike' ? 40 : 9));
-      f.scale.setScalar(1 + 0.25 * heat);
+      f.scale.setScalar((this.machine ? 1.2 : 1) * (1 + 0.25 * heat));
     });
+    if (this.machine) {
+      // it walks: a heavy step from side to side instead of floating
+      const step = s === 'approach' && !still ? Math.sin(elapsed * 5) : 0;
+      this.body.position.y = Math.abs(step) * 0.07 - fall * 0.9 - this.openK * 0.06;
+      this.body.rotation.z += step * 0.035;
+      const shut = g.sealed ? 1 : 0;
+      this.bars.visible = shut > 0;
+      this.syncVents(g, dt, elapsed, still, echo);
+    }
     this.halo.rotation.z = t * (0.15 + heat * 3) * w;
     this.shutters.forEach((m, i) => { m.position.x = (i ? 1 : -1) * lerp(this.shutterX[0], this.shutterX[1], this.openK); });
     this.core.scale.setScalar(this.coreSize * (1 + this.openK * (0.35 + 0.12 * Math.sin(elapsed * 9))));
@@ -215,7 +361,7 @@ export class GuardianView {
     this.glow.color.copy(this.tint).multiplyScalar(lit);
     this.coreMat.color.copy(this.hitT > 0 ? new THREE.Color('#ffffff') : GOLD);
     this.coreMat.opacity = this.openK * (1 - fall);
-    this.stone.emissive.set(this.hitT > 0 ? '#4c8ba0' : '#0b1c26').lerp(HOT, heat * 0.1);
+    this.stone.emissive.set(this.hitT > 0 ? '#4c8ba0' : this.machine ? '#1a0f08' : '#0b1c26').lerp(HOT, heat * 0.1);
     for (const m of this.sculpts) m.set(1 - fall * fall, this.hitT > 0 ? 0.6 : heat * 0.45, this.hitT > 0 ? GLOW : HOT, 0.35 + 0.65 * w);
     this.light.color.copy(this.tint);
     this.light.intensity = (2.5 + 5 * heat + 5 * this.openK) * lit;
@@ -237,9 +383,10 @@ export class GuardianView {
     const foreseen = s === 'approach' && echo > 0.3;
     const a = foreseen ? g.nextAttack : g.attack;
     const strength = s === 'windup' ? 0.3 + 0.6 * g.telegraph : s === 'strike' ? 0.95 : foreseen ? 0.22 * echo : 0;
-    this.reachMat.opacity = a === 'wave' ? 0 : strength;
+    const hits = a === 'slam' || a === 'tidebreak';
+    this.reachMat.opacity = hits ? strength : 0;
     this.reach.scale.x = g.def.slam.reach * 2;
-    this.laneMat.opacity = a === 'slam' ? 0 : strength * 0.8;
+    this.laneMat.opacity = a === 'wave' || a === 'tidebreak' ? strength * 0.8 : 0;
     this.lanes.forEach((l, i) => { l.visible = a === 'tidebreak' || (i ? 1 : -1) === g.facing; });
     this.syncWaves(g.waves, t);
   }
@@ -249,7 +396,7 @@ export class GuardianView {
 
   private syncWaves(waves: readonly Wave[], t: number): void {
     while (this.waves.length < waves.length) {
-      const mat = new THREE.MeshBasicMaterial({ color: '#49c8ea', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ color: this.machine ? '#dcdcec' : '#49c8ea', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
       const foam = new THREE.MeshBasicMaterial({ color: '#ff8fe6', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const group = new THREE.Group();
       group.name = 'guardian-wave';

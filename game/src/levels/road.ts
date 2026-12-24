@@ -20,6 +20,8 @@ export interface RoadFight {
   together: number;
   /** A control post in the middle (fights with machines). */
   post?: boolean;
+  /** A street bell in the middle (fights with creatures that hunt by ear). */
+  bell?: boolean;
   hint?: { keyboard: string; touch: string };
 }
 export type RoadPiece =
@@ -36,7 +38,7 @@ export interface RoadDef {
   at: number;
   /** Height of that ground. */
   top: number;
-  look: 'forest' | 'ruins' | 'canyon';
+  look: 'forest' | 'ruins' | 'canyon' | 'city';
   pieces: RoadPiece[];
 }
 
@@ -72,6 +74,7 @@ export function roadEncounters(r: RoadDef): EncounterDef[] {
       reward: { kind: 'none' },
       leaveDistance: 4,
       ...(p.post ? { post: { id: `${p.id}-post`, x: x + 12, y: r.top, duration: 6, recharge: 6 } } : {}),
+      ...(p.bell ? { post: { id: `${p.id}-bell`, kind: 'bell' as const, x: x + 12, y: r.top, duration: 5, recharge: 7 } } : {}),
       ...(p.hint ? { hint: p.hint } : {}),
     } satisfies EncounterDef];
   });
@@ -81,6 +84,7 @@ const SCENERY: Record<RoadDef['look'], DecorDef['kind'][]> = {
   forest: ['pillar', 'mushrooms', 'statue', 'rock', 'brokenPillar', 'mushrooms'],
   ruins: ['pillar', 'brokenPillar', 'statue', 'arch', 'rock'],
   canyon: ['crystals', 'pillar', 'crystals', 'statue', 'rock'],
+  city: ['lampPost', 'machine', 'gear', 'lampPost', 'brokenPillar'],
 };
 
 /** Everything the road itself is made of. */

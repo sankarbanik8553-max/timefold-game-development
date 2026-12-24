@@ -3,24 +3,24 @@ import { overlaps } from '../enemies/EnemyAI';
 import { MIN_TELEGRAPH } from '../enemies/EnemyConfig';
 import type { LevelDef } from '../levels/LevelData';
 import type { Era } from '../time/TimeState';
-import { GUARDIAN_TIMES as T, MERCY_AFTER, WARD_PATIENCE, type GuardianAttack, type GuardianDef, type GuardianPhase } from './GuardianConfig';
+import { GUARDIAN_TIMES as T, MERCY_AFTER, PLATE_PATIENCE, POST_REACH, WARD_PATIENCE, type GuardianAttack, type GuardianDef, type GuardianPhase } from './GuardianConfig';
 
 /**
  * asleep → discover (the spear flares) → reveal (it wakes, harmless) →
- * approach → windup → strike → open → approach … ; a finished phase goes through
+ * approach → windup → strike → open → approach … (a sealed hatch: `rest` instead of `open`); a finished phase goes through
  * `shift`; the last one through `falling` to `fallen` (the spear is free).
  */
-export type GuardianState = 'asleep' | 'discover' | 'reveal' | 'approach' | 'windup' | 'strike' | 'open' | 'shift' | 'falling' | 'fallen';
+export type GuardianState = 'asleep' | 'discover' | 'reveal' | 'approach' | 'windup' | 'strike' | 'open' | 'rest' | 'shift' | 'falling' | 'fallen';
 export type SpearState = 'sealed' | 'free' | 'claimed';
 
 export interface Wave { x: number; dir: 1 | -1; era: Era; hit: boolean }
 
 export type GuardianEvent =
-  | { type: 'spearFound' | 'guardianWakes' | 'guardianSlam' | 'guardianWave' | 'guardianOpens' | 'wardCracks' | 'guardianSleeps' | 'spearFree' }
+  | { type: 'spearFound' | 'guardianWakes' | 'guardianSlam' | 'guardianWave' | 'guardianOpens' | 'guardianVents' | 'guardianOverload' | 'plateBursts' | 'wardCracks' | 'guardianSleeps' | 'spearFree' }
   | { type: 'guardianWindup'; attack: GuardianAttack }
   | { type: 'guardianPhase'; index: number; phase: GuardianPhase }
   | { type: 'guardianHit'; x: number; y: number }
-  | { type: 'guardianBlocked'; reason: 'closed' | 'ward'; x: number; y: number }
+  | { type: 'guardianBlocked'; reason: 'closed' | 'plated' | 'ward'; x: number; y: number }
   | { type: 'guardianFalls'; x: number };
 
 export interface GuardianContext {
@@ -56,6 +56,9 @@ export class Guardian {
   private wardSoaked = 0;
   private struckThisOpening = false;
   private slamLanded = false;
+  private plateSoaked = 0;
+  /** Which grates blow at the coming 'vents' attack: 0 the even ones, 1 the odd ones. */
+  ventSet: 0 | 1 = 1;
 
   constructor(readonly def: GuardianDef) {
     this.x = def.home;
@@ -73,6 +76,27 @@ export class Guardian {
   /** The attack that comes next (Echo Sight shows its reach before the wind-up). */
   get nextAttack(): GuardianAttack { return this.phase.attacks[this.attackIndex % this.phase.attacks.length]; }
 
+  /** Its hatch is sealed and can be forced: a plated phase, on its feet, not already open. */
+  get sealed(): boolean {
+    return Boolean(this.phase.plated) && ['approach', 'windup', 'strike', 'rest'].includes(this.state);
+  }
+  inPostReach(x: number): boolean { return Math.abs(this.x - x) <= POST_REACH; }
+  /** The grates that will blow, or are blowing. */
+  get litVents(): number[] { return this.def.vents?.xs.filter((_, i) => i % 2 === this.ventSet) ?? []; }
+
+  /** Too much current: the hatch springs open and whatever it was doing stops. */
+  overload(): GuardianEvent[] {
+    if (!this.sealed) return [];
+    this.openHatch();
+    return [{ type: 'guardianOverload' }, { type: 'guardianOpens' }];
+  }
+
+  private openHatch(): void {
+    this.go('open');
+    this.struckThisOpening = false;
+    this.plateSoaked = 0;
+  }
+
   private healthOf(p: GuardianPhase): number { return Math.max(1, p.health - (this.merciful ? 1 : 0)); }
 
   /** Asleep again with everything restored. The spear stays free once it is free. */
@@ -85,6 +109,8 @@ export class Guardian {
     this.attackIndex = 0;
     this.wardSoaked = 0;
     this.wardCracked = false;
+    this.plateSoaked = 0;
+    this.ventSet = 1;
     this.state = freed ? 'fallen' : 'asleep';
     this.spear = freed ? 'free' : 'sealed';
     this.t = 0;
@@ -110,7 +136,7 @@ export class Guardian {
   hit(damage: number, era: Era, inField: boolean): GuardianEvent[] {
     if (!this.fighting || this.state === 'reveal' || this.state === 'shift') return [];
     const at = { x: this.x, y: this.y + 1.4 };
-    if (this.state !== 'open') return [{ type: 'guardianBlocked', reason: 'closed', ...at }];
+    if (this.state !== 'open') return [{ type: 'guardianBlocked', reason: this.phase.plated ? 'plated' : 'closed', ...at }];
     if (this.warded(era, inField)) return [{ type: 'guardianBlocked', reason: 'ward', ...at }];
     this.hp = Math.max(0, this.hp - damage);
     this.struckThisOpening = true;
@@ -139,8 +165,15 @@ export class Guardian {
 
   /** Damage dealt to a player occupying `body` this step (0 = none). */
   strikeAt(body: Box2, era: Era): { damage: number; fromX: number } | null {
-    const { slam, wave } = this.def;
-    if (this.state === 'strike' && this.attack !== 'wave' && !this.slamLanded) {
+    const { slam, wave, vents } = this.def;
+    if (this.state === 'strike' && this.attack === 'vents' && vents && !this.slamLanded) {
+      const x = this.litVents.find((v) => overlaps({ x0: v - vents.halfWidth, x1: v + vents.halfWidth, y0: this.y, y1: this.y + vents.height }, body));
+      if (x !== undefined) {
+        this.slamLanded = true;
+        return { damage: vents.damage, fromX: x };
+      }
+    }
+    if (this.state === 'strike' && (this.attack === 'slam' || this.attack === 'tidebreak') && !this.slamLanded) {
       const b = { x0: this.x - slam.reach, x1: this.x + slam.reach, y0: this.y, y1: this.y + slam.height };
       if (overlaps(b, body)) {
         this.slamLanded = true;
@@ -190,11 +223,16 @@ export class Guardian {
         if (this.t >= this.phase.telegraph) this.strike(p.era, ev);
         break;
       case 'strike':
-        if (this.t >= T.strike) {
-          this.go('open');
-          this.struckThisOpening = false;
+        if (this.t < T.strike) break;
+        if (this.phase.plated && ++this.plateSoaked < PLATE_PATIENCE) this.go('rest');
+        else {
+          if (this.phase.plated) ev.push({ type: 'plateBursts' });
+          this.openHatch();
           ev.push({ type: 'guardianOpens' });
         }
+        break;
+      case 'rest':
+        if (this.t >= T.rest) this.go('approach');
         break;
       case 'open':
         if (this.t >= this.phase.open + (this.merciful ? 0.8 : 0)) this.close(ev);
@@ -225,6 +263,7 @@ export class Guardian {
     this.wardEra = era; // the ward rises in the age the player stands in
     this.wardSoaked = 0;
     this.wardCracked = false;
+    this.plateSoaked = 0;
     this.go('approach');
     ev.push({ type: 'guardianPhase', index: this.phaseIndex, phase: this.phase });
   }
@@ -233,7 +272,7 @@ export class Guardian {
     const { arena } = this.def;
     const dx = p.x - this.x;
     if (Math.abs(dx) > 0.1) this.facing = dx < 0 ? -1 : 1;
-    const wants = this.nextAttack === 'wave' ? 6 : CLOSE;
+    const wants = this.nextAttack === 'wave' ? 6 : this.nextAttack === 'vents' ? Infinity : CLOSE; // the floor does the work
     if (Math.abs(dx) > wants) {
       this.x += this.facing * Math.min(this.phase.speed * step, Math.abs(dx) - wants);
       this.x = Math.min(arena.maxX - this.def.halfWidth, Math.max(arena.minX + this.def.halfWidth, this.x));
@@ -241,6 +280,7 @@ export class Guardian {
     if ((this.t >= 0.45 && Math.abs(dx) <= wants + 0.05) || this.t >= MAX_WALK) {
       this.attack = this.nextAttack;
       this.attackIndex++;
+      if (this.attack === 'vents') this.ventSet = this.ventSet ? 0 : 1;
       this.go('windup');
       ev.push({ type: 'guardianWindup', attack: this.attack });
     }
@@ -249,8 +289,9 @@ export class Guardian {
   private strike(era: Era, ev: GuardianEvent[]): void {
     this.go('strike');
     this.slamLanded = false;
-    if (this.attack !== 'wave') ev.push({ type: 'guardianSlam' });
-    if (this.attack !== 'slam') {
+    if (this.attack === 'vents') ev.push({ type: 'guardianVents' });
+    if (this.attack === 'slam' || this.attack === 'tidebreak') ev.push({ type: 'guardianSlam' });
+    if (this.attack === 'wave' || this.attack === 'tidebreak') {
       const dirs: (1 | -1)[] = this.attack === 'wave' ? [this.facing] : [-1, 1];
       for (const dir of dirs) this.waves.push({ x: this.x + dir * this.def.halfWidth, dir, era, hit: false });
       ev.push({ type: 'guardianWave' });
@@ -293,5 +334,8 @@ export function validateGuardian(d: GuardianDef, level: LevelDef | undefined): s
     if (ph.telegraph < MIN_TELEGRAPH) p.push(`${d.id}: ${ph.name} winds up too fast`);
     if (ph.health < 1 || ph.open < 1 || !ph.attacks.length) p.push(`${d.id}: ${ph.name} can't be beaten`);
   }
+  if (d.phases.some((ph) => ph.attacks.includes('vents')) && (d.vents?.xs.length ?? 0) < 2) p.push(`${d.id}: steam without grates`);
+  if (d.phases.some((ph) => ph.plated) && !d.posts?.length) p.push(`${d.id}: sealed, but no post to overload it`);
+  for (const x of [...(d.vents?.xs ?? []), ...(d.posts ?? []).map((c) => c.x)]) if (x < d.arena.minX || x > d.arena.maxX) p.push(`${d.id}: grate or post at ${x} outside the arena`);
   return p;
 }

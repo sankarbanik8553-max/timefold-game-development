@@ -91,6 +91,27 @@ const DEVELOPED: Record<number, LevelDetails> = {
     collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
     rewards: ['Chapter ending'],
   },
+  9: {
+    name: 'The Street of Gears', objective: 'Wake the machines of the empty city',
+    description: 'A city of machines where nobody has lived since the Fracture. And yet someone has swept the road.',
+    puzzleCategory: 'Generators in two ages', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional route)'],
+    collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: undefined,
+  },
+  10: {
+    name: 'The Engineer\'s Workshop', objective: 'Follow the sound of the hammer',
+    description: 'Behind the silent foundry somebody is repairing machines that no one needs any more.',
+    puzzleCategory: 'Order puzzle across two ages', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Mechanical Repair (Nyra)', 'Temporal Control (Kael, optional route)'],
+    collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['Nyra joins the party'],
+  },
+  11: {
+    name: 'The Warden\'s Works', objective: 'Face the guard that was never told to stop',
+    description: 'The hall where the Chrono Engine was built. Its guard has walked up and down in it ever since: the Warden, the first boss.',
+    puzzleCategory: 'Light, generators and a boss', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Mechanical Repair (Nyra)', 'Nature Manipulation (Aerin, optional route)'],
+    collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The second Time Spear', 'The end of Chapter 4'],
+  },
 };
 
 function buildLevels(): Level[] {

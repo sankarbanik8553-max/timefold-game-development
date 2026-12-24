@@ -19,7 +19,7 @@ locked; Play Game opens `game/index.html?level=1`, the game starts Level 1 witho
 consumes the start request, no page errors; map states for a new player (Level 1 current, 2–6 locked);
 mobile lobby: no overflow, 3 rail icons, name strip above Play Game, name plate above the strip; a tap on the hero makes them speak and the words fit the width.
 Earlier checks (map, characters, sounds) are unchanged except where the layout changed:
-8 region labels; exactly 50 markers; states (1–6 available, 7–11 coming soon, 12–50 planned,
+8 region labels; exactly 50 markers; states (1–11 available, 12–50 planned,
 no completed/current/locked without progress); 6/50 counter; region panel + URL + map focus;
 level panel (built and unbuilt — unbuilt never claims to be playable); panel Back and browser Back;
 zoom buttons, drag, wheel; drag does not select; every nav route; Coming Soon pages for

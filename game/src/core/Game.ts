@@ -305,7 +305,7 @@ export class Game {
     const guardian = this.preview ? null : guardianForLevel(this.levelDef.id);
     this.combat = new CombatManager(this.levelDef, this.preview ? [] : encountersForLevel(this.levelDef.id), undefined, guardian);
     if (guardian) {
-      this.guardianView = new GuardianView(this.scene);
+      this.guardianView = new GuardianView(this.scene, guardian);
       this.spearView = new TimeSpearView(guardian.spear.x, guardian.spear.y);
       this.scene.add(this.spearView.root);
       this.level.hideGoalCore();
@@ -711,11 +711,11 @@ export class Game {
     const near = mech.nearest(p.x, p.y);
     const spear = this.combat.guardian?.canClaim(p.x, p.y) ?? false;
     const post = this.combat.nearPost(p.x, p.y);
-    this.ui.showInteract(spear ? 'Take the Time Spear' : post ? (this.combat.postReady(post.id) ? 'Switch the drone off' : 'Post recharging') : near ? this.interactLabel(near) : null);
+    this.ui.showInteract(spear ? 'Take the Time Spear' : post ? this.combat.postPrompt(post).text : near ? this.interactLabel(near) : null);
     if (inp.pressed('interact')) {
       if (spear) this.claimSpear();
       else if (post) {
-        if (this.combat.postReady(post.id)) this.handleCombat(this.combat.usePost(p.x, p.y));
+        if (this.combat.postPrompt(post).ready) this.handleCombat(this.combat.usePost(p.x, p.y));
         else this.audio.play('deny');
       }
       else if (near) this.useInteractable(near);
@@ -845,6 +845,7 @@ export class Game {
     }
     if (i.kind === 'generator') {
       if (mech.isPowered(i.id)) return 'Generator running';
+      if (i.runsIn === this.time.era) return 'Start the generator';
       return who === 'nyra' ? 'Repair the generator' : 'Broken generator · Nyra';
     }
     if (i.kind === 'mural') return this.level.mech.isUsed(i.id) ? 'Read the mural' : 'Touch the mural';
@@ -952,7 +953,7 @@ export class Game {
           this.audio.play('power');
           const i = this.findInteractable(e.id);
           if (i) this.abilityFx.burst(i.x, i.y + 1, NYRA_COLOR, 44, 5, 0.1, 0.8);
-          this.ui.toast('Nyra brings the generator back to life', 'success');
+          this.ui.toast(e.waiting ? 'One generator runs. The door waits for the other.' : i?.runsIn === this.time.era ? 'Started. It has been running ever since.' : 'Nyra brings the generator back to life', 'success');
           this.persistMech();
           break;
         }
@@ -1300,6 +1301,21 @@ export class Game {
             this.ui.toast('The crystal turns your strike aside', 'warn');
           }
           break;
+        case 'split':
+          this.audio.play('phantomSplit');
+          this.abilityFx.burst(e.enemy.x, e.enemy.y + 1, 0xa9b8ff, 20, 2.2, 0.09, 0.7);
+          break;
+        case 'echoPopped':
+          this.audio.play('echoPop');
+          this.abilityFx.burst(e.x, e.y, 0xa9b8ff, 22, 2.8, 0.08, 0.6);
+          break;
+        case 'bell':
+          this.audio.play('bell');
+          this.postViews.find((v) => v.def.kind === 'bell' && v.def.x === e.x)?.ring(this.elapsed);
+          this.abilityFx.burst(e.x + 0.7, e.y + 2.3, 0xffd27a, 26, 4, 0.08, 0.8);
+          break;
+        case 'distracted':
+          break; // its view shows it listening
         case 'disabled':
           this.audio.play('droneOff');
           this.abilityFx.burst(e.enemy.x, e.enemy.y + e.enemy.hover + 0.4, 0x7ee8ff, 20, 2.4, 0.08, 0.7);
@@ -1357,7 +1373,7 @@ export class Game {
           this.spearView?.pulse();
           this.audio.play('awaken');
           this.advanceObjective(this.combat.guardian!.def.objectives.fight);
-          this.ui.showHint('The Time Spear. Dark bands hold it — and the statue beside it is turning its head.', 4, true);
+          this.ui.showHint(this.combat.guardian!.def.texts.found, 4, true);
           break;
         case 'guardianWakes':
           this.audio.play('guardianWake');
@@ -1377,6 +1393,22 @@ export class Game {
         case 'guardianWave':
           this.audio.play('guardianWave');
           break;
+        case 'guardianVents':
+          this.audio.play('steam');
+          if (!calm) this.cam.addShake(0.12);
+          break;
+        case 'guardianOverload': {
+          const g = this.combat.guardian!;
+          this.audio.play('overload');
+          this.abilityFx.burst(g.x, g.y + 1.8, 0xffd27a, 44, 5, 0.1, 0.9);
+          if (!calm) this.cam.addShake(0.2);
+          this.ui.toast('Overloaded! The hatch is open.', 'success');
+          break;
+        }
+        case 'plateBursts':
+          this.audio.play('steam');
+          this.ui.toast('The pressure forces the hatch open!', 'success');
+          break;
         case 'guardianOpens':
           this.audio.play('guardianOpen');
           break;
@@ -1391,7 +1423,7 @@ export class Game {
           this.abilityFx.burst(e.x, e.y, 0x7e8ca8, 6, 1.6, 0.06, 0.3);
           if (this.elapsed - this.lastBlockToast > 4) {
             this.lastBlockToast = this.elapsed;
-            this.ui.toast(e.reason === 'ward' ? 'The ward turns your strike aside. Try the other age.' : 'Its core is closed. Wait for the slam.', 'warn');
+            this.ui.toast(e.reason === 'ward' ? 'The ward turns your strike aside. Try the other age.' : (e.reason === 'plated' && this.combat.guardian!.def.texts.plated) || this.combat.guardian!.def.texts.closed, 'warn');
           }
           break;
         case 'wardCracks':
@@ -1399,7 +1431,7 @@ export class Game {
           this.ui.toast('The ward cracks! Strike when the core opens.', 'success');
           break;
         case 'guardianSleeps':
-          this.ui.toast('The guardian returns to its post.', 'info');
+          this.ui.toast(this.combat.guardian!.def.texts.sleeps, 'info');
           break;
         case 'guardianFalls':
           this.audio.play('guardianFall');
@@ -1427,7 +1459,10 @@ export class Game {
     if (!this.combat.enabled) return;
     this.enemyViews.sync(this.combat.enemies.active, this.elapsed, this.save.data.settings.reduceMotion, this.echo.strength);
     this.combatFx.showBolts(this.combat.bolts.live);
-    for (const v of this.postViews) v.update(this.elapsed, this.combat.postReady(v.def.id), this.save.data.settings.reduceMotion);
+    for (const v of this.postViews) {
+      const boss = this.combat.guardian?.def.posts?.includes(v.def) ? this.combat.guardian : null;
+      v.update(this.elapsed, this.combat.postReady(v.def.id) && (!boss || boss.sealed), this.save.data.settings.reduceMotion, boss?.inPostReach(v.def.x));
+    }
     this.combatFx.update(dt, this.elapsed);
     this.combatHud.update(dt);
     const who = this.roster.active;
@@ -1448,7 +1483,7 @@ export class Game {
       this.spearView?.update(dt, this.elapsed, g.spear, calm);
       this.combatHud.setGuardian(g.fighting && this.state !== 'complete' ? {
         name: g.def.name, phase: g.phaseIndex, phaseName: g.phase.name, phases: g.def.phases.length, hp: g.hp, maxHp: g.maxHp,
-        status: g.state === 'windup' || g.state === 'strike' ? 'danger' : warded ? 'ward' : g.state === 'open' ? 'open' : '',
+        status: g.state === 'windup' || g.state === 'strike' ? 'danger' : warded ? 'ward' : g.state === 'open' ? 'open' : g.sealed ? 'sealed' : '',
       } : null);
     }
     this.touch?.setAttackReady(this.combat.attack.readiness);

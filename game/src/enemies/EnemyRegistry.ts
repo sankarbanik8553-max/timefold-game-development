@@ -1,10 +1,10 @@
-import { CHRONARI_DRONE, CRYSTAL_STALKER, ECHO_WISP, SHADOWLING, THORN_CRAWLER, type EnemyConfig, type EnemyTier } from './EnemyConfig';
+import { CHRONARI_DRONE, CRYSTAL_STALKER, ECHO_WISP, MEMORY_PHANTOM, RIFT_HOUND, SHADOWLING, THORN_CRAWLER, type EnemyConfig, type EnemyTier } from './EnemyConfig';
 
 /**
  * Enemy progression (ENEMY_BIBLE.md):
  *  - Levels 1–2: no enemies (movement, Time Core and puzzles first),
  *  - Levels 3–7: basic enemies,
- *  - Levels 8–15: advanced (Crystal Stalker and Chronari Drone are built),
+ *  - Levels 8–15: advanced (all four are built),
  *  - Levels 16–30: elite, 31–50: legendary (later milestones).
  */
 export const NO_ENEMY_LEVELS = { from: 1, to: 2 } as const;
@@ -20,8 +20,10 @@ export const TIER_BANDS: readonly { tier: EnemyTier; from: number; to: number }[
  * can't be spawned (later milestones).
  */
 const PLANNED: readonly Pick<EnemyConfig, 'id' | 'name' | 'tier' | 'firstLevel' | 'description'>[] = [
-  { id: 'riftHound', name: 'Rift Hound', tier: 'advanced', firstLevel: 9, description: 'Planned: waits for Level 9 and later.' },
-  { id: 'memoryPhantom', name: 'Memory Phantom', tier: 'advanced', firstLevel: 9, description: 'Planned: waits for Level 9 and later.' },
+  { id: 'fractureBeast', name: 'Fracture Beast', tier: 'elite', firstLevel: 16, description: 'Planned: waits for Level 16 and later.' },
+  { id: 'temporalSentinel', name: 'Temporal Sentinel', tier: 'elite', firstLevel: 16, description: 'Planned: waits for Level 16 and later.' },
+  { id: 'voidStalker', name: 'Void Stalker', tier: 'elite', firstLevel: 16, description: 'Planned: waits for Level 16 and later.' },
+  { id: 'chronoWarden', name: 'Chrono Warden', tier: 'elite', firstLevel: 16, description: 'Planned: waits for Level 16 and later.' },
 ];
 
 export interface PlannedEnemy {
@@ -39,6 +41,8 @@ export const ENEMIES: Readonly<Record<string, EnemyConfig>> = {
   [ECHO_WISP.id]: ECHO_WISP,
   [CRYSTAL_STALKER.id]: CRYSTAL_STALKER,
   [CHRONARI_DRONE.id]: CHRONARI_DRONE,
+  [RIFT_HOUND.id]: RIFT_HOUND,
+  [MEMORY_PHANTOM.id]: MEMORY_PHANTOM,
 };
 export const PLANNED_ENEMIES: readonly PlannedEnemy[] = PLANNED.map((p) => ({ ...p, status: 'planned' as const }));
 
