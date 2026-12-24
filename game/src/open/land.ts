@@ -3,11 +3,12 @@
  * x and z lie on the ground, y points up; metres. Heights come from one grid that the picture uses too.
  */
 export type World = 'aetheria' | 'underfold';
+export type Era = 'past' | 'present';
 export interface V3 { x: number; y: number; z: number }
 
 export type Look = 'pillar' | 'trunk' | 'rock' | 'dais' | 'island' | 'bridge' | 'terrace' | 'stone';
 /** An upright round body, or a box (`hx`,`hz`: half sizes). Its top can be stood on. */
-export interface Solid { world: World; look: Look; x: number; z: number; y0: number; y1: number; r: number; hx?: number; hz?: number }
+export interface Solid { world: World; look: Look; x: number; z: number; y0: number; y1: number; r: number; hx?: number; hz?: number; /** Stands only in this age. */ era?: Era }
 
 export const HALF_SIZE = 96, CELL = 1.25;
 const N = Math.round((HALF_SIZE * 2) / CELL) + 1;
@@ -53,8 +54,12 @@ function shape(x: number, z: number): number {
   return h + (-17 - h) * ravine;
 }
 
-const grid = new Float32Array(N * N);
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) grid[j * N + i] = shape(i * CELL - HALF_SIZE, j * CELL - HALF_SIZE);
+const raise = (h: (x: number, z: number) => number): Float32Array => {
+  const g = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) g[j * N + i] = h(i * CELL - HALF_SIZE, j * CELL - HALF_SIZE);
+  return g;
+};
+let grid = raise(shape);
 
 /** Ground height, along the very triangles that are drawn. */
 export function terrain(x: number, z: number): number {
@@ -84,7 +89,7 @@ slab(-36, -31);
 
 // --- trees and rocks, kept off the paths and the places where something happens
 export interface Plant { x: number; z: number; y: number; size: number; turn: number; kind: number }
-export const PATHS: readonly (readonly [number, number, number, number])[] = [[0, 44, 0, 10], [0, -10, 0, -34], [-10, -1, -14, -2], [10, 1, 33, 5]];
+export let PATHS: readonly (readonly [number, number, number, number])[] = [[0, 44, 0, 10], [0, -10, 0, -34], [-10, -1, -14, -2], [10, 1, 33, 5]];
 export function pathMask(x: number, z: number): number {
   let best = 99;
   for (const [ax, az, bx, bz] of PATHS) {
@@ -97,7 +102,7 @@ const clear = (x: number, z: number, gap: number) =>
   dist(x, z, PLAZA) > 13 + gap && dist(x, z, ARENA) > 17 + gap && dist(x, z, SPAWN) > 6 + gap && dist(x, z, GARDEN) > 13 + gap && dist(x, z, BRIDGE_ISLE) > 34 + gap
   && pathMask(x, z) < 0.02 && pathMask(x + 2.4, z) < 0.05 && pathMask(x - 2.4, z) < 0.05;
 
-export const TREES: Plant[] = [], ROCKS: Plant[] = [];
+export let TREES: Plant[] = [], ROCKS: Plant[] = [];
 {
   const r = rnd(41);
   for (let n = 0; n < 900 && TREES.length < 74; n++) {
@@ -139,19 +144,24 @@ terrace(24, -150, 5, 5, 47);
 terrace(0, -186, 7, 7, 58);
 export const UNDER_GOAL = { x: 0, y: 59.6, z: -186 };
 
-export const SOLIDS: readonly Solid[] = S;
+export let SOLIDS: readonly Solid[] = S;
 
 // ---------------------------------------------------------------- questions the rules ask
 /** Solids by 8 m square, so a step only looks at its neighbours. */
 const near = new Map<string, Solid[]>();
-for (const s of S) {
+const sortIn = (list: readonly Solid[]) => { near.clear(); for (const s of list) {
   const rx = s.hx ?? s.r, rz = s.hz ?? s.r;
   for (let i = Math.floor((s.x - rx - 1) / 8); i <= Math.floor((s.x + rx + 1) / 8); i++) for (let j = Math.floor((s.z - rz - 1) / 8); j <= Math.floor((s.z + rz + 1) / 8); j++) {
     const k = `${s.world[0]}${i},${j}`;
     if (!near.has(k)) near.set(k, []);
     near.get(k)!.push(s);
   }
-}
+} };
+sortIn(S);
+/** The age the land is in: some stones, trees and bridges stand in one age only. */
+let age: Era = 'present';
+export const setAge = (e: Era): void => { age = e; };
+const here = (s: Solid) => s.era === undefined || s.era === age;
 const NONE: Solid[] = [];
 export const around = (w: World, x: number, z: number): readonly Solid[] => near.get(`${w[0]}${Math.floor(x / 8)},${Math.floor(z / 8)}`) ?? NONE;
 const covers = (s: Solid, x: number, z: number) => (s.hx !== undefined ? Math.abs(x - s.x) <= s.hx && Math.abs(z - s.z) <= s.hz! : Math.hypot(x - s.x, z - s.z) <= s.r);
@@ -159,14 +169,14 @@ const covers = (s: Solid, x: number, z: number) => (s.hx !== undefined ? Math.ab
 /** The highest ground at or below `feet` + `step`. −Infinity: nothing under here. */
 export function groundAt(w: World, x: number, z: number, feet = Infinity, step = 0.55): number {
   let top = w === 'aetheria' && Math.abs(x) < HALF_SIZE && Math.abs(z) < HALF_SIZE ? terrain(x, z) : -Infinity;
-  for (const s of around(w, x, z)) if (s.look !== 'trunk' && covers(s, x, z) && s.y1 <= feet + step) top = Math.max(top, s.y1);
+  for (const s of around(w, x, z)) if (here(s) && s.look !== 'trunk' && covers(s, x, z) && s.y1 <= feet + step) top = Math.max(top, s.y1);
   return top;
 }
 
 /** Push a round body out of whatever it has walked into. */
 export function pushOut(w: World, p: V3, r: number, height: number, step = 0.5): void {
   for (const s of around(w, p.x, p.z)) {
-    if (p.y + height <= s.y0 || p.y + step >= s.y1) continue;
+    if (!here(s) || p.y + height <= s.y0 || p.y + step >= s.y1) continue;
     if (s.hx !== undefined) {
       const dx = p.x - s.x, dz = p.z - s.z, ox = s.hx + r - Math.abs(dx), oz = s.hz! + r - Math.abs(dz);
       if (ox <= 0 || oz <= 0) continue;
@@ -194,20 +204,21 @@ export function rayHit(w: World, o: V3, d: V3, max: number): { x: number; y: num
 }
 export function solidAt(w: World, x: number, y: number, z: number): boolean {
   if (w === 'aetheria' && y < 34 && Math.abs(x) < HALF_SIZE && Math.abs(z) < HALF_SIZE && y < terrain(x, z)) return true;
-  for (const s of around(w, x, z)) if (y > s.y0 && y < s.y1 && covers(s, x, z)) return true;
+  for (const s of around(w, x, z)) if (here(s) && y > s.y0 && y < s.y1 && covers(s, x, z)) return true;
   return false;
 }
 
 // ---------------------------------------------------------------- things to find
 export interface Find { id: string; world: World; x: number; y: number; z: number; hidden: boolean }
 const find = (id: string, x: number, z: number, hidden = false, world: World = 'aetheria', y = groundAt(world, x, z) + 1): Find => ({ id, world, x, y, z, hidden });
-export const FINDS: Find[] = [
+export let FINDS: Find[] = [
   find('s1', 6, 30), find('s2', -9, 22), find('s3', 14, 4), find('s4', -17, -2), find('s5', -52, 3), find('s6', -8, -52),
   find('s7', 20, -24), find('s8', 41, 2), find('s9', 12, 58), find('s10', -24, 48),
   find('h1', -40, 4, true), find('h2', 50, 10, true), find('h3', 30, 34, true),
 ];
 /** Places a look snaps to, so a thumb on glass can aim as well as a mouse. */
-export const ANCHORS: readonly { world: World; x: number; z: number; y: number; name: string }[] = [
+export interface Anchor { world: World; x: number; z: number; y: number; name: string }
+export let ANCHORS: readonly Anchor[] = [
   { world: 'aetheria' as World, x: -32.2, z: -2, y: 0.16, name: 'The far half of the bridge' },
   { world: 'aetheria' as World, x: -16.8, z: -2, y: 0.16, name: 'The near half of the bridge' },
   { world: 'aetheria' as World, x: 40.5, z: 5.3, y: 11, name: 'The high garden' },
@@ -222,3 +233,62 @@ export const GOALS: readonly { id: GoalId; x: number; y: number; z: number; name
   { id: 'ring', x: 0, y: 0, z: -46, name: 'The ring of stones' },
   { id: 'garden', x: 46.5, y: 11, z: 6, name: 'The high garden' },
 ];
+
+/** Waystones: where a journey can start again. */
+export interface Place { id: string; world: World; x: number; y: number; z: number; fx: number; fz: number }
+export let PLACES: readonly Place[] = [
+  { id: 'start', world: 'aetheria', x: 0, y: 0, z: 44, fx: 0, fz: -1 },
+  { id: 'plaza', world: 'aetheria', x: 4.2, y: 0, z: 5.6, fx: 0, fz: -1 },
+  { id: 'bridge', world: 'aetheria', x: -11.6, y: 0, z: -2, fx: -1, fz: 0 },
+  { id: 'isle', world: 'aetheria', x: -42, y: 0, z: -2, fx: -1, fz: 0 },
+  { id: 'ring', world: 'aetheria', x: 0, y: 0, z: -31, fx: 0, fz: -1 },
+  { id: 'cliff', world: 'aetheria', x: 31, y: 2, z: 4.8, fx: 1, fz: 0.05 },
+  { id: 'garden', world: 'aetheria', x: 42, y: 11, z: 6, fx: 1, fz: 0 },
+  { id: 'sky', world: 'aetheria', x: 0, y: 27, z: -12, fx: 0, fz: -1 },
+  { id: 'gate', world: 'aetheria', x: 0, y: 50, z: -89, fx: 0, fz: -1 },
+  { id: 'under', world: 'underfold', x: 0, y: 50, z: -115, fx: 0, fz: -1 },
+];
+
+// ---------------------------------------------------------------- other lands
+/** A level supplies its own land in the same terms. */
+export interface LandPlan {
+  id: string;
+  shape(x: number, z: number): number;
+  paths: typeof PATHS;
+  /** May something grow here? `gap`: room it needs. */
+  free(x: number, z: number, gap: number): boolean;
+  solids: readonly Solid[];
+  trees: number; rocks: number; seed: number;
+  finds: readonly (Omit<Find, 'world' | 'y'> & { y?: number })[];
+  anchors: readonly Anchor[];
+  places: readonly Place[];
+}
+export let LAND = 'open-place';
+
+/** Lay out this land. Once per page, before anything is built on it. */
+export function useLand(plan: LandPlan): void {
+  LAND = plan.id;
+  age = 'present';
+  PATHS = plan.paths;
+  grid = raise(plan.shape);
+  const list: Solid[] = [...plan.solids], trees: Plant[] = [], rocks: Plant[] = [], r = rnd(plan.seed);
+  const body = (look: Look, x: number, z: number, rad: number, y0: number, y1: number) => { list.push({ world: 'aetheria', look, x, z, r: rad, y0, y1 }); };
+  for (let n = 0; n < 1400 && trees.length < plan.trees; n++) {
+    const x = (r() - 0.5) * 170, z = (r() - 0.5) * 170, size = 0.8 + r() * 0.5, turn = r() * 6.28, kind = Math.floor(r() * 4);
+    if (Math.hypot(x, z) > 84 || !plan.free(x, z, 0) || pathMask(x, z) > 0.02 || steepness(x, z) > 0.9 || trees.some((t) => dist(x, z, t) < 5.2)) continue;
+    const y = terrain(x, z);
+    trees.push({ x, z, y, size, turn, kind });
+    body('trunk', x, z, 0.5 * size, y - 1, y + 9);
+  }
+  for (let n = 0; n < 900 && rocks.length < plan.rocks; n++) {
+    const x = (r() - 0.5) * 164, z = (r() - 0.5) * 164, size = 1.2 + r() * 2.2, turn = r() * 6.28, kind = Math.floor(r() * 4);
+    if (Math.hypot(x, z) > 84 || !plan.free(x, z, 1) || pathMask(x, z) > 0.02 || steepness(x, z) > 1.2 || trees.some((t) => dist(x, z, t) < 3.5) || rocks.some((t) => dist(x, z, t) < 5)) continue;
+    const y = terrain(x, z);
+    rocks.push({ x, z, y, size, turn, kind });
+    body('rock', x, z, size * 0.36, y - 1, y + size * 0.42);
+  }
+  TREES = trees; ROCKS = rocks; SOLIDS = list;
+  sortIn(list);
+  ANCHORS = plan.anchors; PLACES = plan.places;
+  FINDS = plan.finds.map((f) => ({ ...f, world: 'aetheria', y: f.y ?? groundAt('aetheria', f.x, f.z) + 1 }));
+}

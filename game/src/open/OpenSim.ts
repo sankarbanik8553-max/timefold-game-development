@@ -7,7 +7,7 @@ import { aimFold, makeBlink, makeFold, FOLD_HOLD, type Fold, type FoldTarget } f
 import { faceHero, makeFoe, stepFoes, strikes, wayTo, type Foe, type FoeContext } from './foes';
 import {
   ARENA, BRIDGE_ISLE, COLUMN, FALL_Y, FINDS, GARDEN, GATE, GOALS, SKY_FLOOR, SKY_LIGHTS, UNDER_GOAL,
-  around, clamp, groundAt, pushOut, steepness, type GoalId, type V3, type World,
+  around, clamp, groundAt, pushOut, steepness, terrain, setAge, type GoalId, type V3, type World,
 } from './land';
 import { PLACES, newOpenSave, type OpenSave } from './save';
 
@@ -44,10 +44,10 @@ export type OpenEvent =
   | { type: 'enemy'; event: EnemyEvent } | { type: 'hit'; foe: Foe; shell: boolean } | { type: 'beaten'; foe: Foe }
   | { type: 'hurt'; amount: number } | { type: 'deny'; text: string }
   | { type: 'fold'; quick: boolean } | { type: 'foldClosed' } | { type: 'unfold' } | { type: 'foldedAway'; count: number } | { type: 'seam' }
-  | { type: 'goal'; id: GoalId } | { type: 'light'; id: string } | { type: 'found'; id: string } | { type: 'crossed'; world: World }
+  | { type: 'goal'; id: string } | { type: 'light'; id: string } | { type: 'found'; id: string } | { type: 'crossed'; world: World }
   | { type: 'wave'; n: number } | { type: 'checkpoint'; id: string };
 
-export interface UseTarget { kind: GoalId; label: string }
+export interface UseTarget { kind: string; label: string }
 interface Wave { at: number; kinds: string[] }
 const WAVES: Wave[] = [{ at: 0, kinds: ['shadowling', 'shadowling', 'shadowling', 'thornCrawler'] }, { at: 1, kinds: ['shadowling', 'echoWisp', 'shadowling', 'crystalStalker', 'shadowling'] }];
 const STRAYS = [['shadowling', 22, -18], ['shadowling', 25, -21], ['thornCrawler', 26, 3]] as const;
@@ -94,6 +94,17 @@ export class OpenSim {
 
   constructor(save: OpenSave = newOpenSave()) { this.sight.unlocked = true; this.load(save); }
 
+  /** A hook for levels: may this power be used yet? A text says why not. */
+  protected locked(_power: 'timeShift' | 'fold' | 'sight'): string | null { return null; }
+  /** Enemies that are here from the start. */
+  protected strays(): readonly (readonly [string, number, number])[] { return STRAYS; }
+  /** Would a stone that stands only in the other age appear around the hero? */
+  private wouldTrap(): boolean {
+    const to = this.era === 'past' ? 'present' : 'past', p = this.pos;
+    return around(this.world, p.x, p.z).some((s) => s.era === to && p.y + 1.5 > s.y0 && p.y + 0.3 < s.y1
+      && (s.hx !== undefined ? Math.abs(p.x - s.x) < s.hx + BODY_R && Math.abs(p.z - s.z) < s.hz! + BODY_R : Math.hypot(p.x - s.x, p.z - s.z) < s.r + BODY_R));
+  }
+
   load(save: OpenSave): void { this.save = save; this.placeAt(save.checkpoint); }
 
   get skyOpen(): boolean { return this.save.goals.length === GOALS.length; }
@@ -109,10 +120,10 @@ export class OpenSim {
     this.fx = p.fx; this.fz = p.fz;
     this.safe = { ...this.pos };
     this.mode = 'walk'; this.grounded = true; this.dashLeft = 0; this.energy = 100;
-    this.fold = null; this.lock = null; this.aim = null; this.era = 'present';
+    this.fold = null; this.lock = null; this.aim = null; this.setEra('present');
     this.vitality.reset(); this.sight.reset(); this.attack.reset();
     this.wave = -1;
-    this.foes = this.world === 'aetheria' ? STRAYS.map(([k, x, z]) => makeFoe(k, x, z, groundAt('aetheria', x, z), 'stray')) : [];
+    this.foes = this.world === 'aetheria' ? this.strays().map(([k, x, z]) => makeFoe(k, x, z, groundAt('aetheria', x, z), 'stray')) : [];
   }
 
   private context(): FoeContext { return { world: this.world, hero: this.pos, alive: this.vitality.alive, fold: this.fold, sight: this.sight.active, era: this.era }; }
@@ -144,10 +155,12 @@ export class OpenSim {
     this.energy -= n; this.rest = 0;
     return true;
   }
-  private deny(text: string, ev: OpenEvent[]): void { if (this.denyWait <= 0) { this.denyWait = 0.6; ev.push({ type: 'deny', text }); } }
+  protected deny(text: string, ev: OpenEvent[]): void { if (this.denyWait <= 0) { this.denyWait = 0.6; ev.push({ type: 'deny', text }); } }
 
   // ---------------------------------------------------------------- powers
   private powers(dt: number, inp: OpenInput, ev: OpenEvent[]): void {
+    const shut = (inp.sight && this.locked('sight')) || (inp.timeShift && this.locked('timeShift')) || (inp.fold && this.locked('fold'));
+    if (shut) { this.deny(shut, ev); return; }
     if (inp.sight) {
       const on = this.sight.active, r = this.sight.toggle();
       if (r.ok) ev.push({ type: on ? 'sightOff' : 'sightOn' }); else this.deny(r.reason ?? '', ev);
@@ -157,11 +170,15 @@ export class OpenSim {
     if (saw && !this.sight.active) ev.push({ type: 'sightOff' });
     if (inp.timeShift && this.eraWait <= 0) {
       if (this.world === 'underfold') this.deny('Nothing here ever had a past', ev);
-      else { this.era = this.era === 'past' ? 'present' : 'past'; this.eraWait = 0.7; ev.push({ type: 'era' }); }
+      else if (this.wouldTrap()) this.deny('Something stands here in the other age. Step aside first', ev);
+      else { this.setEra(this.era === 'past' ? 'present' : 'past'); this.eraWait = 0.7; ev.push({ type: 'era' }); }
     }
   }
 
+  private setEra(e: 'past' | 'present'): void { this.era = e; setAge(e); }
+
   private stepFold(dt: number, inp: OpenInput, ev: OpenEvent[]): void {
+    if (this.locked('fold')) { this.aim = null; return; }
     if (this.fold) {
       const f = this.fold, was = f.closed;
       if (!f.update(dt)) return this.endFold();
@@ -370,10 +387,16 @@ export class OpenSim {
     if (p.y <= g || (this.grounded && v.y <= 0 && p.y - g < 0.4)) {
       if (!this.grounded && v.y < -4) ev.push({ type: 'land' });
       p.y = g; v.y = Math.max(0, v.y);
-      if (v.y === 0) { this.grounded = true; this.airDash = true; this.feather = false; }
+      // rock this steep holds no foot: he slides down it and cannot jump off it
+      const sx = (terrain(p.x + 0.15, p.z) - terrain(p.x - 0.15, p.z)) / 0.3, sz = (terrain(p.x, p.z + 0.15) - terrain(p.x, p.z - 0.15)) / 0.3, slope = Math.hypot(sx, sz);
+      if (this.world === 'aetheria' && slope > 1.5 && Math.abs(g - terrain(p.x, p.z)) < 0.02) {
+        p.x -= (sx / slope) * 5 * dt; p.z -= (sz / slope) * 5 * dt;
+        p.y = groundAt(this.world, p.x, p.z, p.y); v.y = -5;
+        this.grounded = false;
+      } else if (v.y === 0) { this.grounded = true; this.airDash = true; this.feather = false; }
     } else this.grounded = false;
     this.safeWait -= dt;
-    if (this.grounded && this.safeWait <= 0 && !this.fold && (this.world !== 'aetheria' || steepness(p.x, p.z) < 0.8 || p.y > 9)) { this.safe = { ...p }; this.safeWait = 0.6; }
+    if (this.grounded && this.safeWait <= 0 && !this.fold && !around(this.world, p.x, p.z).some((s) => s.era && Math.abs(p.y - s.y1) < 0.05) && (this.world !== 'aetheria' || steepness(p.x, p.z) < 0.8 || p.y > 9)) { this.safe = { ...p }; this.safeWait = 0.6; }
     if (p.y < FALL_Y) this.fall(ev, false);
   }
   private feather = false;
@@ -424,7 +447,7 @@ export class OpenSim {
     if (Math.hypot(p.x - GATE.x, p.y + 0.8 - GATE.y) > GATE.r) return;
     if (!this.gateOpen) { p.z = was.z; this.vel.z = 0; this.deny('The gate is still closed: wake the three lights of the sky', ev); return; }
     this.world = this.world === 'aetheria' ? 'underfold' : 'aetheria';
-    this.era = 'present';
+    this.setEra('present');
     this.fold = null; this.lock = null;
     this.foes = [];
     ev.push({ type: 'crossed', world: this.world });
@@ -452,19 +475,19 @@ export class OpenSim {
     return null;
   }
 
-  private goal(id: GoalId, ev: OpenEvent[]): void {
+  protected goal(id: GoalId, ev: OpenEvent[]): void {
     if (this.save.goals.includes(id)) return;
     this.save.goals.push(id);
     ev.push({ type: 'goal', id });
     if (this.skyOpen) ev.push({ type: 'skyOpen' });
   }
 
-  private places(inp: OpenInput, ev: OpenEvent[]): void {
+  protected places(inp: OpenInput, ev: OpenEvent[]): void {
     const p = this.pos;
     if (inp.use) {
       const t = this.target();
       if (t?.kind === 'garden' && this.era !== 'past') this.deny('It sleeps now. Long ago it shone: try Time Shift', ev);
-      else if (t) this.goal(t.kind, ev);
+      else if (t) this.goal(t.kind as GoalId, ev);
     }
     if (this.world === 'aetheria') {
       this.ring(ev);
@@ -474,6 +497,12 @@ export class OpenSim {
         if (this.gateOpen) ev.push({ type: 'gateOpen' });
       }
     } else if (!this.save.done && Math.hypot(p.x - UNDER_GOAL.x, p.y + 0.8 - UNDER_GOAL.y, p.z - UNDER_GOAL.z) < 3) { this.save.done = true; ev.push({ type: 'done' }); }
+    this.findAndRest(ev);
+  }
+
+  /** Things to pick up, and waystones. */
+  protected findAndRest(ev: OpenEvent[]): void {
+    const p = this.pos;
     for (const f of FINDS) {
       if (f.world !== this.world || this.save.got.includes(f.id) || (f.hidden && !this.sight.active)) continue;
       if (Math.hypot(p.x - f.x, p.y + 0.8 - f.y, p.z - f.z) < 1.5) { this.save.got.push(f.id); ev.push({ type: 'found', id: f.id }); }
