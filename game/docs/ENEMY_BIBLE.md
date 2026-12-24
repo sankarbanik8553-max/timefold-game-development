@@ -16,7 +16,7 @@ Source of truth in code: `src/enemies/EnemyConfig.ts` (stats), `src/enemies/Enem
 | 16–30 | elite | — | not designed yet |
 | 31–50 | legendary | — | not designed yet |
 
-Bosses (`src/combat/BossManager.ts`): the **Warden (Ch 4) is implemented**. Echo Guardian (Ch 5), Collapsed Core (Ch 7) and
+Bosses (`src/combat/BossManager.ts`): the **Warden (Ch 4) and the Echo Guardian (Ch 5) are implemented**. Collapsed Core (Ch 7) and
 The Keeper (Ch 8) are names only and cannot be spawned.
 
 An earlier tier may appear beside the current one (Level 8 mixes basic and advanced enemies), never a later one.
