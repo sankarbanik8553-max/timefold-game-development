@@ -8,6 +8,7 @@ chip). They compare builds with each other. They are **not** frame rates a phone
 | Cause | Evidence | Fix |
 |---|---|---|
 | Freezes while playing: graphics programs and pictures were prepared the first time an enemy, a power or a fade appeared | Old build: 3 programs in one Level 11 fight; 1 program and 3 large pictures in Level 3 | `src/core/warmUp.ts`: everything is built and drawn once, very small, behind the loading screen |
+| Freeze of seconds at the start of a level: the loading screen closed before the graphics work was done | Level 4: 8 frames in the first 8 s (stalls of 2.6 s and 6.8 s) in one run; the Milestone 6 build stalled as well | Loading ends only when the chip reports that all of it is finished: 43 frames in the same 8 s |
 | Live blur behind every button and panel | About 13 % of each frame (164 → 143 ms) | On touch screens the glass look is a see-through tint. The blur stays on computers |
 | Up to 8 small glow lights worked out for every point on the screen | Counted in the scene | `src/effects/glowLight.ts`: off on Low; crystals keep their own glow |
 | A moving-cloud sky drawn behind a painting that hides it | Read in the code | `AncientForest.settle()` stops it once the paintings are up |
@@ -22,15 +23,15 @@ Steps, in this order: after-effects → shadows → sharpness 1.25 → half the 
 - Below 48 frames a second for 1.5 s: the next step is taken.
 - 25 s of play at 57 or more: the **next** level starts one step richer. Never in the middle of a level.
 - A step that was needed is not undone later. The result is kept on the device (`timefold.comfort`).
-- `?noadapt` in the address switches all of this off, for tests and photographs.
+- `?noadapt` in the address keeps the picture the quality starts with; with `&comfort=0` it is the richest one. For tests and photographs.
 
 ## Measured (Low, emulated phone, middle frame time of 5 s of play, lower is better)
 
-| Level | Before (Milestone 6) | Now, as a weak phone starts | Now, every step earned |
+| Level | Before (Milestone 6) | Now, as a weak phone starts | Richest picture (earlier run) |
 |---|---|---|---|
-| 1 | 146 ms | **134 ms** | 341 ms |
-| 5 | 141 ms | **104 ms** | 232 ms |
-| 11 | 162 ms | **120 ms** | 258 ms |
+| 1 | 177 ms | **143 ms** | 341 ms |
+| 5 | 146 ms | **110 ms** | 232 ms |
+| 11 | 171 ms | **122 ms** | 258 ms |
 
 The full picture costs about twice the old one here, which is why it has to be earned.
 

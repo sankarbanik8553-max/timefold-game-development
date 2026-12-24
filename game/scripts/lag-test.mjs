@@ -29,8 +29,8 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ ...devices['Pixel 7 landscape'] });
 
-/** [level, first fight, with Time Shift] */
-for (const [level, fight] of [[3, 'l3-root-yard'], [8, 'l8-loading-hall'], [10, 'l10-assembly-hall']]) {
+/** [level, first fight, comfort steps taken] */
+for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-hall', 5], [10, 'l10-assembly-hall', 0]]) { // light, light, richest picture
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -44,7 +44,7 @@ for (const [level, fight] of [[3, 'l3-root-yard'], [8, 'l8-loading-hall'], [10, 
       G[n] = function (...a) { const s = a[a.length - 1]; if (s && s.width >= 256) window.__big++; return f.apply(this, a); };
     }
   });
-  await page.goto(`http://localhost:${PORT}/?level=${level}&quality=low&noadapt`);
+  await page.goto(`http://localhost:${PORT}/?level=${level}&quality=low&noadapt&comfort=${comfort}`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await page.evaluate(() => window.__timefold.start('play'));
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 30000 });

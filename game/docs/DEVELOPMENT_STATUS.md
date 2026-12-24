@@ -1,7 +1,7 @@
 # Development Status
 
 ## Milestone 7: smooth play, realistic scenery, balance (2026-12-24, user requests)
-✅ **Lag**: six causes found and fixed, weak phones start in a light picture and earn a richer one. See PERFORMANCE.md.
+✅ **Lag**: seven causes found and fixed, weak phones start in a light picture and earn a richer one. See PERFORMANCE.md.
 ✅ **Scattering while running**: enemies, platforms and bolts moved in steps while the camera moved smoothly; walk and run animations did
    not add up to one whole pose; the hero blinked when hurt; shadows crawled; colours were split at the edges. All five fixed (`utils/drawn.ts`, `characters/clipBlend.ts`).
 ✅ **Realistic scenery**: scanned stone, earth, bark, rocks, logs, ferns, trees and lamps (Poly Haven, CC0) in all four regions, 6.2 MB.

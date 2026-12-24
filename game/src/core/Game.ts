@@ -100,7 +100,7 @@ export interface DebugHandle {
   /** Dev inspection only: the live scene. */
   scene: () => THREE.Scene;
   camera: () => THREE.Camera;
-  state: () => GameState;
+  state: () => GameState | 'loading';
   player: () => { x: number; y: number; grounded: boolean };
   move: () => Record<string, number | boolean>;
   era: () => Era;
@@ -215,6 +215,8 @@ export class Game {
   private lesson: { id: SkillId; text: string; shown: number } | null = null;
   private lessonWait = 0;
   /** ?noadapt disables adaptive quality (for reproducible screenshots in software rendering). */
+  /** `?noadapt`: stay at the picture this quality starts with. `?comfort=0`: at the richest (0–5), for tests and photographs. */
+  private readonly pinned = new URLSearchParams(location.search).get('comfort');
   private readonly noAdapt = new URLSearchParams(location.search).has('noadapt');
 
   constructor(private container: HTMLElement, private levelDef: LevelDef) {
@@ -246,7 +248,11 @@ export class Game {
     await Promise.all(waits);
     this.env.settle();
     await this.warm();
+    this.ready = true;
   }
+
+  /** Loading and warm-up are over: only now may the player begin. */
+  private ready = false;
 
   /** Build every enemy of the level and draw everything once, small, while the loading screen is still up. */
   private async warm(): Promise<void> {
@@ -263,6 +269,10 @@ export class Game {
     this.post?.setSize(96, 40, 1);
     warmUp(this.scene, () => (this.post ? this.post.render(0, true) : this.renderer.render(this.scene, this.cam.camera)));
     this.scene.remove(...bodies);
+    // The chip works behind our back: ask for one point of the picture, which waits until all of it is done.
+    // Otherwise the loading screen would close early and the rest be paid as a freeze in the first seconds.
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     this.renderer.setPixelRatio(this.pixelRatio);
     this.resize();
   }
@@ -293,7 +303,7 @@ export class Game {
       : s.graphics);
     const preset = GRAPHICS_PRESETS[this.quality];
     setLite(this.quality === 'low');
-    this.comfort = new Comfort(...(this.noAdapt ? [0] as [number] : loadComfort(this.quality, firstComfort(this.quality, isTouch))));
+    this.comfort = new Comfort(...(this.noAdapt ? [this.pinned !== null ? Number(this.pinned) || 0 : firstComfort(this.quality, isTouch)] as [number] : loadComfort(this.quality, firstComfort(this.quality, isTouch))));
     this.renderer = new THREE.WebGLRenderer({ antialias: preset.antialias, powerPreference: 'high-performance' });
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap);
     this.renderer.setPixelRatio(this.pixelRatio);
@@ -1684,7 +1694,7 @@ export class Game {
       roadLength: () => { const r = Object.values(ROADS).find((o) => o.levelId === this.levelDef.id); return r ? roadLength(r) : 0; },
       scene: () => this.scene,
       camera: () => this.cam.camera,
-      state: () => this.state,
+      state: () => (this.ready ? this.state : 'loading'),
       player: () => ({ x: this.player.position.x, y: this.player.position.y, grounded: this.player.move.grounded }),
       move: () => ({ ...this.player.move, jumpHeld: this.input.held('jump') }),
       era: () => this.time.era,

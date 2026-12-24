@@ -4,7 +4,23 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-24, Enemy Milestone 6: Abandoned City and the Warden (all executed here)
+## Latest full run — 2026-12-24, Milestone 7: smooth play, scenery, balance (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 533 / 533. New: `balance`, `comfort`, `smoothMotion` |
+| `smoke:lag` 15 (new) | ✅ nothing is built or uploaded during play in Levels 3, 8 (light picture) and 10 (richest) |
+| smoke 42 · skills 38 · combat 30 · touch 27 · campaign 27 · trials 27 · loading 25 · canyons 24 · city 23 · advanced 22 · guardian 16 · screens 16 · pastself 15 · sculpted 15 · combat2 14 | ✅ all passed. Skills needed a second run: its test waited a fixed 6 s for something that takes 4 s of game time |
+| Website | ✅ 72 / 72 unit, 147 / 147 end-to-end |
+| Middle frame time, old → new as a weak phone starts (software rendering, only for comparison) | Level 1: 177 → 143 ms; Level 5: 146 → 110; Level 11: 171 → 122 |
+| Android app | ✅ built, signature verified (debug), 57.1 MB. Not installed anywhere |
+| Real Android phone, a person judging the difficulty | ❌ not done |
+
+Milestone brief §17: 1 no enemies in Levels 1–2, 2 first enemy in Level 3, 3 beginner enemies in 3–7, 4 stronger ones after 7, 5 distinct behaviours,
+6 visible warnings, 7 abilities against enemies, 8 Time Spear, 9 boss phases, 10 nothing blocks the way, 12 puzzles and saves: covered by the runs above.
+**11 (Android browsers): only on an emulated phone.**
+
+## Earlier full run — 2026-12-24, Enemy Milestone 6: Abandoned City and the Warden (all executed here)
 
 | Check | Result |
 |---|---|

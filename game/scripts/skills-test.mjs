@@ -104,7 +104,18 @@ async function lessons() {
   const text = await page.locator('.hint').first().innerText();
   check('It is explained in a calm moment, naming its key', told && /\bR\b/.test(text) && text.length <= 110, `${text} (${text.length})`);
   await shot('skills-01-lesson');
-  await sleep(6000);
+  // the game marks the lesson as read in the save after 4 s of game time (slower than the clock on a slow machine)
+  const isMarked = () => page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open('timefold');
+    r.onerror = () => res(false);
+    r.onsuccess = () => {
+      const q = r.result.transaction('saves').objectStore('saves').get('slot1');
+      q.onsuccess = () => { r.result.close(); res(q.result?.storyFlags?.['skill:timePulse'] === true); };
+    };
+  }));
+  let marked = false;
+  for (let i = 0; i < 40 && !marked; i++) { await sleep(500); marked = await isMarked(); }
+  check('The lesson is marked as read in the save', marked);
   await open(4, null, 'play');
   const again = await page.waitForFunction(() => /New: Time Pulse/.test(document.querySelector('.hint').textContent), null, { timeout: 14000 }).then(() => true, () => false);
   check('It is not explained again', !again);
