@@ -30,3 +30,23 @@ No enemies, as before: the first fight is in Level 3.
 ## Decisions made here (small, can be changed)
 - The fold is learned at the end of Level 1. Earlier it would let players skip the Time Shift lessons; later it would hide the idea that stands out.
 - Shifting time is refused where a stone would appear around the hero, as in the old levels.
+
+## Level 2: the land (metres; start in the south)
+| Place | Where | What happens |
+|---|---|---|
+| Forest road | (0, 64) | Start |
+| Chasm, 13 m wide | z = 45 … 32 | Past: the bridge is whole. Or fold the far side here |
+| Gate clearing | (0, 27) | Sun Disc in the west (Past only), Gate Keeper's log in the east |
+| Chronari gate | (0, 4) | Past: sealed. Present: crumbled, open |
+| Cliff, 5 m | z = −16 | Stairs at x = 12, only in the Past |
+| Mural | (0, −26) | Touch it: the Core learns Echo Sight |
+| Star, sun and moon stones | (23, −37), (−21, −41), (2, −44) | Order star, sun, moon, shown by Echo Sight. Long ago living roots close round the star stone; the moon stone answers only in the Past |
+| Watcher's Ledge | (−18.6, −27.4) | Secret: steps that are firm only while Echo Sight is open |
+| Shrine door and Time Shrine | (0, −56), (0, −70) | The door sinks when all three are lit. Goal |
+
+## State
+| Level | Rules (unit tests) | Picture | Browser test | In the campaign |
+|---|---|---|---|---|
+| 1 | done, `tests/openWakingGrove.test.ts` | done, `?level=1&open` | `npm run smoke:open1` | no |
+| 2 | done, `tests/openForestGate.test.ts` | written, `?level=2&open`, not yet checked | no | no |
+| 3, 4 | no | no | no | no |

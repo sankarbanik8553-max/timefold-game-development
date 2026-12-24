@@ -11,10 +11,12 @@ import type { LevelDef } from '../levels/LevelData';
 import type { Fold, FoldTarget } from './fold';
 import { bends, foldData } from './foldShader';
 import {
-  ARENA, ARENA_PILLARS, BRIDGE_ISLE, CELL, COLUMN, FINDS, GARDEN, GATE, GOALS, HALF_SIZE, ISLES, PLAZA, PLAZA_PILLARS, ROCKS, SKY_LIGHTS, SOLIDS, SPAWN, TREES, UNDER_GOAL,
+  ARENA_PILLARS, BRIDGE_ISLE, CELL, COLUMN, FINDS, GARDEN, GATE, GOALS, HALF_SIZE, ISLES, PAVED, PLAZA_PILLARS, RIMS, ROCKS, SKY_LIGHTS, SOLIDS, TREES, UNDER_GOAL,
   clamp, groundAt, noise, pathMask, rnd, smooth, steepness, terrain, type V3, type World,
 } from './land';
 import { PLACES, type OpenSave } from './save';
+import type { OpenSim } from './OpenSim';
+import type { OpenStory } from './story';
 
 /** The stub the shared sky, light and loading code needs. Its empty bounds keep level scenery out. */
 export const OPEN_LEVEL: LevelDef = {
@@ -62,18 +64,18 @@ export class OpenView {
   private inner: Inner;
   private grass: Cell[] = [];
   private grassFar = 40;
-  private now = new THREE.Group();
-  private then = new THREE.Group();
+  readonly now = new THREE.Group();
+  readonly then = new THREE.Group();
   private goalLights = new Map<string, { gem: THREE.MeshStandardMaterial; beam: THREE.ShaderMaterial; body: THREE.Object3D }>();
   private orbs = new Map<string, THREE.Mesh>();
   private finds = new Map<string, THREE.Mesh>();
   private lamps = new Map<string, THREE.MeshStandardMaterial>();
   private column!: THREE.Mesh;
   private columnMat!: THREE.ShaderMaterial;
-  private gate!: { root: Record<World, THREE.Group>; mat: Record<World, THREE.ShaderMaterial>; shot: THREE.WebGLRenderTarget; tear: THREE.Mesh[] };
+  private gate: { root: Record<World, THREE.Group>; mat: Record<World, THREE.ShaderMaterial>; shot: THREE.WebGLRenderTarget; tear: THREE.Mesh[] } | null = null;
   private spin: THREE.Object3D[] = [];
-  private skyU!: THREE.Mesh;
-  private skyMat!: THREE.ShaderMaterial;
+  private skyU?: THREE.Mesh;
+  private skyMat?: THREE.ShaderMaterial;
   private mark = new THREE.Group();
   private markMat = additive(CYAN, 0.9, { depthTest: false });
   private seam: THREE.Mesh;
@@ -96,8 +98,10 @@ export class OpenView {
   private foldWas: Fold | null = null;
   private shadeAt = new THREE.Vector3();
 
-  constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private preset: GraphicsPreset) {
-    this.env = new AncientForest(scene, OPEN_LEVEL, preset);
+  private live: ReturnType<OpenStory['build']> | null = null;
+
+  constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private preset: GraphicsPreset, private story: OpenStory | null = null) {
+    this.env = new AncientForest(scene, story?.level ?? OPEN_LEVEL, preset);
     this.inner = this.env as unknown as Inner;
     // out in the open there is real daylight: clear blue above, a pale warm haze far off
     const day = this.inner.looks;
@@ -126,11 +130,9 @@ export class OpenView {
     this.buildGround();
     this.buildTrees();
     this.buildPlants();
-    this.buildStone();
-    this.buildSky();
-    this.buildGoals();
-    this.buildUnderfold();
-    this.buildGate();
+    if (story) { this.land.aetheria.add(this.still); this.live = story.build(this); }
+    else { this.buildStone(); this.buildSky(); this.buildGoals(); this.buildUnderfold(); this.buildGate(); }
+    this.buildFinds();
     this.land.aetheria.add(this.now, this.then);
     this.bake();
 
@@ -169,7 +171,9 @@ export class OpenView {
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMix;\nvarying vec3 vAt;\nuniform sampler2D tSoil;\nuniform sampler2D tRock;\nuniform sampler2D tStone;\nuniform vec3 cGrass;\nuniform vec3 cSoil;\nuniform vec3 cRock;\nuniform vec3 cStone;')
           .replace('#include <map_fragment>', `
             // each layer is only read where it shows: a phone spends most of a frame on the ground
-            vec2 dx = dFdx(vMapUv), dy = dFdy(vMapUv), cliff = vec2((vAt.x + vAt.z) * 0.24, vAt.y * 0.3), cx = dFdx(cliff), cy = dFdy(cliff);
+            vec2 dx = dFdx(vMapUv), dy = dFdy(vMapUv), cliffX = vec2(vAt.z * 0.24, vAt.y * 0.3), cliffZ = vec2(vAt.x * 0.24, vAt.y * 0.3), ax = dFdx(cliffX), ay = dFdy(cliffX), bx = dFdx(cliffZ), by = dFdy(cliffZ);
+            vec3 face = cross(dFdx(vAt), dFdy(vAt));
+            float side = smoothstep(0.35, 0.65, abs(face.x) / max(abs(face.x) + abs(face.z), 1e-9));
             vec3 ground;
             if (gl_FrontFacing) {
               float wall = smoothstep(0.3, 0.7, vMix.y);
@@ -182,7 +186,13 @@ export class OpenView {
                 if (bare > 0.0) ground = mix(ground, textureGrad(tSoil, vMapUv, dx, dy).rgb * cSoil * 1.25, bare);
                 if (paved > 0.0) ground = mix(ground, textureGrad(tStone, vMapUv * 0.8, dx * 0.8, dy * 0.8).rgb * cStone, paved);
               }
-              if (wall > 0.0) ground = mix(ground, textureGrad(tRock, cliff, cx, cy).rgb * cRock, wall);
+              if (wall > 0.0) {
+                // the rock is laid on from the side it faces, so that it never smears
+                vec3 stone = vec3(0.0);
+                if (side > 0.0) stone += side * textureGrad(tRock, cliffX, ax, ay).rgb;
+                if (side < 1.0) stone += (1.0 - side) * textureGrad(tRock, cliffZ, bx, by).rgb;
+                ground = mix(ground, stone * cRock, wall);
+              }
             } else ground = textureGrad(tRock, vMapUv * 0.55, dx * 0.55, dy * 0.55).rgb * cRock * 2.6 + textureGrad(tSoil, vMapUv * 0.4, dx * 0.4, dy * 0.4).rgb * cSoil * 1.4;
             diffuseColor.rgb *= ground;`);
       };
@@ -197,9 +207,8 @@ export class OpenView {
         const gi = ci + i, gj = cj + j, x = gi * CELL - HALF_SIZE, z = gj * CELL - HALF_SIZE, y = h(gi, gj);
         const nx = h(Math.max(0, gi - 1), gj) - h(Math.min(n, gi + 1), gj), nz = h(gi, Math.max(0, gj - 1)) - h(gi, Math.min(n, gj + 1)), l = Math.hypot(nx, 2 * CELL, nz);
         pos.push(x, y, z); nor.push(nx / l, (2 * CELL) / l, nz / l); uv.push(x / 2, z / 2);
-        const steep = Math.hypot(nx, nz) / (2 * CELL), a = Math.hypot(x - ARENA.x, z - ARENA.z), p = Math.hypot(x, z);
-        const stone = Math.max(smooth(12.6, 11.4, a), smooth(PLAZA.r - 1, PLAZA.r - 2.4, p));
-        mix.push(Math.max(pathMask(x, z), smooth(7, 3, Math.hypot(x - SPAWN.x, z - SPAWN.z)) * 0.8, smooth(-1, -9, y), stone * 0), smooth(0.75, 1.3, steep), stone * (0.45 + noise(x * 0.8, z * 0.8) * 0.7));
+        const steep = Math.hypot(nx, nz) / (2 * CELL), stone = PAVED.reduce((m, p) => Math.max(m, smooth(p.r, p.r - 1.3, Math.hypot(x - p.x, z - p.z))), 0);
+        mix.push(Math.max(pathMask(x, z), smooth(7, 3, Math.hypot(x - PLACES[0].x, z - PLACES[0].z)) * 0.8, smooth(-1, -9, y), stone * 0), smooth(0.75, 1.3, steep), stone * (0.45 + noise(x * 0.8, z * 0.8) * 0.7));
       }
       for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b = a + 1, c = a + w + 1; idx.push(a, c, b, c, c + 1, b); }
       const g = new THREE.BufferGeometry();
@@ -288,7 +297,7 @@ export class OpenView {
   }
 
   private open(x: number, z: number): boolean {
-    return Math.hypot(x, z) < 80 && pathMask(x, z) < 0.25 && Math.hypot(x, z) > PLAZA.r - 0.6 && Math.hypot(x - ARENA.x, z - ARENA.z) > 12.4 && terrain(x, z) > -1.5 && steepness(x, z) < 0.85;
+    return Math.hypot(x, z) < 80 && pathMask(x, z) < 0.25 && PAVED.every((p) => Math.hypot(x - p.x, z - p.z) > p.r - 0.2) && terrain(x, z) > -1.5 && steepness(x, z) < 0.85;
   }
 
   private buildPlants(): void {
@@ -329,6 +338,8 @@ export class OpenView {
       rocks[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s * tall, s)));
     };
     for (const p of ROCKS) rock(p.kind, p.x, p.y - 0.15, p.z, p.size, p.turn);
+    RIMS.forEach(([x, z, size, up], i) => rock(i % 4, x, up, z, size, i * 1.9, 0.8));
+    if (!this.story) {
     for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28 + r() * 0.2, R = GARDEN.r + 1.7 + r() * 0.8, x = GARDEN.x + Math.cos(a) * R, z = GARDEN.z + Math.sin(a) * R; rock(i % 4, x, terrain(x + Math.cos(a), z + Math.sin(a)) - 0.7 + r() * 1.6, z, 2.4 + r() * 1.7, r() * 6, 1.4); }
     for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.28 + r() * 0.1, R = i % 2 ? BRIDGE_ISLE.r + 2 : BRIDGE_ISLE.moat - 1.2, x = BRIDGE_ISLE.x + Math.cos(a) * R, z = BRIDGE_ISLE.z + Math.sin(a) * R; if (Math.abs(z - BRIDGE_ISLE.z) > 3 || x < BRIDGE_ISLE.x) rock(i % 4, x, -4 - r() * 6, z, 4 + r() * 3, r() * 6, 1.3); }
     // the rims of the ravine, so that no edge is a ruler's line
@@ -337,31 +348,62 @@ export class OpenView {
       if (Math.abs(z - BRIDGE_ISLE.z) < 3.4 && x > BRIDGE_ISLE.x || Math.hypot(x, z) > 84) continue;
       rock(i % 4, x, -1.5 - r() * 0.5, z, 2.8 + r() * 1.2, r() * 6, 0.8);
     }
+    }
     for (const n of [0, 1, 2, 3]) { const m = kit.model(`rock${n}` as ScanModel); if (m && rocks[n].length) for (const c of this.squares(m.geo, m.mat, rocks[n], 48)) c.mesh.castShadow = true; }
   }
 
   // ---------------------------------------------------------------- stone
-  private box(g: THREE.Object3D, mat: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, turn = 0): THREE.Mesh {
+  box(g: THREE.Object3D, mat: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, turn = 0): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true;
     g.add(m);
     return m;
   }
-  private tube(g: THREE.Object3D, mat: THREE.Material, x: number, y0: number, z: number, r0: number, r1: number, h: number, sides = 14): THREE.Mesh {
+  tube(g: THREE.Object3D, mat: THREE.Material, x: number, y0: number, z: number, r0: number, r1: number, h: number, sides = 14): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, sides, Math.max(1, Math.ceil(h / 2))), mat);
     m.position.set(x, y0 + h / 2, z); m.castShadow = m.receiveShadow = true;
     g.add(m);
     return m;
   }
-  private still = new THREE.Group();
+  readonly still = new THREE.Group();
 
-  private pillar(x: number, z: number, r: number, h: number, whole: number): void {
+  pillar(x: number, z: number, r: number, h: number, whole: number): void {
     const M = this.env.M, y = terrain(x, z) - 0.4;
     this.box(this.still, M.ruinPast, x, y + 0.45, z, r * 2.5, 0.45, r * 2.5);
     this.tube(this.still, M.ruin, x, y + 0.5, z, r * 1.06, r * 0.94, h - 0.5);
     const cap = (g: THREE.Object3D, top: number) => { this.box(g, M.ruinPast, x, top + 0.15, z, r * 2.6, 0.34, r * 2.6); this.box(g, M.gold, x, top - 0.1, z, r * 2.15, 0.14, r * 2.15); };
     // a broken pillar is whole in the past
     if (h < whole) { this.tube(this.then, M.ruinPast, x, y + h, z, r * 0.94, r * 0.9, whole - h); cap(this.then, y + whole); } else cap(this.still, y + h);
+  }
+
+  /** One rock of the scanned set, of about `size` metres. */
+  rock(g: THREE.Object3D, kind: number, x: number, y: number, z: number, size: number, turn: number): void {
+    const m = scenery()?.model(`rock${kind % 4}` as ScanModel), o = m ? new THREE.Mesh(m.geo.clone(), m.mat) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 0), this.env.M.rock);
+    o.scale.setScalar(m ? size / span(m.geo) : size); o.position.set(x, y, z); o.rotation.y = turn;
+    o.castShadow = o.receiveShadow = true;
+    o.userData.asIs = true;
+    this.loose.push([g, o]);
+  }
+  /** The leaves of a single great tree. */
+  crown(g: THREE.Object3D, x: number, y: number, z: number, wide: number): void {
+    const leaves = scenery()?.cards.get('leaves'), r = rnd(Math.round(x * 7 + z)), q = new THREE.Quaternion(), e = new THREE.Euler(), ms: THREE.Matrix4[] = [];
+    for (let k = 0; k < (this.preset.foliageDensity >= 0.7 ? 46 : 26); k++) {
+      const a = r() * 6.28, d = Math.sqrt(r()) * wide * 0.8, s = wide * (0.5 + r() * 0.3);
+      q.setFromEuler(e.set((r() - 0.5) * 0.8, r() * 6.28, (r() - 0.5) * 0.8));
+      ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x + Math.cos(a) * d, y + (r() - 0.35) * wide * 0.7, z + Math.sin(a) * d), q, new THREE.Vector3(s, s * 0.8, s)));
+    }
+    const root = new THREE.Group(), tint = new THREE.Color();
+    for (const c of this.squares(leaves ? card(1, 1, true) : new THREE.IcosahedronGeometry(0.5, 1), leaves ? this.leaf(leaves, [2, 2], 0.09, 'round', this.inner.leafMats) : this.env.M.leaf, ms, 64, () => tint.setHSL(0.12, 0.08, 0.72 + r() * 0.28), root)) { c.mesh.castShadow = this.preset.shadowMapSize > 1024; this.env.noAO.push(c.mesh); }
+    this.loose.push([g, root]);
+  }
+  /** Things kept out of the merging of plain stone. */
+  private loose: [THREE.Object3D, THREE.Object3D][] = [];
+  /** A tall beam of light; the returned function sets its colour and strength. */
+  beam(x: number, y: number, z: number): (color: number, strength: number) => void {
+    const mat = shaft(GOLD), m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 40, 14, 1, true).translate(0, 20, 0), mat);
+    m.position.set(x, y, z);
+    this.land.aetheria.add(m);
+    return (color, strength) => { (mat.uniforms.color.value as THREE.Color).setHex(color); mat.uniforms.opacity.value = strength; m.visible = strength > 0.01; };
   }
 
   private buildStone(): void {
@@ -431,7 +473,7 @@ export class OpenView {
     for (const l of SKY_LIGHTS) this.orbs.set(l.id, this.orb(this.land.aetheria, l, 0.55, GOLD));
   }
 
-  private orb(g: THREE.Object3D, at: V3, size: number, color: number): THREE.Mesh {
+  orb(g: THREE.Object3D, at: V3, size: number, color: number): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(size, 1), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.75, flatShading: true, roughness: 0.2 }));
     const halo = new THREE.Mesh(new THREE.SphereGeometry(size * 1.9, 16, 12), additive(color, 0.1));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(size * 2.3, 0.05, 6, 40), this.env.M.gold);
@@ -460,6 +502,11 @@ export class OpenView {
       this.land.aetheria.add(body, b);
       this.goalLights.set(g.id, { gem, beam: mat, body });
     }
+  }
+
+  /** Things to pick up, and the waystones. */
+  private buildFinds(): void {
+    const M = this.env.M;
     const shard = new THREE.OctahedronGeometry(0.22, 0);
     const cyan = new THREE.MeshStandardMaterial({ color: 0x9ff4ff, emissive: 0x22d3ee, emissiveIntensity: 0.7, roughness: 0.15, flatShading: true });
     const gold = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0xffa62a, emissiveIntensity: 0.7, roughness: 0.15, flatShading: true });
@@ -608,7 +655,9 @@ export class OpenView {
 
   /** The picture of the other world, taken with the player's own camera: the gate is a window, not a painting. */
   lookThrough(camera: THREE.PerspectiveCamera, hide: THREE.Object3D[], open: boolean): boolean {
-    const g = this.gate, at = g.root[this.world].position, d = camera.position.distanceTo(at);
+    const g = this.gate;
+    if (!g) return false;
+    const at = g.root[this.world].position, d = camera.position.distanceTo(at);
     const u = g.mat[this.world].uniforms;
     if (!open || d > 90 || !g.tear[0].visible) { u.live.value = 0; return false; }
     const v = at.clone().project(camera);
@@ -636,7 +685,8 @@ export class OpenView {
   // ---------------------------------------------------------------- finishing and every frame
   private bake(): void {
     const dressed = (m: THREE.Mesh) => Boolean((m.material as THREE.MeshStandardMaterial).normalMap);
-    for (const g of [this.still, this.now, this.then, this.land.underfold.children.find((c) => c instanceof THREE.Group)!]) { bakeWorldUVs(g, 2, dressed); mergeByMaterial(g as THREE.Group); }
+    for (const g of [this.still, this.now, this.then, this.land.underfold.children.find((c) => c instanceof THREE.Group)]) if (g) { bakeWorldUVs(g, 2, dressed); mergeByMaterial(g as THREE.Group); }
+    for (const [g, o] of this.loose) g.add(o);
     for (const w of ['aetheria', 'underfold'] as const) this.land[w].updateMatrixWorld(true);
     for (const w of ['aetheria', 'underfold'] as const) this.land[w].traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach(bends); });
     // what can be cut out of view has to follow the land when it folds
@@ -678,10 +728,10 @@ export class OpenView {
 
   private centre(cam: THREE.Vector3): void {
     this.inner.sky.position.copy(cam);
-    this.skyU.position.copy(cam);
+    this.skyU?.position.copy(cam);
   }
 
-  update(dt: number, time: number, o: { world: World; focus: THREE.Vector3; camera: THREE.Vector3; save: OpenSave; split: boolean; skyOpen: boolean; gateOpen: boolean; past: boolean; sight: number; aim: FoldTarget | null; fold: Fold | null; calm: boolean }): void {
+  update(dt: number, time: number, o: { world: World; focus: THREE.Vector3; camera: THREE.Vector3; save: OpenSave; split: boolean; skyOpen: boolean; gateOpen: boolean; past: boolean; sight: number; aim: FoldTarget | null; fold: Fold | null; calm: boolean; sim: OpenSim }): void {
     if (this.world !== o.world) this.setWorld(o.world);
     const goal = o.past ? 1 : 0;
     if (this.blend !== goal && o.world === 'aetheria') {
@@ -697,7 +747,7 @@ export class OpenView {
     sun.position.copy(at).addScaledVector(SUN, 42);
     if (this.inner.particles) this.inner.particles.position.z = o.focus.z;
     this.centre(o.camera);
-    this.skyMat.uniforms.time.value = o.calm ? 0 : time;
+    if (this.skyMat) this.skyMat.uniforms.time.value = o.calm ? 0 : time;
     this.uncut(o.fold);
     // grass is only worth drawing nearby; folded land brings far grass near
     if (o.world === 'aetheria') for (const c of this.grass) {
@@ -712,6 +762,8 @@ export class OpenView {
     }
 
     const beat = 0.5 + Math.sin(time * 2.2) * 0.5;
+    if (this.live) this.live(o.sim, { time, past: o.past, calm: o.calm, sight: o.sight });
+    else {
     for (const g of GOALS) {
       const l = this.goalLights.get(g.id)!, done = o.save.goals.includes(g.id), awake = done || (g.id === 'garden' && o.past);
       l.gem.color.setHex(awake ? 0xffe6a8 : 0x4a6470); l.gem.emissive.setHex(awake ? 0xffa62a : 0x000000); l.gem.emissiveIntensity = done ? 0.9 : 0.5;
@@ -723,19 +775,20 @@ export class OpenView {
     const col = this.columnMat.uniforms.opacity;
     col.value += ((o.skyOpen ? 0.75 + beat * 0.25 : 0) - col.value) * Math.min(1, dt * 1.5);
     this.column.visible = col.value > 0.01 && !(o.fold && o.fold.side(COLUMN) === 'strip');
-    for (const d of this.gate.tear) d.visible = !o.split;
+    for (const d of this.gate!.tear) d.visible = !o.split;
     for (const l of SKY_LIGHTS) { const m = this.orbs.get(l.id)!.material as THREE.MeshStandardMaterial, on = o.save.lights.includes(l.id); m.color.setHex(on ? 0x9ff4ff : GOLD); m.emissive.setHex(on ? 0x22d3ee : 0xffa62a); }
+    }
     for (const m of this.spin) { if (m.userData.turn) m.rotation.z += dt * m.userData.turn; else m.rotation.y += dt * (o.calm ? 0.2 : 0.9); }
     for (const f of FINDS) {
       const m = this.finds.get(f.id)!;
-      m.visible = !o.save.got.includes(f.id) && (!f.hidden || o.sight > 0.05);
+      m.visible = !o.save.got.includes(f.id) && (!f.hidden || o.sight > 0.05) && (!f.era || (f.era === 'past') === o.past);
       if (!m.visible) continue;
       m.rotation.y = time * 1.6;
       m.position.y = f.y + (o.calm ? 0 : Math.sin(time * 2 + f.x) * 0.09);
       if (f.hidden) m.scale.set(1.5, 2.2, 1.5).multiplyScalar(o.sight);
     }
     for (const [id, mat] of this.lamps) { const on = id === o.save.checkpoint; mat.color.setHex(on ? 0x5fc4d6 : 0x4a6470); mat.emissive.setHex(on ? 0x22d3ee : 0x000000); mat.emissiveIntensity = on ? 0.6 : 0; }
-    for (const w of ['aetheria', 'underfold'] as const) { const u = this.gate.mat[w].uniforms; u.time.value = o.calm ? 0 : time; u.open.value += ((o.gateOpen ? 1 : 0) - u.open.value) * Math.min(1, dt * 1.6); }
+    if (this.gate) for (const w of ['aetheria', 'underfold'] as const) { const u = this.gate.mat[w].uniforms; u.time.value = o.calm ? 0 : time; u.open.value += ((o.gateOpen ? 1 : 0) - u.open.value) * Math.min(1, dt * 1.6); }
 
     this.mark.visible = Boolean(o.aim) && !o.fold;
     if (o.aim) {

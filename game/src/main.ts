@@ -17,6 +17,8 @@ softenGlow();
 const TEST_ROOM = new URLSearchParams(location.search).get('level') === 'fold';
 /** ?level=open opens the open test place (docs/OPEN_PLACE_DESIGN.md): free movement, its own code, its own save. */
 const OPEN_PLACE = new URLSearchParams(location.search).get('level') === 'open';
+/** ?level=1&open and ?level=2&open play the rebuilt Levels (docs/OPEN_CHAPTER_1.md) while the old one is still in the campaign. */
+const REBUILT = new URLSearchParams(location.search).has('open') && ['1', '2'].includes(new URLSearchParams(location.search).get('level') ?? '');
 
 /**
  * ?level=trials loads the character preview; ?level=1..6 a built campaign
@@ -69,8 +71,9 @@ async function boot(): Promise<void> {
     return;
   }
   const room = TEST_ROOM ? await import('./prototype/ProtoGame') : null;
-  const open = OPEN_PLACE ? await import('./open/OpenGame') : null;
-  const levelDef = room ? (await import('./prototype/ProtoView')).ROOM_LEVEL : open ? (await import('./open/OpenView')).OPEN_LEVEL : pickLevel();
+  const open = OPEN_PLACE || REBUILT ? await import('./open/OpenGame') : null;
+  const story = !REBUILT ? null : new URLSearchParams(location.search).get('level') === '1' ? (await import('./open/levels/wakingGrove')).WAKING_GROVE_STORY : (await import('./open/levels/forestGate')).FOREST_GATE_STORY;
+  const levelDef = story ? story.level : room ? (await import('./prototype/ProtoView')).ROOM_LEVEL : open ? (await import('./open/OpenView')).OPEN_LEVEL : pickLevel();
   const progress = new LoadProgress();
   const base = import.meta.env.BASE_URL;
   const style = sessionCharacterStyle();
@@ -107,7 +110,7 @@ async function boot(): Promise<void> {
     });
   });
 
-  const game = room ? new room.ProtoGame(document.getElementById('game')!) : open ? new open.OpenGame(document.getElementById('game')!) : new Game(document.getElementById('game')!, levelDef);
+  const game = room ? new room.ProtoGame(document.getElementById('game')!) : open ? new open.OpenGame(document.getElementById('game')!, story) : new Game(document.getElementById('game')!, levelDef);
   let current: InitStep | null = null;
   await game.init((step, label) => {
     if (current) progress.complete(`step:${current}`);

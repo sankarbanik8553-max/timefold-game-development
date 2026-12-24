@@ -26,12 +26,13 @@ import { setDrawAlpha } from '../utils/drawn';
 import { makeFoe, type Foe } from './foes';
 import { bent, installFoldShader, standsFree, writeFold } from './foldShader';
 import { HeroFree } from './HeroFree';
-import { ARENA, FINDS, GATE, GOALS, SKY_LIGHTS, UNDER_GOAL, clamp, groundAt, solidAt, type V3 } from './land';
-import { OpenHud, placeName } from './OpenHud';
+import { ARENA, FINDS, GATE, GOALS, SKY_LIGHTS, UNDER_GOAL, clamp, groundAt, solidAt, useLand, type V3 } from './land';
+import type { OpenStory } from './story';
+import { OpenHud, nameLevelPlaces, placeName } from './OpenHud';
 import { OpenInput } from './OpenInput';
 import { OpenSim, OPEN_WEAPONS, type OpenEvent } from './OpenSim';
 import { OPEN_LEVEL, OpenView } from './OpenView';
-import { OpenStore, newOpenSave } from './save';
+import { OpenStore, PLACES, newOpenSave } from './save';
 
 const KINDS = ['shadowling', 'thornCrawler', 'echoWisp', 'crystalStalker'] as const;
 /** From the feet to the middle of the body, where the model hangs. */
@@ -56,8 +57,8 @@ export class OpenGame {
   private input!: OpenInput;
   private ui!: UI;
   private hud!: OpenHud;
-  private store = new OpenStore(createDefaultStorage());
-  private sim = new OpenSim();
+  private store: OpenStore;
+  private sim: OpenSim;
   private settings!: Settings;
   private state: 'loading' | 'menu' | 'playing' | 'paused' = 'loading';
   private quality: GraphicsQuality = 'medium';
@@ -93,7 +94,10 @@ export class OpenGame {
   private readonly portrait = window.matchMedia('(orientation: portrait)');
   private device = new Device(() => { if (this.ui) this.ui.touch = this.device.touch; });
 
-  constructor(private container: HTMLElement) {
+  constructor(private container: HTMLElement, private story: OpenStory | null = null) {
+    if (story) { useLand(story.plan); nameLevelPlaces(story.places); }
+    this.sim = story?.sim() ?? new OpenSim();
+    this.store = new OpenStore(createDefaultStorage(), story?.slot, story?.flags);
     this.arc = new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 32, 1, -1.25, 2.5).rotateX(-Math.PI / 2), this.arcMat);
     this.arc.visible = false;
     this.scene.add(this.arc);
@@ -131,14 +135,14 @@ export class OpenGame {
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 
     onStep('world', 'Unfolding the land…');
-    useScenery(await Scenery.load(THEMES[OPEN_LEVEL.environment].scenes, { base: import.meta.env.BASE_URL, anisotropy: this.quality === 'low' ? 2 : 8 }));
-    this.view = new OpenView(this.scene, this.renderer, preset);
+    useScenery(await Scenery.load(THEMES[(this.story?.level ?? OPEN_LEVEL).environment].scenes, { base: import.meta.env.BASE_URL, anisotropy: this.quality === 'low' ? 2 : 8 }));
+    this.view = new OpenView(this.scene, this.renderer, preset, this.story);
 
     onStep('player', 'Finding Aaron…');
     CharacterModel.setStyle(s.characterStyle);
     this.hero = new HeroFree(this.scene);
     this.hero.model.setCoreVisible(true);
-    this.hero.model.setArmed(true);
+    this.hero.model.setArmed(this.sim.armed);
     this.enemyViews = new EnemyViews(this.scene);
 
     onStep('interface', 'Preparing controls and interface…');
@@ -235,15 +239,16 @@ export class OpenGame {
     this.ui.configureMenu({ preview: false, altLabel: '← Back to the game', onAlt: () => { this.onNavigate?.('Loading TIMEFOLD…'); location.search = ''; } });
     root.querySelector('[data-m="chapters"]')!.classList.add('hidden');
     if (this.params.has('only')) root.querySelector('[data-m="alt"]')?.classList.add('hidden');
-    root.querySelector('[data-m="new"]')!.textContent = 'Start the Open Place';
-    root.querySelector('.menu-foot')!.textContent = 'Open test place. Your game and its save are not touched.';
+    const lv = this.story?.level;
+    root.querySelector('[data-m="new"]')!.textContent = lv ? `Start Level ${lv.number}` : 'Start the Open Place';
+    root.querySelector('.menu-foot')!.textContent = lv ? `Level ${lv.number}: ${lv.name}, rebuilt. Your game and its save are not touched.` : 'Open test place. Your game and its save are not touched.';
     root.querySelector('.controls-ref')!.innerHTML = `
       <b>Touch</b> left: move any way · drag anywhere else: look around · buttons on the right<br>
       <b>Keyboard and mouse</b> WASD move · mouse or arrows look · Space jump / up · Shift run · Q dash / boost · C guard / down · click or J strike · F fold · T Time Shift · R Echo Sight · E use · Tab lock on · 1 2 weapons · M map · B equipment<br>
       <b>Controller</b> sticks move and look · A jump · B dash · X strike · Y fold · LB Echo Sight · RB Time Shift · LT guard · RT run · right stick press lock on`;
     this.ui.showMenu(true, this.canContinue);
   }
-  private get canContinue(): boolean { const s = this.sim.save; return s.checkpoint !== 'start' || s.got.length > 0 || s.goals.length > 0; }
+  private get canContinue(): boolean { const s = this.sim.save; return s.checkpoint !== PLACES[0].id || s.got.length > 0 || s.goals.length > 0; }
 
   private travel(id: string): void {
     this.sim.placeAt(id);
@@ -336,10 +341,11 @@ export class OpenGame {
     this.hero.root.visible = this.far > 1.15; // squeezed against a wall: look past him, not into his coat
     this.drawFoes(alpha, calm);
     this.drawSparks(live);
+    if (this.story) this.hero.model.setCoreVisible(!sim.locked('timeShift'));
     const split = Math.hypot(this.at.x - GATE.x, this.at.y - GATE.y) < 14 && (this.eye.z - GATE.z) * (this.at.z - GATE.z) < 0;
     this.view.update(live, this.elapsed, {
       world: sim.world, focus: this.at, camera: this.camera.position, save: sim.save, split, skyOpen: sim.skyOpen, gateOpen: sim.gateOpen,
-      past: sim.era === 'past', sight: sim.sight.strength, aim: playing ? sim.aim : null, fold: sim.fold, calm,
+      past: sim.era === 'past', sight: sim.sight.strength, aim: playing ? sim.aim : null, fold: sim.fold, calm, sim,
     });
     this.drawHud(live, playing);
     this.camera.updateMatrixWorld();
@@ -467,7 +473,7 @@ export class OpenGame {
     const { sim } = this;
     this.ui.update(dt);
     if (this.state === 'menu') return;
-    this.hud.update(playing || this.hud.open ? Math.max(dt, 0.016) : 0, sim, { yaw: this.yaw, touch: this.device.touch, goal: this.goal() });
+    this.hud.update(playing || this.hud.open ? Math.max(dt, 0.016) : 0, sim, { yaw: this.yaw, touch: this.device.touch, goal: this.goal(), story: this.story !== null });
     this.echoFx.setStrength(sim.sight.strength);
     this.post?.setEcho(sim.sight.strength);
     this.post?.setEraBlend(sim.world === 'underfold' ? 0.5 : this.view.eraBlend);
@@ -475,6 +481,7 @@ export class OpenGame {
   }
 
   private goal(): { text: string; at: V3 | null } {
+    if (this.story) return this.story.goal(this.sim);
     const { sim } = this, s = sim.save, p = sim.pos;
     const near = <T extends V3>(list: readonly T[]) => [...list].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z))[0];
     if (sim.world === 'underfold') return s.done ? { text: 'You reached the last light', at: null } : { text: 'Fly to the last light', at: UNDER_GOAL };
@@ -493,6 +500,7 @@ export class OpenGame {
   private teach(): void {
     const { sim, told } = this, t = this.device.touch;
     const say = (id: string, touch: string, keys = touch, secs = 6) => { if (told.has(id)) return; told.add(id); this.hud.say(t ? touch : keys, secs); };
+    if (this.story) { this.story.teach(sim, say); return; }
     say('look', 'Move with the left thumb. Drag on the right to look any way.', 'WASD to move. Click once, then move the mouse to look any way.', 6);
     if (sim.aim && this.elapsed > 0 && told.has('look') && Math.hypot(sim.pos.x, sim.pos.z - 44) > 4) say('fold', 'See the ring of light far off? Press Fold: that place comes to you.', 'See the ring of light far off? Press F: that place comes to you.', 7);
     if (sim.fold?.closed && !sim.fold.quick) say('step', 'The two places touch. Step over the shining line.', undefined, 5);
@@ -549,7 +557,9 @@ export class OpenGame {
         audio.play('fieldOn');
         break;
       }
-      case 'goal': audio.play('solve'); hud.say(`${GOALS.find((g) => g.id === e.id)!.name}: lit`, 3, 'good', 1); this.save(); break;
+      case 'lit': audio.play('solve'); break;
+      case 'goal': if (this.story) { audio.play(e.id === 'overlook' ? 'solve' : 'awaken'); this.tell(e.id); this.save(); break; }
+        audio.play('solve'); hud.say(`${GOALS.find((g) => g.id === e.id)!.name}: lit`, 3, 'good', 1); this.save(); break;
       case 'skyOpen': audio.play('awaken'); hud.say('All three shine. The plaza folds gravity away: step into its light and fly.', 8, 'good', 2); break;
       case 'light': audio.play('collect'); hud.say(`Light of the sky ${sim.save.lights.length} of 3`, 2.5, 'good', 1); this.save(); break;
       case 'gateOpen': audio.play('awaken'); hud.say('The sky tears open. Fly through the gate.', 6, 'good', 2); break;
@@ -564,12 +574,15 @@ export class OpenGame {
         this.save();
         break;
       }
-      case 'found': { audio.play('collect'); const f = FINDS.find((o) => o.id === e.id)!; this.spark(f, f.hidden ? 0xffcf7a : 0x9ff4ff, 24); hud.say(`Time shard ${sim.save.got.length} of ${FINDS.length}`, 1.8, 'good'); this.save(); break; }
+      case 'found': { audio.play('collect'); const f = FINDS.find((o) => o.id === e.id)!; this.spark(f, f.hidden ? 0xffcf7a : 0x9ff4ff, 24); if (this.story) { this.tell(e.id); this.save(); break; } hud.say(`Time shard ${sim.save.got.length} of ${FINDS.length}`, 1.8, 'good'); this.save(); break; }
       case 'wave': audio.play('enemyTelegraph'); hud.say(e.n === 1 ? 'They come from all sides!' : 'Once more!', 2.6, 'warn', 1); break;
       case 'checkpoint': audio.play('checkpoint'); this.save(); break;
-      case 'done': audio.play('solve'); this.save(); hud.say('You reached the last light. Open the map to try any place again.', 10, 'good', 3); break;
+      case 'done': audio.play('solve'); this.save(); if (this.story) break; hud.say('You reached the last light. Open the map to try any place again.', 10, 'good', 3); break;
     }
   }
+
+  /** A story moment: its name, then what it means. */
+  private tell(id: string): void { const l = this.story?.said(id); if (l) this.hud.say(`${l.title}. ${l.text}`, clamp(l.text.length / 16, 6, 14), 'good', 3); }
 
   private save(): void { void this.store.write(this.sim.save); }
   private under(): void { this.container.classList.toggle('open-under', this.sim.world === 'underfold'); }
@@ -628,7 +641,7 @@ export class OpenGame {
       fold: () => sim.fold && { k: sim.fold.k, dir: sim.fold.dir, side: sim.fold.side(sim.pos), len: sim.fold.len, quick: sim.fold.quick },
       foes: () => sim.foes.map((f) => ({ id: f.enemy.cfg.id, x: f.pos.x, z: f.pos.z, hp: f.enemy.health.hp, state: f.enemy.state, away: f.away })),
       save: () => structuredClone(sim.save),
-      stored: () => createDefaultStorage().read('open-place'),
+      stored: () => createDefaultStorage().read(this.story?.slot ?? 'open-place'),
       slot1: () => createDefaultStorage().read('slot1'),
       falls: () => sim.falls,
       heal: () => { sim.vitality.reset(); sim.energy = 100; },

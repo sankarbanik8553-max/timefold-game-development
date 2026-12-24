@@ -1,7 +1,7 @@
 import { paintedIcon } from '../ui/icons';
 import { portraitHTML } from '../ui/portraits';
 import type { Fold } from './fold';
-import { ARENA, BRIDGE_ISLE, GARDEN, GATE, GOALS, HALF_SIZE, ISLES, PLAZA, SKY_LIGHTS, SOLIDS, UNDER_GOAL, noise, pathMask, terrain, type V3, type World } from './land';
+import { BRIDGE_ISLE, GARDEN, GATE, GOALS, HALF_SIZE, ISLES, LAND, PAVED, SKY_LIGHTS, SOLIDS, UNDER_GOAL, noise, pathMask, terrain, type V3, type World } from './land';
 import { KEY_NAME, type Button, type OpenInput } from './OpenInput';
 import { OPEN_WEAPONS, type OpenSim, type WeaponId } from './OpenSim';
 import { PLACES } from './save';
@@ -27,10 +27,12 @@ const ICON: Record<Button, string> = {
   timeShift: paintedIcon('time-shift'), sight: paintedIcon('echo-sight'), use: paintedIcon('interact'),
 };
 const PLACE_NAME: Record<string, string> = { start: 'Start', plaza: 'Plaza', bridge: 'Broken bridge', isle: 'Bridge light', ring: 'Ring of stones', cliff: 'Below the cliff', garden: 'High garden', sky: 'Sky island', gate: 'Sky gate', under: 'The Underfold' };
+/** A level names its own places. */
+export const nameLevelPlaces = (n: Record<string, string>): void => { Object.assign(PLACE_NAME, n); };
 export const placeName = (id: string): string => PLACE_NAME[id] ?? id;
 
 export interface HudHandlers { onPause(): void; onTravel(id: string): void; onSheet(open: boolean): void; onSound(): void }
-export interface HudFrame { yaw: number; touch: boolean; goal: { text: string; at: V3 | null } }
+export interface HudFrame { yaw: number; touch: boolean; story?: boolean; goal: { text: string; at: V3 | null } }
 
 /** OPEN TEST PLACE: the approved control layout. Clear glass, small words, nothing in the middle of the picture. */
 export class OpenHud {
@@ -49,6 +51,7 @@ export class OpenHud {
   private z = 1;
   private wait = 0;
   private flying: boolean | null = null;
+  private armed = true;
 
   constructor(parent: HTMLElement, private input: OpenInput, private h: HudHandlers) {
     const r = this.root;
@@ -123,6 +126,7 @@ export class OpenHud {
 
   // ---------------------------------------------------------------- map and equipment
   toggle(which: 'map' | 'bag' | null): void {
+    if (which === 'bag' && !this.armed) return;
     const next = this.sheet === which ? null : which;
     if (next === this.sheet) return;
     this.h.onSound();
@@ -162,6 +166,11 @@ export class OpenHud {
     if (this.wait > 0) return;
     this.wait = 0.09;
     this.root.classList.toggle('keys', !f.touch);
+    // what he does not have yet is not on the screen
+    this.armed = sim.armed;
+    for (const b of ['attack', 'guard', 'lock'] as const) this.btn[b].classList.toggle('gone', !sim.armed);
+    for (const e of ['.o-weapons', '[data-c="bag"]']) this.el(e).classList.toggle('gone', !sim.armed);
+    for (const b of ['timeShift', 'fold', 'sight'] as const) this.btn[b].classList.toggle('gone', sim.locked(b) !== null);
     const fly = sim.mode === 'fly';
     if (fly !== this.flying) {
       this.flying = fly;
@@ -217,7 +226,8 @@ export class OpenHud {
     const gem = (at: [number, number], r: number, color: string) => { g.fillStyle = color; g.beginPath(); g.moveTo(at[0], at[1] - r * px); g.lineTo(at[0] + r * px * 0.8, at[1]); g.lineTo(at[0], at[1] + r * px); g.lineTo(at[0] - r * px * 0.8, at[1]); g.fill(); };
     if (sim.world === 'aetheria') {
       if (sim.skyOpen) for (const i of ISLES) dot(put(i.x, i.z, false), 8, '#d8f0ff88');
-      for (const o of GOALS) if (!sim.save.goals.includes(o.id)) gem(put(o.x, o.z, true), 11, '#ffc25a');
+      if (f.story) { if (f.goal.at) gem(put(f.goal.at.x, f.goal.at.z, true), 11, '#ffc25a'); }
+      else for (const o of GOALS) if (!sim.save.goals.includes(o.id)) gem(put(o.x, o.z, true), 11, '#ffc25a');
       if (sim.skyOpen) for (const l of SKY_LIGHTS) if (!sim.save.lights.includes(l.id)) gem(put(l.x, l.z, true), 10, '#ffc25a');
     } else if (!sim.save.done) gem(put(UNDER_GOAL.x, UNDER_GOAL.z, true), 11, '#ffc25a');
     if (sim.skyOpen || sim.world === 'underfold') dot(put(GATE.x, GATE.z, true), 7, '#c9a2ff', true);
@@ -248,13 +258,13 @@ function groundPicture(): HTMLCanvasElement {
     const x = i - HALF_SIZE + 0.5, z = j - HALF_SIZE + 0.5, y = terrain(x, z), o = (j * n + i) * 4, r = Math.hypot(x, z);
     const slope = (terrain(x + 1, z) - terrain(x - 1, z)) * 14 + (terrain(x, z + 1) - terrain(x, z - 1)) * 10;
     let col = y < -2 ? [16, 28, 52] : [58 + y * 4, 104 + y * 4, 78 + y * 3];
-    if (y > -1 && (pathMask(x, z) > 0.4 || r < PLAZA.r - 1 || Math.hypot(x - ARENA.x, z - ARENA.z) < 12 || Math.hypot(x - BRIDGE_ISLE.x, z - BRIDGE_ISLE.z) < 3 || Math.hypot(x - GARDEN.x, z - GARDEN.z) < 6)) col = [178, 164, 134];
+    if (y > -1 && (pathMask(x, z) > 0.4 || PAVED.some((p) => Math.hypot(x - p.x, z - p.z) < p.r) || LAND === 'open-place' && (Math.hypot(x - BRIDGE_ISLE.x, z - BRIDGE_ISLE.z) < 3 || Math.hypot(x - GARDEN.x, z - GARDEN.z) < 6))) col = [178, 164, 134];
     const s = -slope + noise(x * 0.4, z * 0.4) * 12;
     d.data[o] = col[0] + s; d.data[o + 1] = col[1] + s; d.data[o + 2] = col[2] + s; d.data[o + 3] = r > 88 ? Math.max(0, 255 - (r - 88) * 32) : 255;
   }
   g.putImageData(d, 0, 0);
   g.fillStyle = '#d8cba8';
-  for (const s of SOLIDS) if (s.look === 'bridge') g.fillRect(s.x + HALF_SIZE - 0.7, s.z + HALF_SIZE - 1.7, 1.4, 3.4);
+  for (const s of SOLIDS) if (s.look === 'bridge' && s.era !== 'past') g.fillRect(s.x + HALF_SIZE - s.hx! - 0.08, s.z + HALF_SIZE - s.hz!, s.hx! * 2 + 0.16, s.hz! * 2);
   return c;
 }
 function terracePicture(): HTMLCanvasElement {

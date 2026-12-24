@@ -45,7 +45,7 @@ box('stone', 7, 58, 1.4, 1.2, -1, 0.9);
 box('stone', 9.8, 57.4, 1.3, 1.2, -1, 1.7);
 // the altar and its ring
 round('dais', ALTAR.x, ALTAR.z, 2.6, -1, 0.3);
-export const RING = [0, 1, 2, 3, 4, 5].map((k) => ({ x: ALTAR.x + Math.cos(k * 1.047 + 0.52) * 7.6, z: ALTAR.z + Math.sin(k * 1.047 + 0.52) * 7.6, h: [4.6, 2.4, 3.8, 5.2, 4.4, 2] [k] }));
+export const RING = [0, 1, 2, 3, 4, 5].map((k) => ({ x: ALTAR.x + Math.cos(k * 1.047) * 7.6, z: ALTAR.z + Math.sin(k * 1.047) * 7.6, h: [4.6, 2.4, 3.8, 5.2, 4.4, 2] [k] }));
 RING.forEach((p) => round('pillar', p.x, p.z, 0.6, -0.5, p.h));
 // the passage
 box('stone', -3.2, RIDGE.z, 0.7, 1.2, -1, 6);
@@ -78,6 +78,14 @@ round('dais', OVERLOOK.x, OVERLOOK.z, 2.8, CLIFF.top - 1, CLIFF.top + 0.3);
 
 const PLACES_1 = [START, ALTAR, OVERLOOK, FOLD_STONE, CELLAR, OAK, { x: 6, z: -45, r: 4 }, { x: 6, z: -62, r: 4 }, { x: 12, z: -27, r: 4 }, { x: 12, z: -34, r: 3 }, { x: GREAT_TREE.x, z: 4, r: 4 }, { x: GREAT_TREE.x, z: -13, r: 4 }];
 
+const RIMS_1: [number, number, number, number][] = [];
+for (let x = -84; x <= 84; x += 2.7) {
+  const j = noise(x * 1.7, 5) - 0.5, size = 2.6 + noise(x, 9) * 1.4;
+  const edge = (z: number, gap: number, top = 0) => { if (Math.hypot(x, z) < 84 && Math.abs(x - gap) > 3.6) RIMS_1.push([x + j, z + j * 0.8, size, top - size * 0.27]); };
+  edge(GORGE.south - 0.5, GREAT_TREE.x); edge(GORGE.north + 0.5, GREAT_TREE.x);
+  edge(RAVINE.south - 0.3, 6, CLIFF.top); edge(RAVINE.north + 0.3, 6, CLIFF.top);
+  if (Math.abs(x - 12) > 3.4) edge(CLIFF.z + 1.2, 999);
+}
 export const WAKING_GROVE_LAND: LandPlan = {
   id: 'ch1-waking-grove', seed: 17, trees: 96, rocks: 40, shape,
   paths: [[0, 62, 0, 32], [0, 24, 0, 8], [0, 7, -13, 5], [-13, -14, 11, -23], [-13, -14, -20, -25], [12, -35, 1, -40], [1, -42, 6, -45], [6, -62, 0, -68]],
@@ -88,6 +96,8 @@ export const WAKING_GROVE_LAND: LandPlan = {
     { id: 'log-altar', x: 5.2, z: 25, hidden: false }, { id: 'memory-bearer', x: -4.6, z: 32, hidden: true },
     { id: 'shard-roots', x: 19, z: -35.5, hidden: false }, { id: 'relic-seed-jar', x: CELLAR.x - 1.4, z: CELLAR.z, y: 1, hidden: false },
   ],
+  paved: [{ ...ALTAR, r: 6.4 }, { x: OVERLOOK.x, z: OVERLOOK.z, r: 5 }, { x: 0, z: RIDGE.z, r: 3 }, { x: CELLAR.x, z: CELLAR.z, r: 3.4 }],
+  rims: RIMS_1,
   anchors: [
     { world: 'aetheria', x: 0, z: -63, y: CLIFF.top, name: 'The far side of the ravine' },
     { world: 'aetheria', x: 0, z: -45, y: CLIFF.top, name: 'This side of the ravine' },

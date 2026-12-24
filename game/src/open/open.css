@@ -71,4 +71,5 @@
 .o-places { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .ohud .o-places .btn { margin: 0; min-width: 0; padding: 9px 6px; font-size: 12px; } .o-panel .o-key { margin-top: 10px; }
 .open-place .menu-foot { display: block; }
 .reduce-motion .o-hurt.on { animation: none; }
+.ohud .gone { display: none !important; }
 body:has(.ohud:not(.hidden)) #fullscreen-btn { display: none; } /* it would lie on the Equipment button; the start menu has it */

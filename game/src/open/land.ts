@@ -8,7 +8,7 @@ export interface V3 { x: number; y: number; z: number }
 
 export type Look = 'pillar' | 'trunk' | 'rock' | 'dais' | 'island' | 'bridge' | 'terrace' | 'stone';
 /** An upright round body, or a box (`hx`,`hz`: half sizes). Its top can be stood on. */
-export interface Solid { world: World; look: Look; x: number; z: number; y0: number; y1: number; r: number; hx?: number; hz?: number; /** Stands only in this age. */ era?: Era }
+export interface Solid { world: World; look: Look; x: number; z: number; y0: number; y1: number; r: number; hx?: number; hz?: number; /** Stands only in this age. */ era?: Era; /** Not there now: an opened door, a step only Echo Sight shows. */ gone?: boolean }
 
 export const HALF_SIZE = 96, CELL = 1.25;
 const N = Math.round((HALF_SIZE * 2) / CELL) + 1;
@@ -161,7 +161,7 @@ sortIn(S);
 /** The age the land is in: some stones, trees and bridges stand in one age only. */
 let age: Era = 'present';
 export const setAge = (e: Era): void => { age = e; };
-const here = (s: Solid) => s.era === undefined || s.era === age;
+const here = (s: Solid) => !s.gone && (s.era === undefined || s.era === age);
 const NONE: Solid[] = [];
 export const around = (w: World, x: number, z: number): readonly Solid[] => near.get(`${w[0]}${Math.floor(x / 8)},${Math.floor(z / 8)}`) ?? NONE;
 const covers = (s: Solid, x: number, z: number) => (s.hx !== undefined ? Math.abs(x - s.x) <= s.hx && Math.abs(z - s.z) <= s.hz! : Math.hypot(x - s.x, z - s.z) <= s.r);
@@ -209,7 +209,7 @@ export function solidAt(w: World, x: number, y: number, z: number): boolean {
 }
 
 // ---------------------------------------------------------------- things to find
-export interface Find { id: string; world: World; x: number; y: number; z: number; hidden: boolean }
+export interface Find { id: string; world: World; x: number; y: number; z: number; hidden: boolean; /** Lies there only in this age. */ era?: Era }
 const find = (id: string, x: number, z: number, hidden = false, world: World = 'aetheria', y = groundAt(world, x, z) + 1): Find => ({ id, world, x, y, z, hidden });
 export let FINDS: Find[] = [
   find('s1', 6, 30), find('s2', -9, 22), find('s3', 14, 4), find('s4', -17, -2), find('s5', -52, 3), find('s6', -8, -52),
@@ -218,6 +218,8 @@ export let FINDS: Find[] = [
 ];
 /** Places a look snaps to, so a thumb on glass can aim as well as a mouse. */
 export interface Anchor { world: World; x: number; z: number; y: number; name: string }
+/** Bare stone floors where nothing grows. */
+export let PAVED: readonly { x: number; z: number; r: number }[] = [{ x: 0, z: 0, r: 10 }, { x: 0, z: -46, r: 12.6 }];
 export let ANCHORS: readonly Anchor[] = [
   { world: 'aetheria' as World, x: -32.2, z: -2, y: 0.16, name: 'The far half of the bridge' },
   { world: 'aetheria' as World, x: -16.8, z: -2, y: 0.16, name: 'The near half of the bridge' },
@@ -261,9 +263,13 @@ export interface LandPlan {
   trees: number; rocks: number; seed: number;
   finds: readonly (Omit<Find, 'world' | 'y'> & { y?: number })[];
   anchors: readonly Anchor[];
+  paved: typeof PAVED;
+  /** Rocks along edges, so that no edge is a ruler's line: x, z, size, y of the foot. */
+  rims: readonly (readonly [number, number, number, number])[];
   places: readonly Place[];
 }
 export let LAND = 'open-place';
+export let RIMS: LandPlan['rims'] = [];
 
 /** Lay out this land. Once per page, before anything is built on it. */
 export function useLand(plan: LandPlan): void {
@@ -289,6 +295,6 @@ export function useLand(plan: LandPlan): void {
   }
   TREES = trees; ROCKS = rocks; SOLIDS = list;
   sortIn(list);
-  ANCHORS = plan.anchors; PLACES = plan.places;
+  PAVED = plan.paved; RIMS = plan.rims; ANCHORS = plan.anchors; PLACES = plan.places;
   FINDS = plan.finds.map((f) => ({ ...f, world: 'aetheria', y: f.y ?? groundAt('aetheria', f.x, f.z) + 1 }));
 }

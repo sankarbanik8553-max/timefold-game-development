@@ -40,6 +40,7 @@ export const NO_INPUT: OpenInput = {
 };
 
 export type OpenEvent =
+  | { type: 'lit'; id: string }
   | { type: 'jump' | 'land' | 'dash' | 'takeOff' | 'swing' | 'perfect' | 'blocked' | 'respawn' | 'era' | 'sightOn' | 'sightOff' | 'skyOpen' | 'gateOpen' | 'done' }
   | { type: 'enemy'; event: EnemyEvent } | { type: 'hit'; foe: Foe; shell: boolean } | { type: 'beaten'; foe: Foe }
   | { type: 'hurt'; amount: number } | { type: 'deny'; text: string }
@@ -54,6 +55,8 @@ const STRAYS = [['shadowling', 22, -18], ['shadowling', 25, -21], ['thornCrawler
 
 /** OPEN TEST PLACE as rules: the hero, the folds, the enemies, the goals and the sky. The view only shows this. */
 export class OpenSim {
+  /** Does he carry weapons here? */
+  readonly armed: boolean = true;
   world: World = 'aetheria';
   /** Feet. */
   pos: V3 = { x: 0, y: 0, z: 0 };
@@ -95,7 +98,7 @@ export class OpenSim {
   constructor(save: OpenSave = newOpenSave()) { this.sight.unlocked = true; this.load(save); }
 
   /** A hook for levels: may this power be used yet? A text says why not. */
-  protected locked(_power: 'timeShift' | 'fold' | 'sight'): string | null { return null; }
+  locked(_power: 'timeShift' | 'fold' | 'sight'): string | null { return null; }
   /** Enemies that are here from the start. */
   protected strays(): readonly (readonly [string, number, number])[] { return STRAYS; }
   /** Would a stone that stands only in the other age appear around the hero? */
@@ -263,7 +266,7 @@ export class OpenSim {
 
   private fight(dt: number, inp: OpenInput, ev: OpenEvent[]): void {
     const w = OPEN_WEAPONS[this.weapon];
-    const can = this.mode === 'walk' && !(this.fold?.quick);
+    const can = this.armed && this.mode === 'walk' && !(this.fold?.quick);
     const wasGuard = this.guarding;
     this.guarding = can && inp.guard && this.energy > 1 && this.dashLeft <= 0;
     this.guardFor = this.guarding ? (wasGuard ? this.guardFor + dt : 0) : 0;
@@ -504,7 +507,7 @@ export class OpenSim {
   protected findAndRest(ev: OpenEvent[]): void {
     const p = this.pos;
     for (const f of FINDS) {
-      if (f.world !== this.world || this.save.got.includes(f.id) || (f.hidden && !this.sight.active)) continue;
+      if (f.world !== this.world || this.save.got.includes(f.id) || (f.hidden && !this.sight.active) || (f.era && f.era !== this.era)) continue;
       if (Math.hypot(p.x - f.x, p.y + 0.8 - f.y, p.z - f.z) < 1.5) { this.save.got.push(f.id); ev.push({ type: 'found', id: f.id }); }
     }
     if (this.grounded && !this.fold) for (const c of PLACES) if (c.world === this.world && c.id !== this.save.checkpoint && Math.hypot(p.x - c.x, p.z - c.z) < 3 && Math.abs(p.y - c.y) < 2) {
