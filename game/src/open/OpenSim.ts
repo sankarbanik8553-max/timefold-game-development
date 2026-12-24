@@ -7,7 +7,7 @@ import { aimFold, makeBlink, makeFold, FOLD_HOLD, type Fold, type FoldTarget } f
 import { faceHero, makeFoe, stepFoes, strikes, wayTo, type Foe, type FoeContext } from './foes';
 import {
   ARENA, BRIDGE_ISLE, COLUMN, FALL_Y, FINDS, GARDEN, GATE, GOALS, SKY_FLOOR, SKY_LIGHTS, UNDER_GOAL,
-  around, clamp, groundAt, pushOut, steepness, terrain, setAge, type GoalId, type V3, type World,
+  around, clamp, groundAt, onStone, pushOut, steepness, terrain, setAge, type GoalId, type V3, type World,
 } from './land';
 import { PLACES, newOpenSave, type OpenSave } from './save';
 
@@ -394,7 +394,7 @@ export class OpenSim {
       p.y = g; v.y = Math.max(0, v.y);
       // rock this steep holds no foot: he slides down it and cannot jump off it
       const sx = (terrain(p.x + 0.15, p.z) - terrain(p.x - 0.15, p.z)) / 0.3, sz = (terrain(p.x, p.z + 0.15) - terrain(p.x, p.z - 0.15)) / 0.3, slope = Math.hypot(sx, sz);
-      if (this.world === 'aetheria' && slope > 1.5 && Math.abs(g - terrain(p.x, p.z)) < 0.02) {
+      if (this.world === 'aetheria' && slope > 1.5 && Math.abs(g - terrain(p.x, p.z)) < 0.02 && !onStone(this.world, p.x, p.z, g)) {
         p.x -= (sx / slope) * 5 * dt; p.z -= (sz / slope) * 5 * dt;
         p.y = groundAt(this.world, p.x, p.z, p.y); v.y = -5;
         this.grounded = false;

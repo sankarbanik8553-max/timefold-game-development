@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { CharacterModel } from '../../characters/CharacterModel';
 import { glyphTexture } from '../../environments/glyphs';
 import { THORNWOOD } from '../../levels/data/thornwood';
-import { groundAt, rnd, terrain } from '../land';
+import { rnd, terrain } from '../land';
 import type { OpenStory } from '../story';
-import { ThornwoodSim, type WoodFlag } from './ThornwoodSim';
+import { aerinAlong, bough, seedPods } from './forestThings';
+import { ThornwoodSim } from './ThornwoodSim';
 import { AERIN, CANOPY, EDGE, FALLEN, GAP, GAP_STEPS, GROVE_WALL, KEYSTONE, NEST, POD_BRIDGE, POD_CANOPY, POD_DOOR, ROOT_WALL, SADDLE, SINK, STAIRS, THORNWOOD_LAND, YARD } from './thornwoodLand';
 
-const CYAN = 0x4fe8ff, GOLD = 0xffcf7a, LEAF = 0x8fe08a;
+const CYAN = 0x4fe8ff, GOLD = 0xffcf7a;
 const item = (id: string) => THORNWOOD.interactables?.find((i) => i.id === id)?.lore;
 const lore = new Map<string, { title: string; text: string }>([
   ...(THORNWOOD.collectibles ?? []).map((c) => [c.id, c.lore] as const),
@@ -31,11 +31,7 @@ export const THORNWOOD_STORY: OpenStory = {
 
   build(v) {
     const M = v.env.M, { still, now, then } = v, r = rnd(9), P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-    const bark = (g: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, mat: THREE.Material = M.bark) => {
-      const d = to.clone().sub(from), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), 9, 6), mat);
-      m.position.copy(from).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-      m.castShadow = m.receiveShadow = true; g.add(m); return m;
-    };
+    const bark = (g: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, mat: THREE.Material = M.bark) => bough(g, a, b, r0, r1, mat);
     /** Brambles twisted by the Fracture: dark coils with spines. */
     const thorns = (g: THREE.Object3D, x: number, y: number, z: number, wide: number, high: number, n: number) => {
       for (let i = 0; i < n; i++) {
@@ -66,18 +62,8 @@ export const THORNWOOD_STORY: OpenStory = {
     const key = plate(v.land.aetheria, KEYSTONE.x, 2.25, KEYSTONE.z, 1.05);
     // Aerin's grove: a ring of old stones, and Aerin
     for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.35; v.pillar(AERIN.x + Math.cos(a) * 8.4, AERIN.z + Math.sin(a) * 8.4, 0.4, 1.2 + (k % 3) * 0.7, 3.6); }
-    const aerin = new CharacterModel('aerin');
-    v.scene.add(aerin.root);
-    const friend = { x: AERIN.x, y: 0, z: AERIN.z, yaw: 0, set: false };
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 6, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: LEAF, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
-    halo.position.set(AERIN.x, 0.06, AERIN.z); v.land.aetheria.add(halo);
-    // sleeping seeds
-    const pods = ([['bridge', POD_BRIDGE.x + 3, POD_BRIDGE.z], ['door', POD_DOOR.x, POD_DOOR.z], ['canopy', POD_CANOPY.x, POD_CANOPY.z]] as const).map(([k, x, z]) => {
-      const y = terrain(x, z), mat = new THREE.MeshStandardMaterial({ color: 0x6d8f4e, emissive: LEAF, emissiveIntensity: 0.2, roughness: 0.6 });
-      for (let i = 0; i < 6; i++) { const a = i * 1.05; bark(still, P(x, y + 0.1, z), P(x + Math.cos(a) * 1.1, y - 0.1, z + Math.sin(a) * 1.1), 0.16, 0.05); }
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14).scale(1, 1.25, 1), mat); m.position.set(x, y + 0.6, z); m.castShadow = true; v.land.aetheria.add(m);
-      return { k: k as WoodFlag, m, mat };
-    });
+    const aerin = aerinAlong(v, AERIN);
+    const pods = seedPods(v, [['bridge', { x: POD_BRIDGE.x + 3, z: POD_BRIDGE.z }], ['door', POD_DOOR], ['canopy', POD_CANOPY]]);
     // the living bridge: roots braided across the gap
     const bridge = new THREE.Group(), mid = (GAP.south + GAP.north) / 2, half = (GAP.south - GAP.north) / 2 + 1.4;
     for (let k = 0; k < 7; k++) for (let i = 0; i < 12; i++) {
@@ -120,29 +106,11 @@ export const THORNWOOD_STORY: OpenStory = {
       key.mat.color.setHex(lit ? GOLD : CYAN); key.mat.opacity = lit ? 0.8 : f.past ? 0.4 + beat * 0.3 : 0.14 + f.sight * 0.5; key.m.rotation.y = Math.atan2(g.pos.x - KEYSTONE.x, g.pos.z - KEYSTONE.z);
       sunk = [gate, bound].map((d, i) => { const open = g.has(i ? 'door' : 'gate'), k = Math.min(1, Math.max(0, sunk[i] + (open ? dt / 2.2 : -1))); d.position.y = -k * 7; d.visible = k < 1; return k; });
       grown = [bridge, canopy].map((b, i) => { const k = Math.min(1, Math.max(0, grown[i] + (g.has(i ? 'canopy' : 'bridge') ? dt / 1.2 : -1))); b.visible = k > 0.01; b.position.y = (k - 1) * 3; return k; });
-      for (const p of pods) { const done = g.has(p.k); p.mat.emissiveIntensity = done ? 0.75 : g.has('aerin') ? 0.25 + beat * 0.35 : 0.08; p.m.scale.set(1, done ? 0.7 : 1, 1); }
+      pods(g, g.has('aerin'), beat);
       stepMat.opacity = f.sight * (0.4 + beat * 0.15); for (const s of steps) s.visible = f.sight > 0.02;
       lamp(GOLD, g.has('yard') && !g.save.done ? 0.4 + beat * 0.2 : 0);
 
-      // Aerin waits in her grove; once she has joined she walks a few steps behind
-      const joined = g.has('aerin'), dx = g.pos.x - friend.x, dz = g.pos.z - friend.z, d = Math.hypot(dx, dz);
-      let speed = 0;
-      halo.visible = !joined;
-      if (!joined) { friend.x = AERIN.x; friend.z = AERIN.z; friend.y = groundAt('aetheria', AERIN.x, AERIN.z, 2); }
-      else if (!friend.set || d > 14 || Math.abs(g.pos.y - friend.y) > 3) { if (g.grounded) { friend.x = g.pos.x - g.fx * 1.8 + g.fz * 1.1; friend.z = g.pos.z - g.fz * 1.8 - g.fx * 1.1; friend.y = g.pos.y; } }
-      else if (d > 2.6) {
-        speed = Math.min(8, (d - 2.2) * 3.2);
-        const x = friend.x + (dx / d) * speed * dt, z = friend.z + (dz / d) * speed * dt, y = groundAt('aetheria', x, z, friend.y + 0.6);
-        // she never walks into a chasm: she catches up once Aaron is over
-        if (y > friend.y - 1.2) { friend.x = x; friend.z = z; friend.y = y; } else speed = 0;
-      }
-      friend.set = joined;
-      if (d > 0.4) { const want = Math.atan2(dx, dz); friend.yaw += Math.atan2(Math.sin(want - friend.yaw), Math.cos(want - friend.yaw)) * Math.min(1, dt * 7); }
-      aerin.root.visible = joined || !f.past;
-      aerin.root.position.set(friend.x, friend.y + 0.82, friend.z);
-      aerin.setFacing(1);
-      aerin.root.rotation.y = friend.yaw - Math.PI / 2;
-      aerin.animate(dt, { speed, grounded: true, vy: 0 });
+      aerin(g, f, dt, g.has('aerin'));
     };
   },
 

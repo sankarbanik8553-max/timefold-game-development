@@ -173,6 +173,10 @@ export function groundAt(w: World, x: number, z: number, feet = Infinity, step =
   return top;
 }
 
+/** Is he held up by something built or lying there, rather than by the ground itself? */
+export const onStone = (w: World, x: number, z: number, y: number): boolean =>
+  around(w, x, z).some((s) => here(s) && s.look !== 'trunk' && covers(s, x, z) && Math.abs(s.y1 - y) < 0.03);
+
 /** Push a round body out of whatever it has walked into. */
 export function pushOut(w: World, p: V3, r: number, height: number, step = 0.5): void {
   for (const s of around(w, p.x, p.z)) {
