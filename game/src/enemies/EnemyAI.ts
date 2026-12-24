@@ -101,6 +101,8 @@ export class Enemy {
   private provoked = true;
   private altitude = 0;
   private phaseTimer = 0;
+  /** Seconds left in which plain strikes hurt but no longer throw it off balance. */
+  private poiseLeft = 0;
   private phaseLeft = 0;
   private attackCd = 0;
   private lostFor = 0;
@@ -162,6 +164,7 @@ export class Enemy {
     this.blinkTo = null;
     this.revealed = false;
     this.phaseTimer = 0;
+    this.poiseLeft = 0;
     this.phaseLeft = 0;
     this.shield = 0;
     this.shieldCd = 0;
@@ -219,6 +222,8 @@ export class Enemy {
       this.aim = null;
     } else if (this.cfg.steadyWindup && (this.state === 'prepareAttack' || this.state === 'attack')) {
       // rooted: the hit counts, but the bristle carries on
+    } else if (this.poiseLeft > 0 && !this.phased) {
+      // braced: it was thrown back a moment ago and does not give way again so soon
     } else {
       this.knock(away, this.cfg.knockback); // struck while faded (Echo Sight): knocked back into time
     }
@@ -319,6 +324,7 @@ export class Enemy {
       return ev; // frozen in place: no timers run, nothing can hurt or be hurt
     }
     this.slowLeft = Math.max(0, this.slowLeft - dt);
+    this.poiseLeft = Math.max(0, this.poiseLeft - dt);
     const t = dt * Math.min(ctx.timeScale, this.slowLeft > 0 ? this.slowScale : 1);
     const c = this.cfg;
     this.fsm.tick(t);
@@ -439,6 +445,7 @@ export class Enemy {
           this.snaredFor = 0;
           this.delayAttack(0.6);
         }
+        if (el >= c.staggerTime) this.poiseLeft = c.poise ?? 0;
         if (el >= c.staggerTime) this.fsm.go(p.alive && adx <= c.loseRange ? 'chase' : 'patrol');
         break;
     }

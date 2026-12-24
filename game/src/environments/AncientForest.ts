@@ -4,11 +4,25 @@ import type { GraphicsPreset } from '../config/graphics';
 import type { LevelDef } from '../levels/LevelData';
 import { makeMaterials, radialTexture, shaftTexture, type Materials } from './materials';
 import { gearGeometry, rng } from './props';
-import { applySurfaceDetail, canopyGeometry, trunkGeometry } from './realism';
+import { applyScans, simplerLight, applySurfaceDetail, canopyGeometry, trunkGeometry } from './realism';
+import { freeze } from '../core/warmUp';
+import { lite } from '../effects/glowLight';
+import { scenery, type ScanModel, type Scenery } from './scenery';
+import { card, crossed, foliageMaterial, instanced, type LeafMaterial } from './foliage';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { THEMES, type EnvTheme, type EraLook } from './themes';
 
+/** The sun stands behind the hero's left shoulder: long side light, shadows falling to the right. */
+const SUN_OFFSET = new THREE.Vector3(-10, 15, 7);
+/** Across and up, as the sun sees the scene. */
+const SHADOW_AXES = (() => {
+  const back = SUN_OFFSET.clone().normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+  return [right, back.clone().cross(right)] as const;
+})();
+
 export class AncientForest {
+  private shadowFocus = new THREE.Vector3();
   readonly group = new THREE.Group();
   readonly M: Materials = makeMaterials();
   readonly sun: THREE.DirectionalLight;
@@ -32,6 +46,11 @@ export class AncientForest {
   private fernMat: THREE.MeshStandardMaterial;
   private envMaps: { present: THREE.Texture; past: THREE.Texture } | null = null;
   private useEnv: boolean;
+  /** The scanned scenery, when it loaded. */
+  private kit: Scenery | null = scenery();
+  /** Materials of photographed leaves and grass; they take the colour of the age. */
+  private leafMats: LeafMaterial[] = [];
+  private turfMats: LeafMaterial[] = [];
   /** ForgeGUI-painted far backdrop (null in headless / no-DOM contexts). */
   private backdrop: Backdrop | null = null;
   /** Resolves when the painted backdrop is ready (at once when there is none). */
@@ -98,11 +117,21 @@ export class AncientForest {
     this.noAO.push(sky);
     this.useEnv = preset.environmentMap;
 
-    // --- Procedural PBR surfaces (albedo/normal/roughness) on the shared materials
-    if (preset.textureSize > 0 && typeof document !== 'undefined') {
+    // --- Surfaces: photographed ones when they loaded, coded ones otherwise
+    if (!this.kit?.surfaces.size && preset.textureSize > 0 && typeof document !== 'undefined') {
       applySurfaceDetail(this.M, preset.textureSize, preset.textureSize >= 512 ? 8 : 4);
     }
     this.theme.retheme?.(this.M);
+    if (this.kit) {
+      if (lite()) simplerLight(this.M, this.theme.scan);
+      applyScans(this.M, this.theme.scan, this.kit.surfaces, !preset.postFX);
+      this.kit.tintRocks(this.theme.rocks);
+      // things that glow keep their shape and colour instead of burning out to a white blot
+      this.M.mushroomGlow.color.setHex(0xb9c9b0);
+      this.M.mushroomGlow.emissiveIntensity = 0.28;
+      this.M.fracture.emissiveIntensity = 0.3;
+      this.M.fracture.roughness = 0.18;
+    }
 
     this.fog = new THREE.Fog(this.looks.present.fog.clone(), 18, 75);
     scene.fog = this.fog;
@@ -112,7 +141,7 @@ export class AncientForest {
     this.hemi = new THREE.HemisphereLight(this.looks.present.hemiSky, this.looks.present.hemiGround, this.looks.present.hemiIntensity);
     this.group.add(this.hemi);
     this.sun = new THREE.DirectionalLight(this.looks.present.sun, this.looks.present.sunIntensity);
-    this.sun.position.set(-8, 16, 10);
+    this.sun.position.copy(SUN_OFFSET);
     if (preset.shadows) {
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
@@ -138,7 +167,9 @@ export class AncientForest {
     this.canopyDetail = preset.canopyDetail;
     const minX = level.bounds.minX - 30;
     const maxX = level.bounds.maxX + 30;
-    if (this.theme.scenery === 'trees') this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
+    const crown = this.kit?.cards.get('leaves');
+    if (this.theme.scenery === 'trees' && crown) this.buildScannedTrees(crown, minX, maxX, preset.foliageDensity);
+    else if (this.theme.scenery === 'trees') this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
     else if (this.theme.scenery === 'crystals') this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
     else if (this.theme.scenery === 'city') this.buildCity(minX, maxX, preset.foliageDensity);
     else this.buildColonnade(minX, maxX, preset.foliageDensity);
@@ -149,8 +180,11 @@ export class AncientForest {
       this.buildTreeLayer(minX, maxX, -16, -26, 8, 1.7, 23, preset.foliageDensity);
       this.buildTreeLayer(minX - 20, maxX + 20, -34, -48, 9, 2.4, 37, preset.foliageDensity * 0.8);
     }
-    if (this.theme.scenery !== 'crystals') this.buildForegroundFerns(level, preset.foliageDensity);
-    if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
+    if (this.kit) this.buildScannedPlants(level, minX, maxX, preset);
+    else {
+      if (this.theme.scenery !== 'crystals') this.buildForegroundFerns(level, preset.foliageDensity);
+      if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
+    }
     // Deep ravine floor so chasms read as real depth (fades into fog) instead of open sky.
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(level.bounds.maxX - level.bounds.minX + 160, 120), this.M.rockDark);
     if (this.theme.water) this.buildWater(level);
@@ -204,6 +238,159 @@ export class AncientForest {
       const n = this.noAO.indexOf(im);
       if (n >= 0) this.noAO.splice(n, 1, ...made);
       im.dispose();
+    }
+  }
+
+  /** Trees near the road: real bark, crowns of photographed leaves. Behind them whole photographed trees. */
+  private buildScannedTrees(leaves: THREE.Texture, minX: number, maxX: number, density: number) {
+    const r = rng(11);
+    const trunks: THREE.Matrix4[] = [], boughs: THREE.Matrix4[] = [], limbs: THREE.Matrix4[] = [];
+    const q = new THREE.Quaternion(), e = new THREE.Euler();
+    const put = (list: THREE.Matrix4[], x: number, y: number, z: number, sx: number, sy: number, sz: number) =>
+      list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)));
+    const full = density >= 0.7;
+    for (let x = minX; x < maxX; x += 5.6 * (0.7 + r() * 0.6) / Math.max(0.6, density)) {
+      const z = -5.6 - r() * 6;
+      const h = 9 + r() * 6, girth = 0.62 + r() * 0.5;
+      const lean = (r() - 0.5) * 0.12;
+      q.setFromEuler(e.set(0, r() * 6, lean));
+      put(trunks, x, -0.4, z, girth, h + 2, girth);
+      const top = (y: number) => x - Math.sin(lean) * y;
+      // limbs reach out from the trunk and carry the leaves
+      const n = full ? 6 : 5;
+      for (let k = 0; k < n; k++) {
+        const y = h * (0.42 + 0.5 * (k / n)), side = k % 2 ? 1 : -1, len = 2.2 + r() * 1.6;
+        q.setFromEuler(e.set((r() - 0.5) * 0.7, 0, -side * (0.85 + r() * 0.4)));
+        put(limbs, top(y), y, z, 0.13, len, 0.13);
+        const bx = top(y) + side * len * 0.8, by = y + len * 0.45;
+        for (let c = 0; c < (full ? 4 : 2); c++) {
+          const s = 3.1 + r() * 1.9;
+          q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.2, (r() - 0.5) * 0.8));
+          put(boughs, bx + (r() - 0.5) * 2.6, by + (r() - 0.45) * 1.5, z + (r() - 0.3) * 1.6, r() < 0.5 ? -s : s, s * 0.85, s);
+        }
+      }
+      for (let c = 0; c < (full ? 6 : 4); c++) {
+        const s = 3.6 + r() * 1.8;
+        q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.2, (r() - 0.5) * 0.8));
+        put(boughs, top(h) + (r() - 0.5) * 4.4, h + r() * 2.6, z + (r() - 0.4) * 2, r() < 0.5 ? -s : s, s * 0.8, s);
+      }
+    }
+    const tint = new THREE.Color();
+    const vary = (lo: number, hi: number) => () => tint.setHSL(0.12, 0.08, lo + r() * (hi - lo));
+    this.group.add(instanced(trunkGeometry(14), this.M.bark, trunks, vary(0.62, 0.9)));
+    this.group.add(instanced(new THREE.CylinderGeometry(0.28, 1, 1, 7, 1, true).translate(0, 0.5, 0), this.M.bark, limbs, vary(0.55, 0.8)));
+    const mat = foliageMaterial({ map: leaves, color: new THREE.Color(1, 1, 1), tiles: [2, 2], time: this.grassTime, sway: 0.09, light: 'round' });
+    this.leafMats.push(mat);
+    const crowns = instanced(card(1, 1, true), mat, boughs, vary(0.74, 1));
+    this.group.add(crowns);
+    this.noAO.push(crowns);
+  }
+
+  /** Grass, ferns, flowers, bushes, loose stones and the distant trees, all from scans. */
+  private buildScannedPlants(level: LevelDef, minX: number, maxX: number, preset: GraphicsPreset) {
+    const kit = this.kit!;
+    const r = rng(404);
+    const k = Math.max(0.45, preset.foliageDensity);
+    const q = new THREE.Quaternion(), e = new THREE.Euler(), tint = new THREE.Color();
+    const at = (x: number, y: number, z: number, sx: number, sy = sx, tilt = 0.12) => {
+      q.setFromEuler(e.set((r() - 0.5) * tilt, r() * Math.PI * 2, (r() - 0.5) * tilt));
+      return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sx));
+    };
+    const grounds = level.blocks.filter((b) => (b.style === 'ground' || b.style === 'stone') && !b.presence && b.w > 1.4);
+    const lush = this.theme.grass; // 1 in the forest, a few weeds between paving stones elsewhere
+
+    const turf = kit.cards.get('grass-cards');
+    if (turf && lush > 0) {
+      const tufts: THREE.Matrix4[] = [];
+      for (const b of grounds) {
+        const top = b.y + b.h / 2 - 0.03;
+        const n = Math.floor(b.w * 13 * preset.grassPerM2 * lush);
+        for (let i = 0; i < n; i++) {
+          const x = b.x - b.w / 2 + 0.35 + r() * (b.w - 0.7);
+          const z = 4.2 - Math.pow(r(), 0.85) * 13.5;
+          // short where the hero walks and right in front of the lens, so nothing hides the road
+          const lane = Math.abs(z) < 0.8 ? 0.42 : z >= 0.8 ? 0.72 : 0.85 + Math.min(0.7, -z * 0.08);
+          const s = (0.75 + r() * 0.55) * (lush < 0.5 ? 0.7 : 1);
+          q.setFromEuler(e.set(0, (r() - 0.5) * 1.4, 0));
+          tufts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(s, s * lane, s)));
+        }
+      }
+      const mat = foliageMaterial({ map: turf, color: new THREE.Color(1, 1, 1), tiles: [1, 2], time: this.grassTime, sway: 0.05, light: 'turf', rootShade: 0.22 });
+      this.turfMats.push(mat);
+      const grass = instanced(crossed(1.05, 0.52), mat, tufts, () => tint.setHSL(0.17, 0.12, 0.6 + r() * 0.4));
+      grass.receiveShadow = true;
+      this.group.add(grass);
+      this.noAO.push(grass);
+    }
+
+    const scatter = (names: ScanModel[], every: number, size: [number, number], where: () => number, sink = 0, shadow = false) => {
+      const lists = names.map(() => [] as THREE.Matrix4[]);
+      for (const b of grounds) {
+        const top = b.y + b.h / 2;
+        for (let x = b.x - b.w / 2 + 0.7; x < b.x + b.w / 2 - 0.6; x += every * (0.5 + r()) / k) {
+          const s = size[0] + r() * (size[1] - size[0]);
+          lists[Math.floor(r() * names.length)].push(at(x, top - sink * s, where(), s));
+        }
+      }
+      names.forEach((n, i) => {
+        const m = kit.model(n);
+        if (!m || !lists[i].length) return;
+        const im = instanced(m.geo, m.mat, lists[i], () => tint.setHSL(0.1, 0.06, 0.7 + r() * 0.3));
+        im.receiveShadow = true;
+        im.castShadow = shadow;
+        this.group.add(im);
+        if (/fern|weed|flower/.test(n) && !this.leafMats.includes(m.mat)) this.turfMats.push(m.mat);
+      });
+    };
+    const behind = () => -1.9 - r() * 5.5;
+    const front = () => 2.6 + r() * 1.5;
+    const either = () => (r() < 0.62 ? behind() : front());
+    const green = lush > 0;
+    if (green) {
+      scatter(['fern0', 'fern1', 'fern2'], lush >= 1 ? 1.5 : 4.5, [1.1, 2.1], either);
+      scatter(['weed0', 'weed1'], lush >= 1 ? 1.6 : 3.4, [1.8, 3.4], either);
+    }
+    if (lush >= 1) scatter(['flower0', 'flower1'], 3.2, [1.5, 2.3], either);
+    scatter(['stone0', 'stone1', 'stone2'], 3.4, [0.12, 0.42], either, 0.12, preset.shadows);
+    scatter(['rock0', 'rock1', 'rock2', 'rock3'], 9, [0.45, 1.15], () => -2.8 - r() * 7, 0.2, preset.shadows);
+    if (lush >= 1) scatter(['stump'], 26, [0.9, 1.4], () => -2.6 - r() * 2.5, 0.05, preset.shadows);
+
+    const leaves = kit.cards.get('leaves');
+    if (leaves && this.theme.scenery !== 'crystals') {
+      // bushes between the road and the scenery behind it
+      const bushes: THREE.Matrix4[] = [];
+      for (const b of grounds) {
+        const top = b.y + b.h / 2;
+        for (let x = b.x - b.w / 2 + 1; x < b.x + b.w / 2 - 1; x += (lush >= 1 ? 2.3 : 5) * (0.5 + r()) / k) {
+          const z = -4.2 - r() * 9, s = 1.3 + r() * 1.6;
+          for (let c = 0; c < 2; c++) {
+            q.setFromEuler(e.set(-0.1, (r() - 0.5) * 1.3, (r() - 0.5) * 0.5));
+            bushes.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (r() - 0.5) * s * 0.7, top + s * 0.36, z + c * 0.35), q, new THREE.Vector3(c ? s : -s, s * 0.9, s)));
+          }
+        }
+      }
+      const mat = foliageMaterial({ map: leaves, color: new THREE.Color(1, 1, 1), tiles: [2, 2], time: this.grassTime, sway: 0.05, light: 'round', rootShade: 0.4 });
+      this.leafMats.push(mat);
+      const im = instanced(card(1, 1, true), mat, bushes, () => tint.setHSL(0.15, 0.1, 0.55 + r() * 0.4));
+      this.group.add(im);
+      this.noAO.push(im);
+    }
+
+    const far = kit.cards.get('trees');
+    if (far) {
+      const trees: THREE.Matrix4[] = [];
+      for (const [z0, z1, gap] of lush >= 1 ? [[-14, -20, 5.5], [-24, -40, 5]] as const : [[-17, -34, 13]] as const) {
+        for (let x = minX - 20; x < maxX + 20; x += gap * (0.6 + r() * 0.8) / k) {
+          const s = 9 + r() * 6;
+          q.identity();
+          trees.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.4, z0 + (z1 - z0) * r()), q, new THREE.Vector3(r() < 0.5 ? -s : s, s * (0.9 + r() * 0.25), s)));
+        }
+      }
+      const mat = foliageMaterial({ map: far, color: new THREE.Color(1, 1, 1), tiles: [2, 1], time: this.grassTime, sway: 0.03, light: 'flat' });
+      this.leafMats.push(mat);
+      const im = instanced(card(1, 1.375), mat, trees, () => tint.setHSL(0.15, 0.08, 0.6 + r() * 0.35));
+      this.group.add(im);
+      this.noAO.push(im);
     }
   }
 
@@ -461,7 +648,9 @@ export class AncientForest {
     add(lists.spire, new THREE.CylinderGeometry(0.16, 1, 1, 7, 3), this.M.rock);
     add(lists.big, crystal, this.canopyMat);
     add(lists.small, crystal, this.canopyLightMat);
-    add(lists.rock, new THREE.DodecahedronGeometry(1, 0), this.M.rock);
+    const boulder = this.kit?.model('rock2');
+    if (boulder) add(lists.rock, boulder.geo.clone().translate(0, -0.88, 0), boulder.mat);
+    else add(lists.rock, new THREE.DodecahedronGeometry(1, 0), this.M.rock);
   }
 
   /**
@@ -529,7 +718,38 @@ export class AncientForest {
     add(lists.storey, storey, this.M.ruin);
     add(lists.roof, cornice, this.M.ruin);
     add(lists.panes, panes, this.windowMat);
-    add(lists.ivy, canopyGeometry(Math.min(1, this.canopyDetail), 5), this.canopyMat);
+    const leaves = this.kit?.cards.get('leaves');
+    if (leaves) {
+      const mat = foliageMaterial({ map: leaves, color: new THREE.Color(1, 1, 1), tiles: [2, 2], time: this.grassTime, sway: 0.02, light: 'round' });
+      this.leafMats.push(mat);
+      const flat = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
+      const cards = lists.ivy.map((mm) => {
+        mm.decompose(flat, turn, size);
+        q.setFromEuler(e.set(0, (r() - 0.5) * 0.7, r() * 6));
+        return new THREE.Matrix4().compose(flat, q, size.multiplyScalar(2.3));
+      });
+      const ivy = instanced(card(1, 1, true), mat, cards);
+      this.group.add(ivy);
+      this.noAO.push(ivy);
+    } else add(lists.ivy, canopyGeometry(Math.min(1, this.canopyDetail), 5), this.canopyMat);
+  }
+
+  /** Once the paintings are up they hide the coded sky completely: stop working out its clouds. */
+  settle(): void {
+    if (this.backdrop?.complete) this.sky.visible = false;
+    for (const o of this.group.children) if ((o as THREE.InstancedMesh).isInstancedMesh) freeze(o);
+  }
+
+  /** Every other tuft and leaf only (a struggling phone). */
+  thinFoliage(): void {
+    for (const o of this.noAO) if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).count = Math.ceil((o as THREE.InstancedMesh).count * 0.55);
+  }
+
+  /** Stop drawing the sun's shadows (a struggling phone). False when there were none to drop. */
+  dropShadows(): boolean {
+    if (!this.sun.castShadow) return false;
+    this.sun.castShadow = false;
+    return true;
   }
 
   /** Drowned Chronari colonnade behind the play lane (Sunken Ruins), instanced. */
@@ -550,7 +770,12 @@ export class AncientForest {
         caps.push(m.clone());
       }
     }
-    const shaftGeo = new THREE.CylinderGeometry(0.55, 0.62, 1, 12, 1);
+    const shaftGeo = new THREE.CylinderGeometry(0.55, 0.62, 1, 18, 1);
+    if (this.kit) {
+      // stone courses at their real size on a shaft some ten metres tall
+      const uv = shaftGeo.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 5);
+    }
     const capGeo = new THREE.BoxGeometry(1.7, 0.45, 1.7);
     const cols = new THREE.InstancedMesh(shaftGeo, this.M.ruin, shafts.length);
     shafts.forEach((mm, i) => cols.setMatrixAt(i, mm));
@@ -666,12 +891,16 @@ export class AncientForest {
     this.fog.color.copy(a.fog).lerp(b.fog, t);
     (this.scene.background as THREE.Color).copy(this.fog.color);
     this.sun.color.copy(c.copy(a.sun).lerp(b.sun, t));
-    this.sun.intensity = a.sunIntensity + (b.sunIntensity - a.sunIntensity) * t;
+    this.sun.intensity = (a.sunIntensity + (b.sunIntensity - a.sunIntensity) * t) * (this.kit ? 1.35 : 1);
     this.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, t);
     this.hemi.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t);
     this.hemi.intensity = a.hemiIntensity + (b.hemiIntensity - a.hemiIntensity) * t;
     this.canopyMat.color.copy(a.foliage).lerp(b.foliage, t);
     this.canopyLightMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
+    // the photographs carry the green; the age only warms and brightens them
+    const warm = this.theme.scenery === 'colonnade' ? c.setRGB(0.8 + 0.3 * t, 0.98 + 0.06 * t, 1.02 - 0.2 * t) : c.setRGB(0.96 + 0.3 * t, 1 + 0.12 * t, 0.92 - 0.12 * t);
+    for (const m of this.leafMats) m.color.copy(warm);
+    for (const m of this.turfMats) m.color.copy(warm);
     if (this.particleMat) this.particleMat.color.copy(a.particle).lerp(b.particle, t);
     this.fernMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
     const inner = this.theme.scenery === 'crystals' ? 0.45 - 0.25 * t : 0.06; // crystals glow, leaves barely do
@@ -690,16 +919,23 @@ export class AncientForest {
     if (this.envMaps) {
       // swap at the midpoint — hidden by the Time Shift flash
       this.scene.environment = t < 0.5 ? this.envMaps.present : this.envMaps.past;
-      this.scene.environmentIntensity = 0.55;
-      this.hemi.intensity *= 0.45; // IBL now carries most of the ambient light
+      this.scene.environmentIntensity = this.kit ? 0.8 : 0.55;
+      this.hemi.intensity *= this.kit ? 0.7 : 0.45; // IBL now carries most of the ambient light
     }
   }
 
   update(time: number, focus: THREE.Vector3, camera?: THREE.Vector3): void {
     if (this.backdrop) this.backdrop.update(camera ?? focus);
     // shadow frustum follows the player so a small shadow map stays sharp
-    this.sun.position.set(focus.x - 8, focus.y + 16, 10);
-    this.sun.target.position.set(focus.x, focus.y, 0);
+    // …and moves in whole shadow-map texels: moving by parts of one makes every shadow edge crawl while running
+    const texel = 32 / this.sun.shadow.mapSize.x;
+    const f = this.shadowFocus.set(focus.x, focus.y, 0);
+    for (const axis of SHADOW_AXES) {
+      const d = f.dot(axis);
+      f.addScaledVector(axis, Math.round(d / texel) * texel - d);
+    }
+    this.sun.position.copy(f).add(SUN_OFFSET);
+    this.sun.target.position.copy(f);
 
     this.grassTime.value = time;
     if (this.eraBlend > 0.01) for (const g of this.bigGears) g.rotation.z += g.userData.dir * 0.004 * this.eraBlend; // the works run in the Past

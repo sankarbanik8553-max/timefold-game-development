@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { glowLight } from '../effects/glowLight';
+import { bakeWorldUVs, wearsScan } from '../environments/realism';
+import { scenery } from '../environments/scenery';
+import { freeze } from '../core/warmUp';
 import type { LevelDef, TriggerDef } from './LevelData';
 import type { PhysicsWorld, Rect } from '../physics/PhysicsWorld';
 import { playerRect, rectsOverlap } from '../physics/PhysicsWorld';
@@ -48,6 +52,9 @@ export class LevelRuntime {
     scene.add(this.root);
     scene.add(this.echoRoot);
     this.mech = new Mechanisms(def, physics, M);
+    // doors, altars and platforms wear the photographed stone at its real size, like the ground they stand on
+    const kit = scenery();
+    if (kit) bakeWorldUVs(this.mech.root, 2, wearsScan(kit.surfaces));
     this.root.add(this.mech.root);
 
     def.blocks.forEach((b, i) => {
@@ -67,6 +74,7 @@ export class LevelRuntime {
         this.echoRoot.add(to.echo);
       } else {
         this.root.add(mesh);
+        freeze(mesh);
       }
     });
 
@@ -79,6 +87,7 @@ export class LevelRuntime {
         this.root.add(to.group);
       } else {
         this.root.add(g);
+        freeze(g);
       }
     });
 
@@ -98,7 +107,7 @@ export class LevelRuntime {
       this.root.add(stone, crystal);
       this.checkpoints.push({ trigger: t, crystal, active: false });
     }
-    this.glow = this.checkpoints.slice(0, 2).map(() => new THREE.PointLight(0x22d3ee, 0, 4, 2));
+    this.glow = this.checkpoints.slice(0, 2).map(() => glowLight(0x22d3ee, 0, 4, 2));
     if (this.glow.length) this.root.add(...this.glow);
 
     // --- Goal: Time Shrine — floating rings around a core of light
@@ -111,7 +120,7 @@ export class LevelRuntime {
       ring2.scale.setScalar(0.7);
       ring2.rotation.y = Math.PI / 2;
       this.goalRing.add(ring2);
-      const light = new THREE.PointLight(0x22d3ee, 6, 10, 2);
+      const light = glowLight(0x22d3ee, 6, 10, 2);
       this.goalGroup.add(this.goalRing, this.goalCore, light);
       this.root.add(this.goalGroup);
     }

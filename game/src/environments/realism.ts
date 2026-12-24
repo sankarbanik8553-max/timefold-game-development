@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Materials } from './materials';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
  * Realism toolkit — procedural PBR surface sets (albedo + normal + roughness),
@@ -298,6 +298,63 @@ export function applySurfaceDetail(M: Materials, size: number, aniso: number): R
   return sets;
 }
 
+/**
+ * Phones: the photographed stone, earth and wood are lit by the plain formula instead of the full
+ * one with reflections. They have no shine to lose, and it costs about half. Metal keeps its shine.
+ */
+export function simplerLight(M: Materials, scan: Partial<Record<keyof Materials, readonly [string, number]>>): void {
+  for (const [key, entry] of Object.entries(scan)) {
+    if (entry[0] === 'metal') continue;
+    const old = M[key as keyof Materials] as THREE.MeshStandardMaterial;
+    const m = new THREE.MeshLambertMaterial({ color: old.color, side: old.side });
+    (M as unknown as Record<string, THREE.Material>)[key] = m;
+    old.dispose();
+  }
+}
+
+/** The scans are stored with this mean brightness (linear); the material's colour gives the real one. */
+const SCAN_MEAN = 0.42;
+
+/**
+ * Dress the shared materials in the region's photographed surfaces. `plain` leaves out the
+ * roughness maps (small phones: one texture lookup fewer on every pixel).
+ */
+export function applyScans(M: Materials, scan: Partial<Record<keyof Materials, readonly [string, number]>>, sets: ReadonlyMap<string, SurfaceSet>, plain: boolean): void {
+  for (const [key, entry] of Object.entries(scan)) {
+    const m = M[key as keyof Materials] as THREE.MeshStandardMaterial;
+    const set = sets.get(entry[0]);
+    if (!set) continue;
+    m.map = set.map;
+    m.normalMap = set.normalMap;
+    m.normalScale.setScalar(entry[0] === 'metal' ? 0.6 : 1.15);
+    m.roughnessMap = plain ? null : set.roughnessMap;
+    m.roughness = plain ? 0.88 : 1;
+    m.metalness = 0;
+    m.flatShading = false;
+    m.color.set(entry[1]).multiplyScalar(1 / SCAN_MEAN);
+    if (entry[0] === 'metal') { m.metalness = 0.75; m.roughness = plain ? 0.5 : 0.75; }
+    if (key === 'grass') groundVariation(m);
+    m.needsUpdate = true;
+  }
+  M.stem.flatShading = M.mushroomGlow.flatShading = false;
+}
+
+/** Large soft patches of light and dark across the ground, so the repeat of the photograph never shows. */
+function groundVariation(m: THREE.MeshStandardMaterial): void {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float patchy = texture2D(map, vMapUv.yx * 0.083 + 0.31).g;
+      diffuseColor.rgb *= 0.68 + 0.76 * patchy;`);
+  };
+  m.customProgramCacheKey = () => 'ground-variation';
+}
+
+/** Whether a mesh wears one of the photographed surfaces (and so needs them at their real size). */
+export function wearsScan(sets: ReadonlyMap<string, SurfaceSet>): (m: THREE.Mesh) => boolean {
+  const maps = new Set([...sets.values()].map((s) => s.map));
+  return (m) => !Array.isArray(m.material) && maps.has((m.material as THREE.MeshStandardMaterial).map!);
+}
+
 // ------------------------------------------------------------------ world UVs
 /**
  * Replace each mesh's UVs with world-space planar projections (dominant axis
@@ -305,14 +362,14 @@ export function applySurfaceDetail(M: Materials, size: number, aniso: number): R
  * size — no stretching on a 46 m deep terrain slab. Pure geometry math, runs
  * headless too. `metersPerTile` = world size of one texture repeat.
  */
-export function bakeWorldUVs(root: THREE.Object3D, metersPerTile = 2): void {
+export function bakeWorldUVs(root: THREE.Object3D, metersPerTile = 2, only: (m: THREE.Mesh) => boolean = () => true): void {
   root.updateMatrixWorld(true);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
   const inv = 1 / metersPerTile;
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || (mesh as unknown as THREE.InstancedMesh).isInstancedMesh) return;
+    if (!mesh.isMesh || (mesh as unknown as THREE.InstancedMesh).isInstancedMesh || mesh.userData.keepUV || !only(mesh)) return;
     let geo = mesh.geometry as THREE.BufferGeometry;
     if (geo.index) {
       const ni = geo.toNonIndexed();
@@ -341,6 +398,41 @@ export function bakeWorldUVs(root: THREE.Object3D, metersPerTile = 2): void {
     }
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   });
+}
+
+/**
+ * Join the still meshes under `root` that share a material into one, so a block of thirty stones
+ * is drawn in one go instead of thirty. Children marked `noEcho` stay apart from the others.
+ */
+export function mergeByMaterial(root: THREE.Group): void {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const groups = new Map<string, THREE.Mesh[]>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material) || m.children.length) return;
+    const k = `${m.material.uuid}|${m.userData.noEcho ? 1 : 0}|${m.castShadow ? 1 : 0}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k)!.push(m);
+  });
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const parts = list.map((m) => {
+      const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+      const g = new THREE.BufferGeometry();
+      for (const n of ['position', 'normal', 'uv']) if (src.getAttribute(n)) g.setAttribute(n, src.getAttribute(n).clone());
+      return g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
+    });
+    const geo = mergeGeometries(parts);
+    if (!geo) continue;
+    const first = list[0];
+    const joined = new THREE.Mesh(geo, first.material);
+    joined.castShadow = first.castShadow;
+    joined.receiveShadow = first.receiveShadow;
+    if (first.userData.noEcho) joined.userData.noEcho = true;
+    for (const m of list) m.removeFromParent();
+    root.add(joined);
+  }
 }
 
 // ------------------------------------------------------------------ geometry helpers

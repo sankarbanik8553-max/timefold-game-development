@@ -1,11 +1,12 @@
 import type { LevelDef } from '../levels/LevelData';
 import { THEMES } from '../environments/themes';
+import { sceneryFiles } from '../environments/scenery';
 import { AMBIENCE_FILE, MUSIC_FILE, SFX_NAMES, sfxFile } from '../audio/AudioSystem';
 import type { CharacterId } from '../config/characters';
 
 /**
  * What the loading screen downloads before a level opens — only the next
- * scene's files: the level's painted backdrop pair, the starting character's
+ * scene's files: the level's painted backdrop pair and scanned scenery, the starting character's
  * sculpted model (when that style is in use) and the sound files. Companions'
  * models still load later, when they are first shown.
  */
@@ -31,6 +32,7 @@ export function bootAssets(
   const out: BootAsset[] = [];
   const add = (key: string, path: string, group: AssetGroup) => out.push({ key, path, group, size: sizes[path] ?? 0 });
   for (const file of [theme.backdrop.present, theme.backdrop.past]) add(`env:${file}`, `environments/${file}`, 'environment');
+  for (const file of sceneryFiles(theme.scenes)) add(`scenery:${file}`, file, 'environment');
   if (style === 'sculpted') add(`model:${character}`, `models/characters/${character}.glb`, 'character');
   for (const name of SFX_NAMES) add(`audio:${sfxFile(name)}`, sfxFile(name), 'audio');
   add(`audio:${MUSIC_FILE}`, MUSIC_FILE, 'audio');

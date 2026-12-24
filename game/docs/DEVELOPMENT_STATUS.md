@@ -1,5 +1,13 @@
 # Development Status
 
+## Milestone 7: smooth play, realistic scenery, balance (2026-12-24, user requests)
+✅ **Lag**: six causes found and fixed, weak phones start in a light picture and earn a richer one. See PERFORMANCE.md.
+✅ **Scattering while running**: enemies, platforms and bolts moved in steps while the camera moved smoothly; walk and run animations did
+   not add up to one whole pose; the hero blinked when hurt; shadows crawled; colours were split at the edges. All five fixed (`utils/drawn.ts`, `characters/clipBlend.ts`).
+✅ **Realistic scenery**: scanned stone, earth, bark, rocks, logs, ferns, trees and lamps (Poly Haven, CC0) in all four regions, 6.2 MB.
+✅ **Balance**: every fight measured with a simulated player, and kept in range by `tests/balance.test.ts`.
+- Not done: no real phone, no person has judged the difficulty. Missing assets are the same as in Milestone 6.
+
 ## Enemy, Combat & Boss system: Milestone 6, Chapter 4 (2026-12-24)
 ✅ **Abandoned City, Levels 9–11**: generators that belong to an age, tram, foundry and works; Nyra joins in Level 10. 11 of 20 levels are built.
 ✅ **Rift Hound** (Level 9), **Memory Phantom** (Level 10) and the first boss, **the Warden** (end of Level 11, four phases).

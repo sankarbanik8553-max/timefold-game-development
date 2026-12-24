@@ -5,6 +5,7 @@ import { playerRect, rectsOverlap, type Rect } from '../physics/PhysicsWorld';
 import { PLAYER_TUNING } from '../config/physics';
 import type { Materials } from '../environments/materials';
 import type { Era } from '../time/TimeState';
+import { drawnAt } from '../utils/drawn';
 import type { MoverDef, UnstableDef } from './LevelData';
 
 /** Kael's identity colour (spec §7: purple, Chronari-inspired). */
@@ -61,6 +62,7 @@ export class Platforms {
   private movers: Mover[] = [];
   private era: Era = 'present';
   private clock = 0;
+  private at = { x: 0, y: 0 };
   private field: TemporalFieldState = { active: false, x: 0, y: 0, radius: 0 };
 
   constructor(unstables: UnstableDef[], movers: MoverDef[], private physics: PhysicsWorld, private M: Materials) {
@@ -75,6 +77,13 @@ export class Platforms {
   moverPosition(id: string): { x: number; y: number } | null {
     const m = this.movers.find((v) => v.def.id === id);
     return m ? { x: m.x, y: m.y } : null;
+  }
+  /** What moves, for drawing it between two steps. */
+  get moving(): readonly { x: number; y: number }[] {
+    return this.movers;
+  }
+  moverGroup(id: string): THREE.Group | null {
+    return this.movers.find((v) => v.def.id === id)?.group ?? null;
   }
   moverSlowed(id: string): boolean {
     return this.movers.find((v) => v.def.id === id)?.slowed ?? false;
@@ -189,7 +198,8 @@ export class Platforms {
       u.group.position.y = u.def.y + (u.solid ? 0 : Math.sin(time * 3 + u.def.x) * 0.03);
     }
     for (const m of this.movers) {
-      m.group.position.set(m.x, m.y, 0);
+      const at = drawnAt(m, this.at);
+      m.group.position.set(at.x, at.y, 0);
       m.rune.emissiveIntensity = m.slowed ? 2.6 : 0.9 + Math.sin(time * 5) * 0.3;
       m.rune.emissive.setHex(m.slowed ? KAEL_COLOR : 0x5fe8ff);
     }

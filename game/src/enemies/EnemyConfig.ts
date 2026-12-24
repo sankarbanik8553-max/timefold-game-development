@@ -110,6 +110,8 @@ export interface EnemyConfig {
   attack: EnemyAttackConfig;
   /** Pause after taking a hit (interrupts a wind-up). */
   staggerTime: number;
+  /** After reeling from a hit: seconds in which further strikes hurt but cannot interrupt it (default 0). */
+  poise?: number;
   /** Knock-back speed applied when hit. */
   knockback: number;
   /** Dissolve time before the enemy is returned to the pool. */

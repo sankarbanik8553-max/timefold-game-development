@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawnAt } from '../utils/drawn';
 import type { Enemy } from './EnemyAI';
 import type { EnemyConfig } from './EnemyConfig';
 import { withSculpt, type Sculpt, type SculptId } from './SculptedEnemy';
@@ -64,6 +65,7 @@ export abstract class BaseEnemyView {
   protected sculptYaw = SCULPT_YAW;
   private yaw = SCULPT_YAW;
   private lastFacing = 1;
+  private at = { x: 0, y: 0 };
   /** Bar shows once the enemy has noticed the player or taken damage. */
   private engaged = false;
 
@@ -107,8 +109,13 @@ export abstract class BaseEnemyView {
   bind(e: Enemy): void {
     this.engaged = false;
     this.root.visible = true;
-    this.root.position.set(e.x, e.y, 0);
+    this.place(e);
     this.root.scale.setScalar(1);
+  }
+
+  private place(e: Enemy): void {
+    const at = drawnAt(e, this.at);
+    this.root.position.set(at.x, at.y, 0);
   }
 
   update(e: Enemy, elapsed: number, reduceMotion: boolean, echo = 0): void {
@@ -116,7 +123,7 @@ export abstract class BaseEnemyView {
     const st = e.state;
     if (st !== 'idle' && st !== 'patrol') this.engaged = true;
     if (e.health.hp < e.health.max) this.engaged = true;
-    this.root.position.set(e.x, e.y, 0);
+    this.place(e);
     const t = elapsed + this.seed;
     const still = reduceMotion || e.dormant;
     const heat = st === 'attack' ? 1 : e.telegraph;
@@ -146,7 +153,7 @@ export abstract class BaseEnemyView {
     (this.barFg.material as THREE.MeshBasicMaterial).color.set(f > 0.34 ? '#7ee8ff' : '#d4a640');
 
     let opacity = e.dormant ? 0.16 : 1;
-    if (st === 'stagger' && !e.disabled) opacity = Math.floor(t * 30) % 2 ? 0.55 : 1;
+    if (st === 'stagger' && !e.disabled) opacity = 0.8 + 0.15 * Math.cos(t * 26); // a shiver, not a flicker
     let scale = 1;
     if (st === 'defeated') {
       const k = Math.min(1, e.fsm.elapsed / c.defeatTime);
@@ -540,7 +547,7 @@ export class EchoWispView extends BaseEnemyView {
     // where it will reappear
     if (e.phased && e.blinkTo !== null) {
       this.mark.visible = true;
-      this.mark.position.x = e.blinkTo - e.x;
+      this.mark.position.x = e.blinkTo - this.root.position.x;
       this.mark.rotation.y = still ? 0 : t * 3;
       this.mark.rotation.x = Math.PI / 2 * 0.3;
       const k = 0.35 + 0.35 * Math.sin(t * 12) * (still ? 0 : 1);
@@ -741,8 +748,8 @@ export class ChronariDroneView extends BaseEnemyView {
       const locked = e.fsm.elapsed >= a.telegraph - (a.bolt?.lock ?? 0);
       const x0 = e.facing * this.cfg.halfWidth;
       const y0 = e.hover + h * 0.4;
-      const x1 = e.aim!.x - e.x;
-      const y1 = e.aim!.y - e.y;
+      const x1 = e.aim!.x - this.root.position.x;
+      const y1 = e.aim!.y - this.root.position.y;
       this.line.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0.1);
       this.line.rotation.z = Math.atan2(y1 - y0, x1 - x0);
       this.line.scale.set(Math.hypot(x1 - x0, y1 - y0), locked ? 2.4 : 1, 1);
@@ -939,7 +946,7 @@ export class MemoryPhantomView extends BaseEnemyView {
       const d = e.decoys[i];
       g.root.visible = Boolean(d) && e.state !== 'defeated';
       if (!d) return;
-      g.root.position.x = d.x - e.x;
+      g.root.position.x = d.x - this.root.position.x;
       pose(g.root, d.facing, 2 + i * 2);
       g.look((0.995 - 0.82 * echo) * this.seen, heat > 0 || !show ? this.sculpt?.mat : undefined);
     });
@@ -995,6 +1002,22 @@ export class EnemyViews {
       list.push(v);
       this.free.set(v.cfg.id, list);
     }
+  }
+
+  /** Build the bodies a level will need now, so none is built in the middle of a fight. Returns them for the warm-up. */
+  prepare(need: ReadonlyMap<EnemyConfig, number>): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    for (const [cfg, n] of need) {
+      const list = this.free.get(cfg.id) ?? [];
+      while (list.length < n) list.push(createEnemyView(cfg));
+      this.free.set(cfg.id, list);
+      out.push(list[0].root);
+    }
+    return out;
+  }
+
+  root(uid: number): THREE.Group | undefined {
+    return this.live.get(uid)?.root;
   }
 
   get count(): number {

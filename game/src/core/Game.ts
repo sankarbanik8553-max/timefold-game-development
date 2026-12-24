@@ -5,8 +5,15 @@ import { PastSelf, RunRecorder } from '../time/PastSelf';
 import * as THREE from 'three';
 import { CharacterModel } from '../characters/CharacterModel';
 import { SculptedModel } from '../characters/SculptedModel';
+import { Scenery, useScenery } from '../environments/scenery';
+import { Comfort, COMFORT_STEPS, firstComfort, loadComfort, saveComfort, type ComfortStep } from './Comfort';
+import { warmUp } from './warmUp';
+import { powerSamples } from '../characters/PowerFx';
+import { setLite } from '../effects/glowLight';
+import { loadSculpt, SCULPT_IDS, type SculptId } from '../enemies/SculptedEnemy';
+import { rememberStep, setDrawAlpha } from '../utils/drawn';
 import { FIXED_DT, KILL_PLANE_Y } from '../config/physics';
-import { GRAPHICS_PRESETS, detectDefaultQuality, type GraphicsQuality } from '../config/graphics';
+import { GRAPHICS_PRESETS, detectDefaultQuality, gpuName, type GraphicsQuality } from '../config/graphics';
 import { CHARACTERS, SWITCH_RULES, type CharacterId } from '../config/characters';
 import { CharacterRoster } from '../characters/CharacterRoster';
 import { AbilityEffects } from '../effects/AbilityEffects';
@@ -65,6 +72,9 @@ import { GuardianView } from '../bosses/GuardianView';
 import { TimeSpearView } from '../bosses/TimeSpearView';
 import { WARNING_TIME } from '../enemies/EnemySpawner';
 import { EnemyViews } from '../enemies/EnemyView';
+import type { EnemyConfig } from '../enemies/EnemyConfig';
+import { getEnemy } from '../enemies/EnemyRegistry';
+import { MAX_ACTIVE_ENEMIES } from '../enemies/EnemyManager';
 import { ControlPostView } from '../enemies/ControlPostView';
 import { preloadSculpts } from '../enemies/SculptedEnemy';
 import { CombatEffects } from '../effects/CombatEffects';
@@ -97,6 +107,10 @@ export interface DebugHandle {
   checkpoint: () => string;
   fps: () => number;
   quality: () => GraphicsQuality;
+  /** Graphics programs built so far (a new one during play is a hitch). */
+  programs: () => string[];
+  /** How many comfort steps have been taken for a smooth frame rate. */
+  comfort: () => number;
   /** Testing/screenshot helper: move Aaron (no gameplay effect beyond position). */
   teleport: (x: number, y: number) => void;
   /** Whether the hero is showing their signature move, for E2E tests. */
@@ -176,8 +190,7 @@ export class Game {
   private claiming = 0;
   private lastBlockToast = -10;
   private postViews: ControlPostView[] = [];
-  private fpsSmoothed = 60;
-  private slowFrames = 0;
+  private comfort = new Comfort();
   private pixelRatio = 1;
   private roster = new CharacterRoster(['aaron']);
   /** Kael's temporal field: the same timed-ability state machine as Echo Sight. */
@@ -221,10 +234,37 @@ export class Game {
    * and (sculpted style) the player's model. Failures resolve too — the box
    * model and the unpainted sky are the fallbacks.
    */
-  assetsReady(): Promise<void> {
+  async assetsReady(): Promise<void> {
     const waits: Promise<unknown>[] = [this.env.backdropReady];
-    if (this.save.data.settings.characterStyle === 'sculpted') waits.push(SculptedModel.whenLoaded('aaron').catch(() => undefined));
-    return Promise.all(waits).then(() => undefined);
+    const spawns = this.combat.encounters.defs.flatMap((d) => d.spawns.map((x) => x.enemy));
+    if (this.save.data.settings.characterStyle === 'sculpted') {
+      // everyone the player may meet or switch to in this level
+      const cast = new Set<CharacterId>(['aaron', ...this.save.data.unlockedCharacters, ...(this.levelDef.interactables ?? []).flatMap((i) => (i.character ? [i.character] : []))]);
+      for (const id of cast) waits.push(SculptedModel.prepare(id, this.renderer).catch(() => undefined));
+    }
+    for (const id of new Set(spawns)) if ((SCULPT_IDS as readonly string[]).includes(id)) waits.push(loadSculpt(id as SculptId).catch(() => undefined));
+    await Promise.all(waits);
+    this.env.settle();
+    await this.warm();
+  }
+
+  /** Build every enemy of the level and draw everything once, small, while the loading screen is still up. */
+  private async warm(): Promise<void> {
+    const need = new Map<EnemyConfig, number>();
+    for (const d of this.combat.encounters.defs) for (const x of d.spawns) {
+      const c = getEnemy(x.enemy);
+      if (c) need.set(c, Math.max(need.get(c) ?? 0, Math.min(MAX_ACTIVE_ENEMIES, d.spawns.filter((y) => y.enemy === x.enemy).length)));
+    }
+    const bodies = [powerSamples(), ...this.enemyViews.prepare(need)];
+    this.scene.add(...bodies);
+    await new Promise((r) => setTimeout(r)); // the loaded sculpts take their places
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(96, 40, false);
+    this.post?.setSize(96, 40, 1);
+    warmUp(this.scene, () => (this.post ? this.post.render(0, true) : this.renderer.render(this.scene, this.cam.camera)));
+    this.scene.remove(...bodies);
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.resize();
   }
 
   /**
@@ -249,15 +289,18 @@ export class Game {
     const q = new URLSearchParams(location.search).get('quality');
     const forced = q === 'low' || q === 'medium' || q === 'high' ? q : null;
     this.quality = forced ?? (s.graphics === 'auto'
-      ? detectDefaultQuality(isTouch, Math.min(screen.width, screen.height), navigator.hardwareConcurrency ?? 4)
+      ? detectDefaultQuality(isTouch, Math.min(screen.width, screen.height), navigator.hardwareConcurrency ?? 4, isTouch ? gpuName() : '')
       : s.graphics);
     const preset = GRAPHICS_PRESETS[this.quality];
+    setLite(this.quality === 'low');
+    this.comfort = new Comfort(...(this.noAdapt ? [0] as [number] : loadComfort(this.quality, firstComfort(this.quality, isTouch))));
     this.renderer = new THREE.WebGLRenderer({ antialias: preset.antialias, powerPreference: 'high-performance' });
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap);
     this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking after every program makes the chip finish it at once
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = preset.shadows;
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCF + light.shadow.radius gives soft penumbrae (PCFSoft was removed in r18x)
     this.renderer.domElement.className = 'game-canvas';
@@ -272,6 +315,8 @@ export class Game {
     this.cam.sensitivity = s.cameraSensitivity;
 
     onStep('world', THEMES[this.levelDef.environment].loadingText);
+    const theme = THEMES[this.levelDef.environment];
+    useScenery(await Scenery.load(theme.scenes, { base: import.meta.env.BASE_URL, anisotropy: this.quality === 'low' ? 4 : 8 }));
     this.env = new AncientForest(this.scene, this.levelDef, preset);
     this.env.buildEnvironment(this.renderer);
     this.level = new LevelRuntime(this.levelDef, this.scene, this.physics, this.env.M);
@@ -371,6 +416,7 @@ export class Game {
         this.post = null;
       }
     }
+    COMFORT_STEPS.slice(0, this.comfort.level).forEach((x) => this.ease(x));
     this.resize();
     this.exposeDebug();
   }
@@ -593,6 +639,7 @@ export class Game {
       let steps = 0;
       while (this.accumulator >= FIXED_DT && steps < 5) {
         this.input.poll();
+        rememberStep(this.combat.enemies.active, this.combat.bolts.live, this.level.mech.platforms.moving, this.combat.guardian ? [this.combat.guardian] : []);
         this.fixedUpdate(FIXED_DT);
         this.accumulator -= FIXED_DT;
         steps++;
@@ -605,6 +652,7 @@ export class Game {
     }
 
     const alpha = this.state === 'playing' ? this.accumulator / FIXED_DT : 1;
+    setDrawAlpha(alpha);
     this.player.render(this.state === 'playing' ? dt : 0, alpha);
     this.time.update(this.state === 'playing' ? dt : 0);
     this.updateEraVisuals();
@@ -1487,7 +1535,8 @@ export class Game {
       } : null);
     }
     this.touch?.setAttackReady(this.combat.attack.readiness);
-    this.player.model.root.visible = !(this.state === 'playing' && v.invulnerable > 0 && Math.floor(this.elapsed * 16) % 2 === 0);
+    // a hero who has just been hit glows softly; switching the model off and on made it flicker apart while running
+    this.player.model.setHurt(this.state === 'playing' ? v.invulnerable : 0, this.elapsed);
   }
 
   /** The Time Spear is taken: it rises into light, then the level is complete. */
@@ -1607,23 +1656,24 @@ export class Game {
     this.cam.resize(w / hgt);
   }
 
-  /** Adaptive resolution: drop pixel ratio if the device struggles (mobile safety net). */
+  /** Watch the frame rate and make the picture cheaper when the device cannot keep up. */
   private trackPerformance(dt: number): void {
-    if (dt <= 0) return;
-    this.fpsSmoothed += (1 / dt - this.fpsSmoothed) * 0.05;
-    if (this.noAdapt || this.state !== 'playing' || performance.now() - this.hiddenAt < 2000) return;
-    if (this.fpsSmoothed < 28) this.slowFrames++;
-    else this.slowFrames = Math.max(0, this.slowFrames - 1);
-    // Step down gracefully: costly post effects first, then resolution.
-    if (this.slowFrames > 120 && this.post?.degrade()) {
-      this.slowFrames = 0;
-      return;
-    }
-    if (this.slowFrames > 120 && this.pixelRatio > 0.75) {
-      this.pixelRatio = Math.max(0.75, this.pixelRatio - 0.25);
+    const watching = !this.noAdapt && this.state === 'playing' && performance.now() - this.hiddenAt >= 2000;
+    const step = this.comfort.frame(dt, watching);
+    if (this.comfort.proven) { this.comfort.proven = false; saveComfort(this.quality, this.comfort.level - 1, this.comfort.floor); }
+    if (!step) return;
+    this.ease(step);
+    this.resize();
+    saveComfort(this.quality, this.comfort.level, this.comfort.floor);
+  }
+
+  private ease(step: ComfortStep): void {
+    if (step === 'effects') { while (this.post?.degrade()); }
+    else if (step === 'shadows') this.env.dropShadows();
+    else if (step === 'foliage') this.env.thinFoliage();
+    else {
+      this.pixelRatio = Math.min(this.pixelRatio, step === 'sharpness' ? 1.25 : 1);
       this.renderer.setPixelRatio(this.pixelRatio);
-      this.resize();
-      this.slowFrames = 0;
     }
   }
 
@@ -1639,8 +1689,10 @@ export class Game {
       move: () => ({ ...this.player.move, jumpHeld: this.input.held('jump') }),
       era: () => this.time.era,
       checkpoint: () => this.checkpoint.id,
-      fps: () => Math.round(this.fpsSmoothed),
+      fps: () => Math.round(this.comfort.smoothed),
       quality: () => this.quality,
+      programs: () => (this.renderer.info.programs ?? []).map((p) => `${p.name} ${(p as unknown as { cacheKey: string }).cacheKey}`),
+      comfort: () => this.comfort.level,
       teleport: (x, y) => this.player.teleport(x, y),
       casting: () => this.player.model.casting,
       echo: () => ({ phase: this.echo.phase, strength: this.echo.strength, uses: this.echo.usesThisLevel }),

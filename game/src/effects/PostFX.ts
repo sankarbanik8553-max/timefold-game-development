@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import type { GraphicsPreset } from '../config/graphics';
 
-/** Cinematic grade in linear HDR: saturation, split-toning, vignette, lens fringe, film grain. */
+/** Cinematic grade in linear HDR: saturation, split-toning, vignette, a little film grain. */
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
@@ -18,20 +18,18 @@ const GradeShader = {
     uLift: { value: new THREE.Color(0.93, 1.0, 1.04) },
     uGain: { value: new THREE.Color(1.05, 1.0, 0.94) },
     uVignette: { value: 0.32 },
-    uGrain: { value: 0.035 },
-    uFringe: { value: 0.0018 },
+    uGrain: { value: 0.012 },
     uEcho: { value: 0 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime, uAspect, uSat, uVignette, uGrain, uFringe, uEcho;
+    uniform sampler2D tDiffuse; uniform float uTime, uAspect, uSat, uVignette, uGrain, uEcho;
     uniform vec3 uLift, uGain; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
       vec2 d = vUv - 0.5;
-      vec2 off = d * uFringe * dot(d,d) * 8.0;
       vec4 base = texture2D(tDiffuse, vUv);
-      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, base.g, texture2D(tDiffuse, vUv - off).b);
+      vec3 col = base.rgb;
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(l), col, uSat);
       col *= mix(uLift, uGain, clamp(l / (l + 0.6), 0.0, 1.0));

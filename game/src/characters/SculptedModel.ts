@@ -5,6 +5,7 @@ import type { CharacterId } from '../config/characters';
 import type { SwingPose } from './WeaponModel';
 import { takePreloaded } from '../core/preload';
 import { PowerFx } from './PowerFx';
+import { AIR_GRACE, ClipBlend, gait } from './clipBlend';
 
 /** Where a character's GLB is served from (the single place this path is built). */
 export function modelUrl(id: CharacterId): string {
@@ -45,12 +46,13 @@ function load(id: CharacterId): Promise<GLTF> {
   return p;
 }
 
+const FILL = 0.32;
 /** The forest is dim and lit from behind: a little of the model's own colour keeps faces and clothes readable. */
 function fillLight(mat: THREE.MeshStandardMaterial): void {
   if (!mat.map || mat.emissiveMap) return; // shared by every copy of the model, so set once
   mat.emissiveMap = mat.map;
   mat.emissive.set(0xffffff);
-  mat.emissiveIntensity = 0.32;
+  mat.emissiveIntensity = FILL;
   mat.metalness = 0.35; // no reflections to mirror here, so full metal would only turn black
   mat.needsUpdate = true;
 }
@@ -79,7 +81,9 @@ export class SculptedModel {
   private bones = new Map<string, THREE.Object3D>();
   private mixer: THREE.AnimationMixer;
   private actions = new Map<SculptClip, THREE.AnimationAction>();
-  private current: SculptClip | null = null;
+  private blend!: ClipBlend<SculptClip>;
+  private air = 0;
+  private hurt = 0;
   private readonly model: THREE.Object3D;
   /** Speed a moment ago; the gap to the speed now is how hard the hero is pushing off or braking. */
   private trailing = 0;
@@ -116,6 +120,8 @@ export class SculptedModel {
       if (name === 'jump') a.setLoop(THREE.LoopOnce, 1).clampWhenFinished = true;
       this.actions.set(name, a);
     }
+    this.blend = new ClipBlend(this.actions.keys());
+    for (const a of this.actions.values()) a.setEffectiveWeight(0);
     this.play('idle', 0);
   }
 
@@ -124,23 +130,32 @@ export class SculptedModel {
     return load(id);
   }
 
+  /** Load a hero and hand their pictures to the graphics chip, so showing them later costs nothing. */
+  static async prepare(id: CharacterId, renderer: THREE.WebGLRenderer): Promise<void> {
+    const g = await load(id);
+    g.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap]) if (t) renderer.initTexture(t);
+    });
+  }
+
   static async create(id: CharacterId): Promise<SculptedModel> {
     return new SculptedModel(await load(id), id);
   }
 
   private play(name: SculptClip, fade: number): void {
-    if (name === this.current) return;
-    const next = this.actions.get(name);
-    if (!next) return;
-    const prev = this.current ? this.actions.get(this.current) : undefined;
-    next.reset().setEffectiveWeight(1).play();
-    // walk and run carry on in step: the same foot stays forward through the change
-    if (prev && (name === 'run' || name === 'walk') && (this.current === 'run' || this.current === 'walk')) {
-      next.time = (prev.time / prev.getClip().duration) * next.getClip().duration;
+    const was = this.blend.current;
+    if (!this.blend.go(name, fade)) return;
+    const next = this.actions.get(name)!;
+    const prev = was ? this.actions.get(was) : undefined;
+    // a clip that is still fading out carries on from where it is; only a finished one starts again
+    if (this.blend.of(name) < 0.02) {
+      next.reset().play();
+      // walk and run carry on in step: the same foot stays forward through the change
+      if (prev && (name === 'run' || name === 'walk') && (was === 'run' || was === 'walk')) {
+        next.time = (prev.time / prev.getClip().duration) * next.getClip().duration;
+      }
     }
-    if (prev && fade > 0) prev.crossFadeTo(next, fade, false);
-    else prev?.stop();
-    this.current = name;
   }
 
   /** Use the hero's power: the signature move from the waist up, with its effects in `color` (none: the move alone). */
@@ -173,10 +188,15 @@ export class SculptedModel {
   }
 
   update(dt: number, speed: number, grounded: boolean): void {
-    if (!grounded) this.play('jump', 0.12);
-    else if (speed < 0.35) this.play('idle', 0.25);
-    else if (speed < 3.2) this.play('walk', 0.2);
-    else this.play('run', 0.2);
+    this.air = grounded ? 0 : this.air + dt;
+    if (this.air > AIR_GRACE) this.play('jump', 0.12);
+    else if (grounded) this.play(gait(speed, this.blend.current), 0.2);
+    this.blend.step(dt);
+    for (const [name, a] of this.actions) {
+      const w = this.blend.of(name);
+      a.setEffectiveWeight(w);
+      if (w === 0 && a.isRunning()) a.stop();
+    }
     const walk = this.actions.get('walk');
     const run = this.actions.get('run');
     if (walk) walk.timeScale = THREE.MathUtils.clamp(speed / WALK_SPEED, 0.6, 2);
@@ -190,6 +210,19 @@ export class SculptedModel {
     this.stepCast(dt);
     this.mixer.update(dt);
     this.fx?.update(dt);
+  }
+
+  /** Just hit: a soft red glow that fades out over the moment of mercy (0: none). */
+  setHurt(left: number, time: number): void {
+    if (left <= 0 && this.hurt <= 0) return;
+    this.hurt = left;
+    const k = left > 0 ? Math.min(1, left * 2.5) * (0.62 + 0.38 * Math.cos(time * 14)) : 0;
+    this.model.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m?.emissiveMap) return;
+      m.emissive.setRGB(1 + k * 1.6, 1 - k * 0.45, 1 - k * 0.5);
+      m.emissiveIntensity = FILL * (1 + k);
+    });
   }
 
   bone(name: string): THREE.Object3D | null {

@@ -8,8 +8,14 @@ export function applyDeadzone(v: number, dz = GAMEPAD_DEADZONE): number {
 
 export class GamepadInput implements InputSource {
   private pad: Gamepad | null = null;
+  /** Asking for controllers is slow on phones: only do it once one has been plugged in. */
+  private any = false;
+  constructor() {
+    if (typeof window !== 'undefined') window.addEventListener('gamepadconnected', () => { this.any = true; });
+  }
   update(): void {
     this.pad = null;
+    if (!this.any) return;
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) if (p && p.connected) { this.pad = p; break; }
   }

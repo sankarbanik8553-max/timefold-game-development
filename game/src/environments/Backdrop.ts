@@ -70,6 +70,11 @@ export class Backdrop {
     return Promise.all(this.pending).then(() => undefined);
   }
 
+  /** Are both paintings up? */
+  get complete(): boolean {
+    return this.textures.length === 2;
+  }
+
   constructor(baseUrl: string, maxAnisotropy = 4, files = { present: 'backdrop-present.jpg', past: 'backdrop-past.jpg' }) {
     const geo = new THREE.PlaneGeometry(this.width, HEIGHT);
     const mk = (file: string, transparent: boolean) => {

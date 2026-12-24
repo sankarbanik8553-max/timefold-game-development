@@ -31,6 +31,7 @@ export class TemporalObject {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       const cloned = mats.map((m) => {
         const c = m.clone() as THREE.Material & { opacity: number };
+        c.userData.fades = true;
         this.materials.push({ m: c, base: c.opacity });
         return c;
       });

@@ -50,6 +50,7 @@ export class Sculpt {
     this.mat = (source.material as THREE.MeshStandardMaterial).clone();
     // The painted colours also light the model: eyes and crystals are bright, bodies dark.
     this.mat.emissiveMap = this.mat.map;
+    this.mat.userData.fades = true;
     this.mat.metalness = Math.min(this.mat.metalness, 0.6);
     this.mesh = new THREE.Mesh(source.geometry, this.mat);
     source.matrixWorld.decompose(this.mesh.position, this.mesh.quaternion, this.mesh.scale); // undo quantisation

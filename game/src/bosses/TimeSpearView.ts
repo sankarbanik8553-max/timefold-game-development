@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { glowLight } from '../effects/glowLight';
 import type { SpearState } from './Guardian';
 
 /**
@@ -20,7 +21,7 @@ export class TimeSpearView {
   private ring: THREE.Mesh;
   private bands: THREE.Mesh[] = [];
   private beam: THREE.Mesh;
-  private light = new THREE.PointLight(CYAN, 2, 7, 2);
+  private light = glowLight(CYAN, 2, 7, 2);
   private flare = 0;
   private freed = 0;
   private taken = 0;

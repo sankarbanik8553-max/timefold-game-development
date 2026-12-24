@@ -19,24 +19,47 @@ export interface GraphicsPreset {
   softShadows: boolean;
 }
 
+/**
+ * Every preset smooths its edges and draws at least one and a half picture points per screen
+ * unit. Without that a phone stretches a small jagged picture, and each edge crawls as soon as
+ * the camera moves (the "scattering" players saw while running).
+ */
 export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
+  // drawn straight to the screen: phone chips multisample that almost for free
   low: {
-    pixelRatioCap: 1, shadows: false, shadowMapSize: 512, antialias: false, particleCount: 60, foliageDensity: 0.45, godRays: false,
-    postFX: false, ambientOcclusion: false, msaaSamples: 0, textureSize: 256, grassPerM2: 2, canopyDetail: 1, environmentMap: true, softShadows: false,
+    pixelRatioCap: 1.5, shadows: true, shadowMapSize: 1024, antialias: true, particleCount: 60, foliageDensity: 0.6, godRays: true,
+    postFX: false, ambientOcclusion: false, msaaSamples: 0, textureSize: 256, grassPerM2: 1.3, canopyDetail: 1, environmentMap: true, softShadows: false,
   },
   medium: {
-    pixelRatioCap: 1.5, shadows: true, shadowMapSize: 1024, antialias: false, particleCount: 160, foliageDensity: 0.75, godRays: true,
-    postFX: true, ambientOcclusion: false, msaaSamples: 2, textureSize: 512, grassPerM2: 7, canopyDetail: 2, environmentMap: true, softShadows: true,
+    pixelRatioCap: 2, shadows: true, shadowMapSize: 2048, antialias: false, particleCount: 120, foliageDensity: 0.8, godRays: true,
+    postFX: true, ambientOcclusion: false, msaaSamples: 4, textureSize: 512, grassPerM2: 2.6, canopyDetail: 2, environmentMap: true, softShadows: true,
   },
   high: {
-    pixelRatioCap: 2, shadows: true, shadowMapSize: 2048, antialias: true, particleCount: 320, foliageDensity: 1, godRays: true,
-    postFX: true, ambientOcclusion: true, msaaSamples: 4, textureSize: 512, grassPerM2: 16, canopyDetail: 3, environmentMap: true, softShadows: true,
+    pixelRatioCap: 2, shadows: true, shadowMapSize: 2048, antialias: false, particleCount: 200, foliageDensity: 1, godRays: true,
+    postFX: true, ambientOcclusion: true, msaaSamples: 4, textureSize: 512, grassPerM2: 4, canopyDetail: 3, environmentMap: true, softShadows: true,
   },
 };
 
-/** Pick a sensible default from device hints (touch + small screen → low). */
-export function detectDefaultQuality(isTouch: boolean, screenMin: number, cores: number): GraphicsQuality {
-  if (isTouch && (screenMin < 500 || cores <= 4)) return 'low';
-  if (isTouch) return 'medium';
-  return 'high';
+/** Phone graphics chips with power to spare for glow and full shadows. */
+const STRONG_PHONE_GPU = /Apple|Adreno[^0-9]*(6[5-9]\d|7[2-9]\d|8\d\d)|Mali-G(7[7-9]|[67][12]\d)|Immortalis|Xclipse/i;
+
+/** Pick a sensible default from device hints. `gpu`: the graphics chip's name, where the browser tells it. */
+export function detectDefaultQuality(isTouch: boolean, screenMin: number, cores: number, gpu = ''): GraphicsQuality {
+  if (!isTouch) return 'high';
+  if (STRONG_PHONE_GPU.test(gpu)) return 'medium';
+  return screenMin < 500 || cores <= 4 ? 'low' : 'medium';
+}
+
+/** The graphics chip's name, or '' when the browser keeps it to itself. */
+export function gpuName(): string {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return '';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return name;
+  } catch {
+    return '';
+  }
 }

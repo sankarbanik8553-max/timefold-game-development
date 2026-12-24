@@ -30,7 +30,8 @@ An earlier tier may appear beside the current one (Level 8 mixes basic and advan
 | Wind-up | about 15 % shorter, but never under 0.5 s, so every attack can be read |
 | Health | +1 on the first level after an enemy's debut, then +1 every second level |
 | From Level 4 | a strike no longer cancels an attack that has begun |
-| From Level 5 | two may attack at the same moment |
+| From Level 4 | two may attack at the same moment |
+| From Level 5 | after a stagger the creature cannot be staggered again for 0.45–0.7 s: strikes still hurt, but hammering the button no longer freezes it |
 | From Level 7 | Thorn Crawler and Crystal Stalker hit for 2 |
 
 After three falls in the same fight, its enemies come back in their plain form, so nobody is stuck behind a seal.

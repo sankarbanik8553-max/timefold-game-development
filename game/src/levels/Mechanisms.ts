@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { glowLight } from '../effects/glowLight';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { playerRect, rectsOverlap, type Rect } from '../physics/PhysicsWorld';
@@ -493,7 +494,7 @@ export class Mechanisms {
         this.placeVine(v);
       }
       v.outline.opacity = v.grown ? 0 : 0.35 + Math.sin(time * 3) * 0.2;
-      v.core.emissiveIntensity = v.grown ? 0.5 : 1.4 + Math.sin(time * 2.5) * 0.6;
+      v.core.emissiveIntensity = v.grown ? 0.25 : 0.7 + Math.sin(time * 2.5) * 0.3;
       v.pod.scale.setScalar(v.grown ? 0.75 : 1 + Math.sin(time * 2.5) * 0.04);
     }
     for (const g of this.generators.values()) {
@@ -960,7 +961,7 @@ export class Mechanisms {
     // seed pod: a glowing green bulb rooted at the edge
     const pod = new THREE.Group();
     pod.position.set(i.x, i.y, -0.7);
-    const core = new THREE.MeshStandardMaterial({ color: 0x1f4a22, emissive: AERIN_COLOR, emissiveIntensity: 1.4, roughness: 0.5 });
+    const core = new THREE.MeshStandardMaterial({ color: 0x1f4a22, emissive: AERIN_COLOR, emissiveIntensity: 0.7, roughness: 0.5 });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), core);
     bulb.scale.set(1, 1.25, 1);
     bulb.position.y = 0.38;
@@ -1099,7 +1100,7 @@ export class Mechanisms {
       new THREE.MeshBasicMaterial({ color: 0x5fe8ff, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     core.add(gem, band, ring);
-    const light = new THREE.PointLight(0x22d3ee, 3.2, 6, 2);
+    const light = glowLight(0x22d3ee, 3.2, 6, 2);
     light.position.set(i.x, i.y + 1.6, -0.6);
     this.root.add(core, light);
     this.altars.set(i.id, { def: i, core, light, taken: false, anim: 0 });

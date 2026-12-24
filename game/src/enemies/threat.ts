@@ -23,6 +23,8 @@ export function scaledEnemy(cfg: EnemyConfig, level: number): EnemyConfig {
     detectTime: cfg.detectTime * 0.6,
     staggerTime: cfg.staggerTime * 0.6, // back on their feet sooner
     knockback: cfg.knockback * 0.7,
+    // from Level 5 on, hammering the attack button no longer holds an enemy still: strike, then mind its answer
+    poise: level >= 5 ? Math.min(0.7, 0.45 + 0.03 * (level - 5)) : 0,
     // from Level 4 on a strike no longer cancels an attack that has begun: step away or guard
     steadyWindup: cfg.steadyWindup || level >= 4,
     attack: {
@@ -40,6 +42,6 @@ const HEAVY = new Set(['thornCrawler', 'crystalStalker']);
 const made = new Map<string, EnemyConfig>();
 
 /** How many enemies may attack at the same moment. */
-export const attackersFor = (level: number): number => (level >= 5 ? 2 : 1);
+export const attackersFor = (level: number): number => (level >= 4 ? 2 : 1);
 /** Falls in one fight before it goes gentler, so nobody is stuck behind a seal. */
 export const FIGHT_MERCY_AFTER = 3;

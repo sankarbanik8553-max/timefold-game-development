@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawnAt } from '../utils/drawn';
 
 /**
  * Stylised combat light (no blood, no gore):
@@ -58,7 +59,8 @@ export class CombatEffects {
       const b = live[i];
       g.visible = Boolean(b);
       if (b) {
-        g.position.set(b.x, b.y, 0.2);
+        const at = drawnAt(b);
+        g.position.set(at.x, at.y, 0.2);
         g.rotation.z = Math.atan2(b.vy, b.vx);
       }
     });

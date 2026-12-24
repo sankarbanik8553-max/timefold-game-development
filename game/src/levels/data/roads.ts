@@ -77,7 +77,7 @@ export const ROADS = {
       },
       present, stones, steps,
       {
-        kind: 'fight', id: 'l8-iron-gate', name: 'The Iron Gate', objective: 'Break the last guard', enemies: ['thornCrawler', 'chronariDrone', 'crystalStalker', 'shadowling'], together: 3, post: true,
+        kind: 'fight', id: 'l8-iron-gate', name: 'The Iron Gate', objective: 'Break the last guard', enemies: ['chronariDrone', 'thornCrawler', 'shadowling', 'crystalStalker'], together: 3, post: true,
       },
       gap, mover, stones, walk(10),
     ],
@@ -101,7 +101,7 @@ export const ROADS = {
     pieces: [
       walk(7), gap,
       {
-        kind: 'fight', id: 'l10-foundry-row', name: 'Foundry Row', objective: 'Clear the row', enemies: ['shadowling', 'chronariDrone', 'memoryPhantom', 'shadowling', 'chronariDrone'], together: 3, post: true,
+        kind: 'fight', id: 'l10-foundry-row', name: 'Foundry Row', objective: 'Clear the row', enemies: ['chronariDrone', 'shadowling', 'memoryPhantom', 'shadowling', 'chronariDrone'], together: 3, post: true,
       },
       steps, mover, present, stones,
       {

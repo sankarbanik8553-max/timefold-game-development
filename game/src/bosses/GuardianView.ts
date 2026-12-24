@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { glowLight } from '../effects/glowLight';
+import { drawnAt } from '../utils/drawn';
 import type { Guardian, Wave } from './Guardian';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GuardianDef } from './GuardianConfig';
@@ -68,7 +70,7 @@ export class GuardianView {
   private halo: THREE.Mesh;
   private core: THREE.Mesh;
   private ward: THREE.Mesh;
-  private light = new THREE.PointLight('#7ee8ff', 0, 7, 2);
+  private light = glowLight('#7ee8ff', 0, 7, 2);
   private stone = new THREE.MeshStandardMaterial({ color: '#3d545f', roughness: 0.85, flatShading: true, transparent: true, emissive: '#0b1c26' });
   private bronze = new THREE.MeshStandardMaterial({ color: '#b08a3e', metalness: 0.65, roughness: 0.4, transparent: true, emissive: '#2a1a00' });
   private glow = new THREE.MeshBasicMaterial({ color: GLOW, transparent: true });
@@ -317,7 +319,8 @@ export class GuardianView {
 
     this.root.visible = s !== 'fallen';
     // asleep it stands back beside the shrine; awake it steps onto the path
-    this.root.position.set(g.x, g.y, lerp(-1.25, 0, w));
+    const at = drawnAt(g);
+    this.root.position.set(at.x, at.y, lerp(-1.25, 0, w));
     const fall = s === 'falling' ? Math.min(1, g.t / 1.6) : 0;
     const quake = s === 'shift' && !still ? Math.sin(elapsed * 50) * 0.05 : 0;
     this.body.position.set(quake, w * (0.16 + Math.sin(t * 1.5) * 0.05) - fall * 0.7 - this.openK * 0.1, 0);

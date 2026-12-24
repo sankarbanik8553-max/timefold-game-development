@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawnAt } from '../utils/drawn';
 import type { SkillSystem } from '../combat/SkillSystem';
 import type { CombatSkill } from '../combat/CombatSkills';
 import type { Enemy } from '../enemies/EnemyAI';
@@ -196,7 +197,8 @@ export class SkillEffects {
     let i = 0;
     for (const e of this.held) {
       const g = this.snares[i++];
-      g.position.set(e.x, e.y, 0);
+      const at = drawnAt(e);
+      g.position.set(at.x, at.y, 0);
       g.scale.set(e.cfg.halfWidth * 1.6, Math.min(1, e.fsm.elapsed * 6) * Math.max(0.7, e.cfg.height + e.hover), e.cfg.halfWidth * 1.6);
     }
     this.snares.forEach((g, n) => { g.visible = n < i; });

@@ -530,6 +530,12 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 /* touch buttons: translucent glass rings, icons stay bright */
 .tbtn { background: rgba(14, 28, 50, 0.26); border: 1.5px solid rgba(255, 255, 255, 0.38);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* Phones: the same clear glass without the live blur. Blurring makes the phone copy and soften the
+   whole moving picture behind every button on every frame, which players felt as lag. */
+.touch-ui *, .touch-ui { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.touch-ui .hud .panel, .touch-ui .combat-hud .panel, .touch-ui .interact-prompt, .touch-ui .lore-card, .touch-ui .hint {
+  background: linear-gradient(180deg, rgba(40, 62, 92, 0.42), rgba(10, 22, 40, 0.42)); }
+.touch-ui .tbtn { background: radial-gradient(circle at 35% 28%, rgba(120, 160, 200, 0.3), rgba(14, 28, 50, 0.34) 65%); }
 .tbtn-time { border-color: rgba(126, 232, 255, 0.6); }
 .tbtn.pressed { background: rgba(34, 211, 238, 0.22); border-color: var(--cyan); }
 

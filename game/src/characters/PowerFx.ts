@@ -475,6 +475,15 @@ function shards(color: THREE.Color): THREE.Group {
   return g;
 }
 
+/** One of everything the powers can show, for the warm-up behind the loading screen. */
+export function powerSamples(): THREE.Object3D {
+  const g = new THREE.Group(), c = new THREE.Color(0xffffff);
+  new PowerFx(g, 0, false); // the sparks
+  g.add(sprite('glow', c), cloud(1), vines(c), shards(c), bolt(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), c));
+  for (const kind of ['ring', 'clock', 'runes', 'rays'] as const) g.add(disc(kind, c));
+  return g;
+}
+
 // ------------------------------------------------------------------ drawn textures, made once
 
 type Art = 'dot' | 'glow' | 'smoke' | 'ring' | 'clock' | 'runes' | 'rays';

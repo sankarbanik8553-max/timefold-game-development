@@ -5,7 +5,7 @@
 1. **Warn before every spawn**: a light column and a shimmer rise 1.2 s before the enemy appears,
    at least 6 m from the player and never on top of them.
 2. **Telegraph every attack**: at least 0.5 s, readable by colour, shape and a reach strip on the ground.
-3. **Few attackers at a time**: one in Levels 3–4, two from Level 5 (attack tokens).
+3. **Few attackers at a time**: one in Level 3, two from Level 4 (attack tokens).
 4. **Fights hold the road, bugs never do** (changed 2026-12-23 at the owner's request; fights used to be optional):
    - a seal closes the way until every enemy is beaten, and then stays open;
    - each road fight has a waystone in front of it;
@@ -22,6 +22,17 @@
 7. **A hint for each encounter**: each encounter has its own short hint, with keyboard and touch wording.
 8. **No farming**: a cleared encounter stays cleared (saved flag). One-time rewards are given once,
    and Rubies only from Level 12.
+
+## Balance (Milestone 7, simulated player: strikes, steps and jumps only)
+
+| Levels | Careful player | Player who never dodges |
+|---|---|---|
+| 3–7 | no falls, 4–13 s a fight | no falls, up to 3 hits |
+| 8–11 | at most 1 fall, up to 38 s | up to 3 falls, then the fight turns gentler |
+
+`tests/balance.test.ts` keeps it so: a careful player falls at most once in any fight and none lasts 50 s; Levels 8–11 hit harder than
+3–6; dodging saves at least 40 % of the hits. The Iron Gate and Foundry Row were reordered so that a drone does not arrive last behind a crowd.
+Levels 3–7 are easy for the simulated player; whether they are for a person is not known.
 
 ## All fights
 

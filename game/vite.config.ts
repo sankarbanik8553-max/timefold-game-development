@@ -24,7 +24,7 @@ function publicAssetSizes(): Record<string, number> {
       else if (/\.(glb|jpg|jpeg|webp|png|mp3|ogg)$/i.test(name)) out[relative(root, full).split('\\').join('/')] = st.size;
     }
   };
-  for (const d of ['models/characters', 'environments', 'audio']) walk(join(root, d));
+  for (const d of ['models/characters', 'environments', 'scenery', 'audio']) walk(join(root, d));
   return out;
 }
 

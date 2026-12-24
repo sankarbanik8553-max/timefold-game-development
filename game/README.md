@@ -14,6 +14,7 @@ npm run dev          # http://localhost:5173  (?level=1..8|trials · ?quality=lo
 npm test             # Vitest unit + headless physics traversal (179 tests)
 npm run build        # typecheck + production build → dist/
 npm run smoke        # Playwright end-to-end playthrough of the built game (needs build first)
+npm run smoke:lag    # Playwright: nothing may freeze the game during play (needs build first)
 npm run smoke:touch  # Playwright touch-controls test on an emulated phone (needs build first)
 npm run smoke:trials # Playwright run of the Waystone Trials: recruit, switch, abilities (needs build first)
 npm run smoke:campaign # Playwright: New Game → Time Core → Next Level → Continue → Chapters (needs build first)

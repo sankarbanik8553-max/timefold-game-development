@@ -1,0 +1,40 @@
+# Performance: why the game lagged and what keeps it smooth
+
+Written 2026-12-24 after players reported lag. All numbers come from the cloud container (software rendering, no graphics
+chip). They compare builds with each other. They are **not** frame rates a phone would show, and no real phone was measured.
+
+## Causes found
+
+| Cause | Evidence | Fix |
+|---|---|---|
+| Freezes while playing: graphics programs and pictures were prepared the first time an enemy, a power or a fade appeared | Old build: 3 programs in one Level 11 fight; 1 program and 3 large pictures in Level 3 | `src/core/warmUp.ts`: everything is built and drawn once, very small, behind the loading screen |
+| Live blur behind every button and panel | About 13 % of each frame (164 → 143 ms) | On touch screens the glass look is a see-through tint. The blur stays on computers |
+| Up to 8 small glow lights worked out for every point on the screen | Counted in the scene | `src/effects/glowLight.ts`: off on Low; crystals keep their own glow |
+| A moving-cloud sky drawn behind a painting that hides it | Read in the code | `AncientForest.settle()` stops it once the paintings are up |
+| The picture was only made cheaper below 28 frames a second | Read in the code | `src/core/Comfort.ts`, below |
+| Asking for game controllers many times a second | Read in the code | Only after one has been plugged in |
+
+## Smooth first, richer when earned (`Comfort`)
+
+Steps, in this order: after-effects → shadows → sharpness 1.25 → half the grass and leaves → sharpness 1.0.
+
+- Low quality starts with every step taken; Medium on a phone starts without after-effects.
+- Below 48 frames a second for 1.5 s: the next step is taken.
+- 25 s of play at 57 or more: the **next** level starts one step richer. Never in the middle of a level.
+- A step that was needed is not undone later. The result is kept on the device (`timefold.comfort`).
+- `?noadapt` in the address switches all of this off, for tests and photographs.
+
+## Measured (Low, emulated phone, middle frame time of 5 s of play, lower is better)
+
+| Level | Before (Milestone 6) | Now, as a weak phone starts | Now, every step earned |
+|---|---|---|---|
+| 1 | 146 ms | **134 ms** | 341 ms |
+| 5 | 141 ms | **104 ms** | 232 ms |
+| 11 | 162 ms | **120 ms** | 258 ms |
+
+The full picture costs about twice the old one here, which is why it has to be earned.
+
+## Tests
+
+- `npm run smoke:lag`: plays Levels 3, 8 and 10 and fails if a program is built or a picture uploaded during play, or if live blur returns.
+- `tests/comfort.test.ts`: the rules above.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Materials } from './materials';
+import type { ScanKind, SceneryNeeds } from './scenery';
 
 /** Colour grade for one era of one environment. */
 export interface EraLook {
@@ -39,6 +40,12 @@ export interface EnvTheme {
   floorColor: number;
   /** Water surface (y per era: the Present is flooded, the Past is not). */
   water?: { present: number; past: number; color: { present: THREE.Color; past: THREE.Color } };
+  /** Scanned files this region uses. */
+  scenes: SceneryNeeds;
+  /** What each shared material becomes when the scans are there: photographed surface and its true colour. */
+  scan: Partial<Record<keyof Materials, [ScanKind, number]>>;
+  /** Colour of the scanned loose rocks. */
+  rocks: number;
   /** Re-skin the shared materials (ground tops, soil, moss) for this chapter. */
   retheme?: (M: Materials) => void;
 }
@@ -71,6 +78,18 @@ const ANCIENT_FOREST: EnvTheme = {
   loadingText: 'Growing the Ancient Forest…',
   scenery: 'trees',
   grass: 1,
+  scenes: {
+    surfaces: ['grass', 'soil', 'moss', 'rock', 'masonry', 'bark', 'metal', 'wood'],
+    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2', 'fern0', 'fern1', 'fern2', 'weed0', 'weed1', 'flower0', 'flower1', 'stump', 'log'],
+    cards: ['leaves', 'grass-cards', 'trees'],
+  },
+  scan: {
+    grass: ['grass', 0x626f38], grassDark: ['grass', 0x4c572d], dirt: ['soil', 0x65523e], dirtDark: ['soil', 0x4a3b2d],
+    moss: ['moss', 0x56652f], rock: ['rock', 0x7a7a6a], rockDark: ['rock', 0x55574c],
+    ruin: ['masonry', 0x8c8778], ruinPast: ['masonry', 0xc9b996], gold: ['metal', 0xb98a45],
+    wood: ['wood', 0x80684d], woodDark: ['bark', 0x4d3f32], bark: ['bark', 0x655845],
+  },
+  rocks: 0xaeb09c,
   shaftColor: 0xfff3c8,
   floorColor: 0x1d2a18,
 };
@@ -97,6 +116,18 @@ const SUNKEN_RUINS: EnvTheme = {
   loadingText: 'Raising the Sunken Ruins…',
   scenery: 'colonnade',
   grass: 0.18, // a few reeds between the flagstones
+  scenes: {
+    surfaces: ['paving', 'moss', 'cliff', 'masonry', 'bark', 'metal', 'wood'],
+    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2', 'fern0', 'fern1', 'weed0', 'weed1', 'log'],
+    cards: ['leaves', 'grass-cards'],
+  },
+  scan: {
+    grass: ['paving', 0x8b9694], grassDark: ['paving', 0x6f7d7e], dirt: ['cliff', 0x66747a], dirtDark: ['cliff', 0x4b595f],
+    moss: ['moss', 0x4c6a50], rock: ['cliff', 0x74838a], rockDark: ['cliff', 0x4e5b62],
+    ruin: ['masonry', 0x93a1a2], ruinPast: ['masonry', 0xcfc3a4], gold: ['metal', 0xb98f50],
+    wood: ['wood', 0x7a6a58], woodDark: ['bark', 0x4a4238], bark: ['bark', 0x5f574a],
+  },
+  rocks: 0xc4d6dc,
   shaftColor: 0xc8ecff,
   floorColor: 0x0f2230,
   water: { present: -0.55, past: -3.2, color: { present: c(0x2f8aa0), past: c(0x5fc8d8) } },
@@ -147,8 +178,8 @@ const CRYSTAL_CANYONS: EnvTheme = {
   id: 'crystalCanyons',
   looks: {
     present: {
-      skyTop: c(0x3a1f5c), skyHorizon: c(0xc79ae0), fog: c(0x6a4a90), sun: c(0xe6d0ff), sunIntensity: 2.3,
-      hemiSky: c(0xcdb4ff), hemiGround: c(0x2b1747), hemiIntensity: 1.2, particle: c(0xc58cff),
+      skyTop: c(0x3a1f5c), skyHorizon: c(0xc79ae0), fog: c(0x665a80), sun: c(0xfff0e4), sunIntensity: 2.4,
+      hemiSky: c(0xcfc6e6), hemiGround: c(0x3a3344), hemiIntensity: 1.2, particle: c(0xc58cff),
       foliage: c(0x7a4fd0), foliageLight: c(0x5fd8f0), shaftOpacity: 0.2,
     },
     past: {
@@ -161,6 +192,18 @@ const CRYSTAL_CANYONS: EnvTheme = {
   loadingText: 'Lighting the Crystal Canyons…',
   scenery: 'crystals',
   grass: 0,
+  scenes: {
+    surfaces: ['cliff', 'masonry', 'bark', 'metal', 'wood'],
+    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2'],
+    cards: [],
+  },
+  scan: {
+    grass: ['cliff', 0x857d8c], grassDark: ['cliff', 0x6e6676], dirt: ['cliff', 0x675e70], dirtDark: ['cliff', 0x4c4554],
+    moss: ['cliff', 0x7c7288], rock: ['cliff', 0x756b80], rockDark: ['cliff', 0x4f4759],
+    ruin: ['masonry', 0x9b949d], ruinPast: ['masonry', 0xcbb9a8], gold: ['metal', 0xbb8f58],
+    wood: ['wood', 0x74645c], woodDark: ['bark', 0x483c40], bark: ['bark', 0x5c4e50],
+  },
+  rocks: 0xbdb2c6,
   shaftColor: 0xe0c8ff,
   floorColor: 0x1c1030,
   retheme: (M) => {
@@ -207,6 +250,18 @@ const ABANDONED_CITY: EnvTheme = {
   loadingText: 'Winding up the Abandoned City…',
   scenery: 'city',
   grass: 0.3, // weeds between the paving stones
+  scenes: {
+    surfaces: ['paving', 'moss', 'soil', 'cliff', 'masonry', 'bark', 'metal', 'wood'],
+    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2', 'fern0', 'fern1', 'weed0', 'weed1', 'flower0', 'lamp'],
+    cards: ['leaves', 'grass-cards', 'trees'],
+  },
+  scan: {
+    grass: ['paving', 0x8f806a], grassDark: ['paving', 0x756855], dirt: ['soil', 0x6b5945], dirtDark: ['soil', 0x4d4033],
+    moss: ['moss', 0x5e6433], rock: ['cliff', 0x8c7c69], rockDark: ['cliff', 0x5a4f43],
+    ruin: ['masonry', 0x9b8b72], ruinPast: ['masonry', 0xcdb68f], gold: ['metal', 0x9c7240],
+    wood: ['wood', 0x7d6449], woodDark: ['bark', 0x4c3d30], bark: ['bark', 0x62533f],
+  },
+  rocks: 0xe6d6c0,
   shaftColor: 0xffdca8,
   floorColor: 0x2a2418,
   retheme: (M) => {

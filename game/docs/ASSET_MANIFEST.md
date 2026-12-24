@@ -2,8 +2,8 @@
 
 Almost all visual content in the build is **original and generated in code**. The exceptions are the
 two painted backdrops, generated with **ForgeGUI** (an AI image service), and all sound effects, the
-ambience and the music, generated with **ElevenLabs** (AI audio) for this project. No third-party
-fonts are bundled. No asset is presented as final.
+ambience and the music, generated with **ElevenLabs** (AI audio) for this project. The scenery uses scans
+from **Poly Haven** (CC0, see the end). No third-party fonts are bundled. No asset is presented as final.
 
 | Asset | Type | Source | Licence | Final? |
 |---|---|---|---|---|
@@ -183,3 +183,14 @@ The street bell, steam, overload and phantom sounds are synthesised in code; not
 - a painted attack icon.
 
 The monster models above are the only generated combat assets.
+
+## Scanned scenery (Poly Haven, 2026-12-24)
+
+All from polyhaven.com under **CC0** (free for any use, no credit needed). Shrunk, recoloured and packed into `public/scenery/` (6.2 MB) with
+`scripts/scenery/` (`fetch.py` downloads, `models.mjs` simplifies, `cards.mjs` photographs grass and trees, `pack.py` packs).
+
+| Kind | Poly Haven names |
+|---|---|
+| Surfaces | forrest_ground_01, forest_ground_04, rocky_terrain_02, mossy_rock, rock_face_03, medieval_blocks_03, monastery_stone_floor, bark_brown_02, rust_coarse_01, old_planks_02 |
+| Models | rock_moss_set_01, rock_moss_set_02, fern_02, weed_plant_02, dandelion_01, tree_stump_01, dead_tree_trunk, street_lamp_01 |
+| Pictures made from models | grass_medium_01, tree_small_02, jacaranda_tree |

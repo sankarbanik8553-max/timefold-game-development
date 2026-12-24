@@ -97,9 +97,14 @@ describe('preload store', () => {
 describe('bootAssets', () => {
   const sizes = { 'environments/backdrop-present.jpg': 1000, 'models/characters/aaron.glb': 5000 };
 
-  it('preloads only the next level: its backdrop pair, Aaron and the audio', () => {
+  const paintings = (a: ReturnType<typeof bootAssets>) => a.filter((x) => x.group === 'environment' && x.path.startsWith('environments/')).map((x) => x.path);
+  const scans = (a: ReturnType<typeof bootAssets>) => a.filter((x) => x.path.startsWith('scenery/')).map((x) => x.path);
+
+  it('preloads only the next level: its backdrop pair, its scenery, Aaron and the audio', () => {
     const a = bootAssets(CAMPAIGN_LEVELS[0], 'sculpted', sizes);
-    expect(a.filter((x) => x.group === 'environment').map((x) => x.path)).toEqual(['environments/backdrop-present.jpg', 'environments/backdrop-past.jpg']);
+    expect(scans(a)).toContain('scenery/grass-color.webp');
+    expect(scans(a)).not.toContain('scenery/lamp-color.webp'); // only the city has street lamps
+    expect(paintings(a)).toEqual(['environments/backdrop-present.jpg', 'environments/backdrop-past.jpg']);
     expect(a.filter((x) => x.group === 'character').map((x) => x.key)).toEqual(['model:aaron']);
     expect(a.filter((x) => x.group === 'audio')).toHaveLength(SFX_NAMES.length + 2);
     expect(a.find((x) => x.key === 'model:aaron')!.size).toBe(5000);
@@ -110,7 +115,8 @@ describe('bootAssets', () => {
     const ruins = campaignLevel(5)!;
     expect(ruins.environment).toBe('sunkenRuins');
     const a = bootAssets(ruins, 'classic', sizes);
-    expect(a.filter((x) => x.group === 'environment').map((x) => x.path)).toEqual(['environments/ruins-present.jpg', 'environments/ruins-past.jpg']);
+    expect(scans(a)).not.toContain('scenery/grass-color.webp');
+    expect(paintings(a)).toEqual(['environments/ruins-present.jpg', 'environments/ruins-past.jpg']);
     expect(a.some((x) => x.group === 'character')).toBe(false);
   });
 

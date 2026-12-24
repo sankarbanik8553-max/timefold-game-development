@@ -1,0 +1,30 @@
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}); r.setClearColor(0,0); r.toneMapping=THREE.NoToneMapping; document.body.append(r.domElement);
+const load=async k=>{const g=await new GLTFLoader().loadAsync(`raw/${k}/m.gltf`);if(k==='tree_small_02'||k==='jacaranda_tree'||k==='grass_medium_01'){const a=await alpha(k);g.scene.traverse(o=>{if(o.isMesh&&(/leaves/.test(o.material.name)||k[0]==='g'))o.material.userData.a=a})}return g};
+const cache={};const alphas={};
+async function alpha(k){if(alphas[k])return alphas[k];const t=await new EXRLoader().loadAsync(`raw/${k}/alpha.exr`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.y=-1;t.offset.y=1;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return alphas[k]=t}
+// unlit colour, darker the deeper it lies in the clump
+function mat(src,z0,z1,y0,y1,cut,tint){const m=new THREE.MeshBasicMaterial({map:src.map,alphaMap:src.userData.a??null,alphaTest:cut,side:THREE.DoubleSide,color:tint??0xffffff});
+ m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+ s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <opaque_fragment>',`outgoingLight*=mix(.38,1.,smoothstep(${z0.toFixed(3)},${z1.toFixed(3)},vW.z))*mix(.5,1.,smoothstep(${y0.toFixed(3)},${y1.toFixed(3)},vW.y));\n#include <opaque_fragment>`)};return m}
+function shot(scene,w,h,vw,vh,cx,cy){const c=new THREE.OrthographicCamera(-vw/2,vw/2,vh/2,-vh/2,.01,100);c.position.set(cx,cy,50);r.setPixelRatio(1);r.setSize(w,h);r.render(scene,c);return r.domElement.toDataURL('image/png')}
+// keep whole leaves whose middle lies inside the ball (so no leaf is cut)
+function ball(geo,mw,c,rad,seed){const g=geo.index?geo.toNonIndexed():geo;const p=g.attributes.position,u=g.attributes.uv,P=[],U=[];const v=[0,1,2].map(()=>new THREE.Vector3()),m=new THREE.Vector3();
+ for(let i=0;i<p.count;i+=3){for(let k=0;k<3;k++)v[k].fromBufferAttribute(p,i+k).applyMatrix4(mw);m.copy(v[0]).add(v[1]).add(v[2]).divideScalar(3).sub(c);const a=Math.atan2(m.y,m.x);const R=rad*(.8+.13*Math.sin(a*3+seed)+.09*Math.sin(a*7+seed*2));if(m.x*m.x+m.y*m.y+m.z*m.z*1.2>R*R)continue;for(let k=0;k<3;k++){P.push(v[k].x-c.x,v[k].y-c.y,v[k].z-c.z);U.push(u.getX(i+k),u.getY(i+k))}}
+ const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(P,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));return o}
+window.clump=async(k,cs,rad,px,rot)=>{const g=cache[k]??=await load(k);g.scene.rotation.y=rot??0;g.scene.updateMatrixWorld(true);const out=[];
+ for(const [i,c] of cs.entries()){const s=new THREE.Scene();g.scene.traverse(o=>{if(!o.isMesh)return;const b=ball(o.geometry,o.matrixWorld,new THREE.Vector3(...c),rad,i*1.7+1);s.add(new THREE.Mesh(b,mat(o.material,-rad*.8,rad*.6,-rad*1.2,rad*.3,/leaves|LOD|./.test(o.material.name)&&o.material.map?.format?.valueOf()?0.4:0.4)))});out.push(shot(s,px,px,rad*2,rad*2,0,0))}return out};
+// a full bough: several leafy pieces of the crown, turned and laid over each other
+window.bough=async(k,cs,rad,px,seed,n)=>{const g=cache[k]??=await load(k);g.scene.updateMatrixWorld(true);let q=seed;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;const s=new THREE.Scene();const R=rad*1.9;
+ for(let i=0;i<n;i++){const c=new THREE.Vector3(...cs[Math.floor(rnd()*cs.length)]);const a=i/n*6.283+rnd(),d=i<2?0:R*(.3+.22*rnd());const px_=Math.cos(a)*d,py_=Math.sin(a)*d*.85;
+  g.scene.traverse(o=>{if(!o.isMesh||/trunk/.test(o.material.name))return;const b=ball(o.geometry,o.matrixWorld,c,/branches/.test(o.material.name)?rad*.8:rad,i*1.7+1);const m=new THREE.Mesh(b,mat(o.material,-R*.75,R*.45,-R*.95,R*.35,.4));m.rotation.set((rnd()-.5)*.5,rnd()*6.28,(rnd()-.5)*.8);m.position.set(px_,py_,(rnd()-.6)*R*.6);s.add(m)})}
+ return shot(s,px,px,R*2,R*2,0,0)};
+window.bounds=async k=>{const g=cache[k]??=await load(k);const b=new THREE.Box3().setFromObject(g.scene);return [b.min.toArray(),b.max.toArray()]};
+window.whole=async(k,px)=>{const g=cache[k]??=await load(k);const b=new THREE.Box3().setFromObject(g.scene),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());const s=new THREE.Scene();g.scene.traverse(o=>{if(o.isMesh){const m=new THREE.Mesh(o.geometry,mat(o.material,-9,-8,-9,-8,.4));m.applyMatrix4(o.matrixWorld);s.add(m)}});return shot(s,px,Math.round(px*z.y/z.x),z.x,z.y,c.x,c.y)};
+// a row of grass tufts w metres wide, h high
+window.grass=async(px,py,w,h,seed,n,re)=>{const g=cache.gm??=await load('grass_medium_01');const tufts=[];g.scene.traverse(o=>{if(o.isMesh&&new RegExp(re).test(o.name))tufts.push(o)});let q=seed;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;const s=new THREE.Scene();
+ for(let i=0;i<n;i++){const t=tufts[Math.floor(rnd()*tufts.length)];const e=rnd();const m=new THREE.Mesh(t.geometry,mat(t.material,-.25,.12,-.02,h*.55,.35));const S=.75+rnd()*.75;m.scale.set(S,S*(1+rnd()*.35),S);const half=w/2-.12*S;m.position.set((i/(n-1)*2-1)*half*.98,-.01,(rnd()-.5)*.3);m.rotation.y=rnd()*6.28;s.add(m)}return shot(s,px,py,w,h,0,h/2)};
+window.ready=1;
+</script>

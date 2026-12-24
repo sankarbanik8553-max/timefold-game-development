@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { glowLight } from '../effects/glowLight';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { CharacterId } from '../config/characters';
 import { WEAPONS } from '../combat/WeaponManager';
@@ -226,7 +227,7 @@ export class CharacterModel {
         this.forearmL.add(ring);
       }
     }
-    this.coreLight = new THREE.PointLight(L.gem, 1.6, 3.2, 2);
+    this.coreLight = glowLight(L.gem, 1.6, 3.2, 2);
     this.coreLight.position.set(0, -0.2, 0.25);
     this.forearmL.add(this.coreLight);
     if (id !== 'aaron') this.baseGlow = 1.6;
@@ -448,6 +449,11 @@ export class CharacterModel {
   /** Gauntlets sit on the fist; everything else is gripped. */
   private get fist(): boolean {
     return this.id === 'nyra';
+  }
+
+  /** Just hit (`left`: seconds of mercy still to run). */
+  setHurt(left: number, time: number): void {
+    this.sculpt?.setHurt(left, time);
   }
 
   /** Pulse the wrist gem / Time Core (e.g. during a shift or ability). 0 = rest, 1 = flare. */

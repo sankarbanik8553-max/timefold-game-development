@@ -128,6 +128,10 @@ enemies do not exist, a hint at the seal says to shift back to the Present.
 
 ## Performance
 
+The whole picture is in PERFORMANCE.md. For combat:
+
+- The bodies of all enemies of a level are built behind the loading screen, never in a fight.
+- The hero glows red when hurt instead of blinking in and out.
 - Views and enemies are pooled.
 - At most 4 enemies are active.
 - Geometry is shared between all views of a kind; views are pooled per kind.
