@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { scenery, type ScanModel } from '../../environments/scenery';
 import { glyphTexture } from '../../environments/glyphs';
 import { HEARTWOOD } from '../../levels/data/heartwood';
 import { rnd, terrain } from '../land';
 import type { OpenStory } from '../story';
 import { aerinAlong, bough, seedPods } from './forestThings';
 import { HeartwoodSim } from './HeartwoodSim';
-import { ANCHOR_B, ANCHOR_C, EDGE, HEART, HEARTWOOD_LAND, HEART_WALL, MOON_BRIDGE, MOON_ISLE, NOW_STONES, PAST_STONES, POD_MOON, POD_STAR, POD_SUN, RIFT, ROOTS, SADDLE, STAR_STEPS, STAR_WALL, START, SUN_ROCK, SUN_STAIRS, SUN_VINES, type Root } from './heartwoodLand';
+import { ANCHOR_B, ANCHOR_C, EDGE, HEART, HEARTWOOD_LAND, HEART_WALL, MOON_BRIDGE, MOON_ISLE, NOW_STONES, PAST_STONES, PILLARS, POD_MOON, POD_STAR, POD_SUN, RIFT, ROOTS, STAR_STEPS, STAR_WALL, START, SUN_ROCK, SUN_STAIRS, SUN_VINES, type Root } from './heartwoodLand';
 
 const CYAN = 0x4fe8ff, GOLD = 0xffcf7a, TEAL = 0x7be6c4;
 const item = (id: string) => HEARTWOOD.interactables?.find((i) => i.id === id)?.lore;
@@ -81,7 +82,7 @@ export const HEARTWOOD_STORY: OpenStory = {
     });
     const echo = glow(CYAN, 0), steps = STAR_STEPS.map((s) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.1, 0.3, 28), echo); m.position.set(s.x, s.y - 0.15, s.z); return m; });
     v.land.aetheria.add(vines, bridge, ...steps);
-    v.pillar(SADDLE.x + 3.2, STAR_WALL.z + 7.4, 0.4, 2.2, 3.6);
+    for (const p of PILLARS) v.pillar(...p);
 
     // the Heartwood: a trunk like a tower, great roots, light under the bark
     const bark = new THREE.MeshStandardMaterial({ color: 0x6b5842, roughness: 0.92, emissive: TEAL, emissiveIntensity: 0 });
@@ -89,7 +90,7 @@ export const HEARTWOOD_STORY: OpenStory = {
     for (let k = 0; k < 9; k++) {
       const a = k * 0.698 + 0.2, R = HEART.r - 0.3;
       bough(still, P(HEART.x + Math.cos(a) * R, 2.2 + (k % 3) * 0.5, HEART.z + Math.sin(a) * R), P(HEART.x + Math.cos(a) * (R + 2.8), -0.5, HEART.z + Math.sin(a) * (R + 2.8)), 0.75, 0.3, M.bark);
-      bough(v.land.aetheria, P(HEART.x + Math.cos(a + 0.35) * (HEART.r + 0.02), 0, HEART.z + Math.sin(a + 0.35) * (HEART.r + 0.02)), P(HEART.x + 0.25 + Math.cos(a + 0.5) * 1.95, 11, HEART.z + Math.sin(a + 0.5) * 1.95), 0.1, 0.05, bark);
+      bough(v.land.aetheria, P(HEART.x + Math.cos(a + 0.35) * (HEART.r + 0.02), 0, HEART.z + Math.sin(a + 0.35) * (HEART.r + 0.02)), P(HEART.x + 0.25 + Math.cos(a + 0.5) * 1.95, 11, HEART.z + Math.sin(a + 0.5) * 1.95), 0.05, 0.02, bark);
       const b = P(HEART.x + 0.4, 17 + (k % 4) * 1.6, HEART.z), e = P(HEART.x + Math.cos(a) * 7.5, 21 + (k % 3) * 2, HEART.z + Math.sin(a) * 7.5);
       bough(still, b, e, 0.55, 0.2, M.bark); v.crown(still, e.x, e.y + 0.4, e.z, 4.2);
     }
@@ -100,21 +101,22 @@ export const HEARTWOOD_STORY: OpenStory = {
     for (const s of PAST_STONES) stone(s.x, s.z, 1.15, 1.3, then, M.ruinPast);
     for (const s of NOW_STONES) stone(s.x, s.z, 1.2, 1.5, now, M.ruin);
     stone(ANCHOR_B.x, ANCHOR_B.z, ANCHOR_B.r, 4, still, M.ruin); stone(ANCHOR_C.x, ANCHOR_C.z, ANCHOR_C.r, 4, still, M.ruin);
+    // worn kerbs where the path breaks off
+    for (const [z, s] of [[RIFT.south, 1], [RIFT.north, -1]] as const) for (let i = 0; i < 5; i++) v.box(still, i % 2 ? M.ruin : M.ruinPast, -3.6 + i * 1.8, -0.42 + (i % 3) * 0.02, z + s * (0.15 + (i * 7 % 3) * 0.12), 1.74, 0.9, 1.7);
     // the ward stands only in the Past, the crystal only now
     const ward = glow(GOLD, 0.3), wall = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), ward); wall.position.set(0, 3.4, ANCHOR_B.z - 1.9); then.add(wall);
     for (const s of [-1, 1]) { v.box(then, M.ruinPast, s * 3.5, 3, ANCHOR_B.z - 1.9, 0.5, 8, 0.6); v.box(then, M.gold, s * 3.5, 6.6, ANCHOR_B.z - 1.9, 0.6, 0.16, 0.7); }
-    const shard = new THREE.MeshPhysicalMaterial({ color: 0x9fd8ea, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.86, emissive: 0x1d6f86, emissiveIntensity: 0.35, clearcoat: 1 });
+    const shard = new THREE.MeshPhysicalMaterial({ color: 0x566f7a, roughness: 0.2, metalness: 0.05, transparent: true, opacity: 0.93, emissive: 0x0d2f3c, emissiveIntensity: 0.25, clearcoat: 1, flatShading: true });
     for (let i = 0; i < 24; i++) {
-      const x = -6.6 + i * 0.57 + r() * 0.3, high = 4.6 + r() * 3.6, m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.4 + r() * 0.35, high, 6), shard);
+      const x = -6.6 + i * 0.57 + r() * 0.3, high = 4.6 + r() * 3.6, m = new THREE.Mesh(new THREE.CylinderGeometry(0.1 + r() * 0.14, 0.42 + r() * 0.4, high, 5 + (i % 3)), shard);
       m.position.set(x, high / 2 - 1.2, RIFT.north - 0.3 + (r() - 0.5) * 0.9); m.rotation.set((r() - 0.5) * 0.35, r() * 3, (r() - 0.5) * 0.4); m.castShadow = true; now.add(m);
     }
     // pieces torn loose, hanging over the drop
-    const loose = Array.from({ length: 14 }, (_, i) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + r() * 0.6, 0), M.ruin); m.position.set((i % 2 ? 1 : -1) * (5 + r() * 13), -3 + r() * 9, RIFT.south - 3 - r() * 16); m.rotation.set(r() * 6, r() * 6, 0); m.castShadow = true; now.add(m); return { m, y: m.position.y, k: r() * 6 }; });
+    const loose = Array.from({ length: 14 }, (_, i) => { const scan = scenery()?.model(`rock${i % 4}` as ScanModel), size = 0.7 + r() * 1.3, m = new THREE.Mesh(scan?.geo ?? new THREE.DodecahedronGeometry(0.5, 1), scan?.mat ?? M.rock); m.geometry.computeBoundingSphere(); m.scale.setScalar(size / (m.geometry.boundingSphere!.radius * 2)); m.position.set((i % 2 ? 1 : -1) * (5 + r() * 13), -3 + r() * 9, RIFT.south - 3 - r() * 16); m.rotation.set(r() * 6, r() * 6, 0); m.castShadow = true; now.add(m); return { m, y: m.position.y, k: r() * 6 }; });
 
     // the forest's edge
     v.tube(still, M.ruinPast, EDGE.x, -0.5, EDGE.z, 2.95, 2.8, 0.8, 40);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.06, 6, 56).rotateX(Math.PI / 2), M.gold); ring.position.set(EDGE.x, 0.31, EDGE.z); still.add(ring);
-    for (const a of [2.2, 4.08]) v.pillar(EDGE.x + Math.sin(a) * 4.8, EDGE.z + Math.cos(a) * 4.8, 0.45, 4.8, 4.8);
     const lamp = v.beam(EDGE.x, 0, EDGE.z), pods = seedPods(v, [['pod-sun', POD_SUN], ['pod-moon', POD_MOON], ['pod-star', POD_STAR]]), aerin = aerinAlong(v);
     const sunk = [0, 0], grown = [0, 0];
     let last = 0;
@@ -125,14 +127,14 @@ export const HEARTWOOD_STORY: OpenStory = {
       for (const s of stones) {
         const on = g.roots.solved || g.roots.isLit(s.g), dead = s.g === 'moon' && !f.past, p = ROOTS[s.g];
         s.mat.color.setHex(on ? GOLD : CYAN); s.mat.opacity = on ? 0.8 : dead ? 0.1 + f.sight * 0.4 : 0.35 + beat * 0.25;
-        s.vein.emissiveIntensity += ((on ? 0.6 : 0) - s.vein.emissiveIntensity) * Math.min(1, dt * 2);
+        s.vein.emissiveIntensity += ((on ? 0.3 : 0) - s.vein.emissiveIntensity) * Math.min(1, dt * 2);
         s.sign.rotation.y = s.marks.rotation.y = Math.atan2(g.pos.x - p.x, g.pos.z - p.z);
         s.dot.opacity = f.sight * 0.9; s.marks.visible = f.sight > 0.02;
       }
       (['pod-star', 'roots'] as const).forEach((k, i) => { sunk[i] = Math.min(1, Math.max(0, sunk[i] + (g.has(k) ? dt / 2.2 : -1))); doors[i].position.y = -sunk[i] * 7; doors[i].visible = sunk[i] < 1; });
       ([['pod-sun', vines], ['pod-moon', bridge]] as const).forEach(([k, o], i) => { grown[i] = Math.min(1, Math.max(0, grown[i] + (g.has(k) ? dt / 1.2 : -1))); o.visible = grown[i] > 0.01; o.position.y = (grown[i] - 1) * 3; });
       echo.opacity = f.sight * (0.4 + beat * 0.15); for (const s of steps) s.visible = f.sight > 0.02;
-      bark.emissiveIntensity += ((g.has('heart') ? 0.9 : g.has('roots') ? 0.45 + beat * 0.25 : 0) - bark.emissiveIntensity) * Math.min(1, dt * 1.5);
+      bark.emissiveIntensity += ((g.has('heart') ? 0.42 : g.has('roots') ? 0.2 + beat * 0.12 : 0) - bark.emissiveIntensity) * Math.min(1, dt * 1.5);
       ward.opacity = 0.16 + beat * 0.08;
       if (!f.calm) for (const l of loose) { l.m.position.y = l.y + Math.sin(f.time * 0.5 + l.k) * 0.45; l.m.rotation.y += dt * 0.12; }
       lamp(GOLD, g.has('thorns') && !g.save.done ? 0.4 + beat * 0.2 : 0);

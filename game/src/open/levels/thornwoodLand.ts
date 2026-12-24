@@ -48,6 +48,14 @@ const box = (look: Look, x: number, z: number, hx: number, hz: number, y0: numbe
 const round = (look: Look, x: number, z: number, r: number, y0: number, y1: number, era?: Era): Solid => { const s: Solid = { world: 'aetheria', look, x, z, r, y0, y1, ...(era ? { era } : {}) }; S.push(s); return s; };
 
 box('stone', -6, 60, 1.5, 1.1, -1, 0.8);
+/** Broken pillars: [x, z, radius, height now, height in the Past]. Drawn and solid from this one list. */
+export const PILLARS: readonly (readonly [number, number, number, number, number])[] = [
+  ...Array.from({ length: 7 }, (_, k) => [AERIN.x + Math.cos(k * 0.9 + 0.35) * 8.4, AERIN.z + Math.sin(k * 0.9 + 0.35) * 8.4, 0.4, 1.2 + (k % 3) * 0.7, 3.6] as const),
+  ...[-1, 1].map((d) => [SADDLE.x + d * 3, ROOT_WALL.z + 6.6, 0.38, d > 0 ? 1.4 : 2.6, 3.6] as const),
+  ...Array.from({ length: 8 }, (_, k) => [YARD.x + Math.cos(k * 0.785 + 0.39) * 12.6, YARD.z + Math.sin(k * 0.785 + 0.39) * 12.6, 0.5, 1 + ((k * 5) % 4) * 0.9, 4.6] as const).filter((_, k) => k !== 1),
+  ...[2.2, 4.08].map((a) => [EDGE.x + Math.sin(a) * 4.8, EDGE.z + Math.cos(a) * 4.8, 0.45, 4.8, 4.8] as const),
+].filter(([x, z]) => Math.abs(x) > 2.4 && Math.hypot(x - POD_BRIDGE.x - 3, z - POD_BRIDGE.z) > 2); // nothing on the path or on the seed
+for (const [x, z, r, h, whole] of PILLARS) { round('pillar', x, z, r + 0.08, -1, h); if (whole > h + 0.5) round('pillar', x, z, r + 0.08, h, whole, 'past'); }
 round('pillar', KEYSTONE.x, KEYSTONE.z, 0.55, -1, 1.7);
 for (const s of [-1, 1]) box('stone', s * 3, GROVE_WALL.z, 0.7, 1.3, -1, 6);
 export const GROVE_DOOR = box('terrace', 0, GROVE_WALL.z + 0.6, 2.4, 0.5, -1, 6);

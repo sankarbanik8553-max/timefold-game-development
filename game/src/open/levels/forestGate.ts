@@ -4,7 +4,7 @@ import { FOREST_GATE } from '../../levels/data/forestGatePrototype';
 import { terrain } from '../land';
 import type { OpenStory } from '../story';
 import { ForestGateSim } from './ForestGateSim';
-import { CHASM, CLIFF, COLUMN_BASE, DOOR, ECHO_STEPS, FOREST_GATE_LAND, MURAL, ROOT_RING, SHRINE, STAIRS, STONES, WALL, type Glyph } from './forestGateLand';
+import { CHASM, CLIFF, COLUMN_BASE, DOOR, ECHO_STEPS, FOREST_GATE_LAND, MURAL, PILLARS, ROOT_RING, SHRINE, STAIRS, STONES, WALL, type Glyph } from './forestGateLand';
 
 const CYAN = 0x4fe8ff, GOLD = 0xffcf7a, T = CLIFF.top;
 const lore = new Map<string, { title: string; text: string }>([
@@ -40,7 +40,6 @@ export const FOREST_GATE_STORY: OpenStory = {
     for (const s of [-1, 1]) for (const z of [CHASM.south - 3, CHASM.north + 3]) v.box(then, M.ruin, s * 1.2, -3.2, z, 0.7, 5.6, 0.9);
     for (const [z, s] of [[CHASM.south - 0.4, 1], [CHASM.north + 0.4, -1]] as const) {
       v.box(now, M.ruin, 0, -0.2, z, 3.6, 0.5, 2.3); v.box(now, M.ruinPast, -0.8, -0.25, z - s * 1.4, 1.3, 0.45, 0.9, 0.2);
-      for (const k of [-1, 1]) v.pillar(k * 2.5, z + s * 2, 0.36, k > 0 ? 3 : 1.4, 3);
     }
     // the Chronari gate: two posts and a lintel; the leaf stands only long ago
     for (const s of [-1, 1]) { v.box(still, M.ruin, s * 3.4, 3.1, WALL.z, 1.4, 7.6, 2.4); v.box(still, M.gold, s * 3.4, 6.6, WALL.z, 1.56, 0.16, 2.55); }
@@ -58,7 +57,7 @@ export const FOREST_GATE_STORY: OpenStory = {
     // the mural
     v.box(still, M.ruin, MURAL.x, T + 1.4, MURAL.z, 3.4, 4, 0.8); v.box(still, M.ruinPast, MURAL.x, T + 3.5, MURAL.z, 3.9, 0.4, 1.1); v.box(still, M.gold, MURAL.x, T + 3.25, MURAL.z, 3.6, 0.1, 0.95);
     const mural = plate(v.land.aetheria, muralTexture(), CYAN, MURAL.x, T + 1.65, MURAL.z + 0.42, 2.7, 0.5);
-    for (const s of [-1, 1]) v.pillar(MURAL.x + s * 3.6, MURAL.z - 0.6, 0.42, s > 0 ? 3.6 : 1.8, 4);
+    for (const p of PILLARS) v.pillar(...p);
     // the three stones
     const stones = (Object.keys(STONES) as Glyph[]).map((g) => {
       const p = STONES[g];
@@ -88,7 +87,6 @@ export const FOREST_GATE_STORY: OpenStory = {
     // the shrine
     v.tube(still, M.ruinPast, SHRINE.x, T - 0.5, SHRINE.z, 3.15, 3, 0.8, 40);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.06, 6, 56).rotateX(Math.PI / 2), M.gold); ring.position.set(SHRINE.x, T + 0.31, SHRINE.z); still.add(ring);
-    for (const a of [1.7, 2.4, 3.14, 3.88, 4.58]) v.pillar(SHRINE.x + Math.sin(a) * 4.8, SHRINE.z + Math.cos(a) * 4.8, 0.45, a === 3.14 ? 5.4 : 3.6, 5.4);
     const lamp = v.beam(SHRINE.x, T, SHRINE.z);
     // the priestess, as Echo Sight remembers her: she touches the stones in their order
     const veil = new THREE.MeshBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });

@@ -46,6 +46,13 @@ const round = (look: Look, x: number, z: number, r: number, y0: number, y1: numb
 for (let z = CHASM.north - 1.2; z < CHASM.south + 1.2; z += 1.25) box('bridge', 0, z + 0.625, 1.8, 0.625, -0.9, 0.06, 'past');
 box('bridge', 0, CHASM.south - 0.4, 1.8, 1.2, -0.9, 0.06, 'present');
 box('bridge', 0, CHASM.north + 0.4, 1.8, 1.2, -0.9, 0.06, 'present');
+/** Broken pillars: [x, z, radius, height now, height in the Past]. Drawn and solid from this one list. */
+export const PILLARS: readonly (readonly [number, number, number, number, number])[] = [
+  ...[CHASM.south + 1.6, CHASM.north - 1.6].flatMap((z) => [-1, 1].map((k) => [k * 2.5, z, 0.36, k > 0 ? 3 : 1.4, 3] as const)),
+  ...[-1, 1].map((k) => [MURAL.x + k * 3.6, MURAL.z - 0.6, 0.42, k > 0 ? 3.6 : 1.8, 4] as const),
+  ...[1.7, 2.4, 3.14, 3.88, 4.58].map((a) => [SHRINE.x + Math.sin(a) * 4.8, SHRINE.z + Math.cos(a) * 4.8, 0.45, a === 3.14 ? 5.4 : 3.6, 5.4] as const),
+];
+for (const [x, z, r, h, whole] of PILLARS) { const y = z < CLIFF.z ? T : 0; round('pillar', x, z, r + 0.08, y - 1, y + h); if (whole > h + 0.5) round('pillar', x, z, r + 0.08, y + h, y + whole, 'past'); }
 // the Chronari gate
 for (const s of [-1, 1]) box('stone', s * 3.4, WALL.z, 0.7, 1.3, -1, 7);
 box('terrace', 0, WALL.z, 2.8, 0.6, -1, 7, 'past');

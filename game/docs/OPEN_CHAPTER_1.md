@@ -59,10 +59,24 @@ No enemies, as before: the first fight is in Level 3.
 
 Decision made here (small, can be changed): Aerin walks with Aaron and wakes the seeds herself when asked, instead of the player switching to her.
 
+## Level 4: the land
+| Place | Where | What happens |
+|---|---|---|
+| Last glade | (0, 66) | Start, Aerin walks along |
+| Sun rock | (−25, 38), roof 4.4 m | Sun root on the roof: old stairs (Past) or Aerin's vines. Hidden hollow inside, open only in the Past |
+| Moon pit | (25, 38) | Island in a pit: fallen log (Present), Aerin's root bridge, or the fold. The stone answers only in the Past |
+| Star wall | z = 17 | Root-bound door (Aerin), or three steps Echo Sight makes firm at x = −11 |
+| Heartwood door | z = −2 | Opens when Sun, Moon, Star are woken in that order; a wrong one puts them all out |
+| The Heartwood | (0, −14.5) | The vision |
+| Fracture Rift, 22 m wide | z = −25 … −47 | Stones whole in the Past; a ward bars the middle (go to the Present); crystal bars the far side (go to the Past). The fold does not work here |
+| Forest's edge | (0, −71) | Two Thorn Crawlers, then the end of the chapter |
+
 ## State
 | Level | Rules (unit tests) | Picture | Browser test | In the campaign |
 |---|---|---|---|---|
-| 1 | done, `tests/openWakingGrove.test.ts` | done, `?level=1&open` | `npm run smoke:open1` | no |
-| 2 | done, `tests/openForestGate.test.ts` | written, `?level=2&open`, not yet checked | no | no |
-| 3 | done, `tests/openThornwood.test.ts` | written, `?level=3&open`, not yet checked | no | no |
-| 4 | no | no | no | no |
+| 1 | `tests/openWakingGrove.test.ts` | checked, `?level=1&open` | `npm run smoke:open1` passes | no |
+| 2 | `tests/openForestGate.test.ts` | checked, `?level=2&open` | `npm run smoke:opench1` passes | no |
+| 3 | `tests/openThornwood.test.ts` | checked, `?level=3&open` | passes | no |
+| 4 | `tests/openHeartwood.test.ts` | checked, `?level=4&open` | passes | no |
+
+Still open: joining these to the campaign (old saves, stars, missions, Past Self), a real-phone test, and a person judging the difficulty.

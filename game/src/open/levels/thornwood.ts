@@ -5,7 +5,7 @@ import { rnd, terrain } from '../land';
 import type { OpenStory } from '../story';
 import { aerinAlong, bough, seedPods } from './forestThings';
 import { ThornwoodSim } from './ThornwoodSim';
-import { AERIN, CANOPY, EDGE, FALLEN, GAP, GAP_STEPS, GROVE_WALL, KEYSTONE, NEST, POD_BRIDGE, POD_CANOPY, POD_DOOR, ROOT_WALL, SADDLE, SINK, STAIRS, THORNWOOD_LAND, YARD } from './thornwoodLand';
+import { AERIN, CANOPY, EDGE, FALLEN, GAP, GAP_STEPS, GROVE_WALL, KEYSTONE, NEST, PILLARS, POD_BRIDGE, POD_CANOPY, POD_DOOR, ROOT_WALL, SINK, STAIRS, THORNWOOD_LAND, YARD } from './thornwoodLand';
 
 const CYAN = 0x4fe8ff, GOLD = 0xffcf7a;
 const item = (id: string) => THORNWOOD.interactables?.find((i) => i.id === id)?.lore;
@@ -61,7 +61,7 @@ export const THORNWOOD_STORY: OpenStory = {
     v.tube(still, M.ruinPast, KEYSTONE.x, -0.4, KEYSTONE.z, 1.3, 1.2, 0.6, 20); v.tube(still, M.ruin, KEYSTONE.x, 0.1, KEYSTONE.z, 0.62, 0.48, 1.6, 8); v.tube(still, M.gold, KEYSTONE.x, 1.62, KEYSTONE.z, 0.56, 0.5, 0.12, 8);
     const key = plate(v.land.aetheria, KEYSTONE.x, 2.25, KEYSTONE.z, 1.05);
     // Aerin's grove: a ring of old stones, and Aerin
-    for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.35; v.pillar(AERIN.x + Math.cos(a) * 8.4, AERIN.z + Math.sin(a) * 8.4, 0.4, 1.2 + (k % 3) * 0.7, 3.6); }
+    for (const p of PILLARS) v.pillar(...p);
     const aerin = aerinAlong(v, AERIN);
     const pods = seedPods(v, [['bridge', { x: POD_BRIDGE.x + 3, z: POD_BRIDGE.z }], ['door', POD_DOOR], ['canopy', POD_CANOPY]]);
     // the living bridge: roots braided across the gap
@@ -78,9 +78,7 @@ export const THORNWOOD_STORY: OpenStory = {
     const bound = door(ROOT_WALL.z);
     for (let k = 0; k < 9; k++) bark(bound, P(-3.2 + r() * 1.4, -0.3, 0.7), P(3.4 - r() * 1.6, 1.5 + k * 0.45, 0.55 + r() * 0.3), 0.24, 0.1);
     STAIRS.forEach((s, i) => { v.box(then, i % 2 ? M.ruin : M.ruinPast, s.x, s.y / 2 - 0.4, s.z, 3.8, s.y + 0.8, 2.1); v.box(then, M.gold, s.x, s.y - 0.05, s.z + 1.06, 3.8, 0.07, 0.05); v.box(now, M.ruin, s.x + (i % 2) * 0.9 - 0.4, terrain(s.x, s.z) - 0.03, s.z, 1.5, 0.18, 1, i); });
-    for (const s of [-1, 1]) v.pillar(SADDLE.x + s * 3, ROOT_WALL.z + 6.6, 0.38, s > 0 ? 1.4 : 2.6, 3.6);
     // the yard: broken ring, roots breaking through
-    for (let k = 0; k < 8; k++) { const a = k * 0.785 + 0.39; if (k !== 1) v.pillar(YARD.x + Math.cos(a) * 12.6, YARD.z + Math.sin(a) * 12.6, 0.5, 1 + ((k * 5) % 4) * 0.9, 4.6); }
     // the canopy way and Aerin's nest
     const canopy = new THREE.Group();
     for (const s of CANOPY) { const leaf = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.9, 0.22, 14), M.grass); leaf.position.set(s.x, s.y - 0.11, s.z); leaf.castShadow = leaf.receiveShadow = true; canopy.add(leaf); bark(canopy, P(s.x + 0.4, terrain(s.x, s.z) - 0.3, s.z), P(s.x, s.y - 0.2, s.z), 0.2, 0.12); }
@@ -92,10 +90,10 @@ export const THORNWOOD_STORY: OpenStory = {
     bark(now, P(FALLEN.x, -0.8, FALLEN.z - 1), P(FALLEN.x, -0.62, SINK.south + 4.4), 1.06, 0.86);
     for (let k = 0; k < 8; k++) { const a = k * 0.8; bark(now, P(FALLEN.x, -0.6, FALLEN.z - 0.8), P(FALLEN.x + Math.cos(a) * 2, -0.5 + Math.sin(a) * 2, FALLEN.z - 2 - (k % 3) * 0.4), 0.3, 0.06); }
     bark(then, P(FALLEN.x, -1, FALLEN.z - 1.6), P(FALLEN.x + 0.3, 20, FALLEN.z - 1.3), 1.25, 0.55); v.crown(then, FALLEN.x + 0.3, 19.5, FALLEN.z - 1.3, 6);
+    for (const [i, x] of [-13.4, -11.6, -6.4, -4.6].entries()) v.box(still, i % 2 ? M.ruin : M.ruinPast, x, -0.42 + (i % 3) * 0.02, SINK.south + 0.2 + (i % 2) * 0.12, 1.74, 0.9, 1.7);
     // the edge of the wood
     v.tube(still, M.ruinPast, EDGE.x, -0.5, EDGE.z, 2.95, 2.8, 0.8, 40);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.06, 6, 56).rotateX(Math.PI / 2), M.gold); ring.position.set(EDGE.x, 0.31, EDGE.z); still.add(ring);
-    for (const a of [2.2, 4.08]) v.pillar(EDGE.x + Math.sin(a) * 4.8, EDGE.z + Math.cos(a) * 4.8, 0.45, 4.8, 4.8);
     const lamp = v.beam(EDGE.x, 0, EDGE.z);
     let last = 0, sunk = [0, 0], grown = [0, 0];
 

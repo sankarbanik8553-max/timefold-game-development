@@ -27,6 +27,7 @@
     "smoke:fold": "node scripts/fold-test.mjs",
     "smoke:open": "node scripts/open-test.mjs",
     "smoke:open1": "node scripts/open1-test.mjs",
+    "smoke:opench1": "node scripts/open-ch1-test.mjs",
     "smoke:journey": "node scripts/journey-test.mjs",
     "smoke:skills": "node scripts/skills-test.mjs",
     "smoke:pastself": "node scripts/pastself-test.mjs",

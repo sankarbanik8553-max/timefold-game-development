@@ -65,6 +65,12 @@ const round = (look: Look, x: number, z: number, r: number, y0: number, y1: numb
 }
 SUN_STAIRS.forEach((s) => box('stone', s.x, s.z, 1.15, 1.15, -1, s.y, 'past'));
 export const SUN_SOLIDS: readonly Solid[] = SUN_VINES.map((s) => round('island', s.x, s.z, 1.15, s.y - 0.3, s.y));
+/** Broken pillars: [x, z, radius, height now, height in the Past]. Drawn and solid from this one list. */
+export const PILLARS: readonly (readonly [number, number, number, number, number])[] = [
+  [SADDLE.x + 3.2, STAR_WALL.z + 7.4, 0.4, 2.2, 3.6],
+  ...[2.2, 4.08].map((a) => [EDGE.x + Math.sin(a) * 4.8, EDGE.z + Math.cos(a) * 4.8, 0.45, 4.8, 4.8] as const),
+];
+for (const [x, z, r, h, whole] of PILLARS) { round('pillar', x, z, r + 0.08, -1, h); if (whole > h + 0.5) round('pillar', x, z, r + 0.08, h, whole, 'past'); }
 for (const p of Object.values(ROOTS)) { round('dais', p.x, p.z, 1.5, p.y - 0.5, p.y + 0.25); round('pillar', p.x, p.z, 0.5, p.y, p.y + 1.7); }
 // the ways to the Moon isle: a fallen log now, a bridge of roots once Aerin has grown it
 for (let x = MOON_ISLE.x - MOON_ISLE.moat - 1.6; x < MOON_ISLE.x - MOON_ISLE.r + 2; x += 1.25) box('bridge', x + 0.625, 35, 0.625, 1.05, -1.1, 0.2, 'present');

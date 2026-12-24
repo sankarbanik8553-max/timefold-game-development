@@ -83,7 +83,8 @@ if (part === 'worlds') {
   check('a few steps cross the whole valley', Boolean(over), `${len.toFixed(0)} m`);
   await tap('KeyF'); check('the land lies down again', Boolean(await until(async () => !(await T('fold()')))));
   await tap('KeyT'); check('Time Shift shows the past', Boolean(await until(async () => (await hero()).era === 'past')));
-  await tap('KeyT'); await until(async () => (await hero()).era === 'present');
+  // shadows can only be fought in the Present; a press during the cooldown does nothing, so press until he is back
+  check('and shifts back', Boolean(await until(async () => { if ((await hero()).era === 'present') return true; await tap('KeyT'); await sleep(400); return false; })));
   await T('stand(0,0,-46,0,0)'); // the ring of stones, on flat ground
   const ring = async () => (await T('foes()')).filter((f) => f.hp > 0 && Math.hypot(f.x, f.z + 46) < 12);
   const foes = await until(async () => { const f = await ring(); return f.length > 1 && f; });
