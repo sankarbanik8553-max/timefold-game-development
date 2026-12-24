@@ -4,7 +4,7 @@
  * the stacked, scrolling pages.
  */
 [hidden] { display: none !important; }
-.top { gap: 10px; }
+.top { gap: 10px; position: relative; z-index: 5; }
 .brand { padding: 0; }
 .brand-logo { height: 54px; }
 .top .page-title { margin: 0; white-space: nowrap; }
@@ -19,7 +19,10 @@
 
 @media (orientation: portrait) {
   .map-page { grid-template-columns: minmax(0, 1fr); }
-  .char-screen .tabs [data-tab='Recruit'] { display: none; }
+  .top { gap: 6px; }
+  .brand-logo { height: 42px; width: auto; }
+  .top .page-title { font-size: 20px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .top .sound-toggle { flex: none; }
   .app { padding-bottom: 100px; }
 }
 
@@ -82,23 +85,11 @@
   .app .cc-map { min-height: 36px; font-size: 14px; }
 
   /* characters */
-  .app .char-screen { width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch; }
-  .app .char-col-left, .app .char-screen .roster, .app .char-screen .showcase, .app .char-screen .details { min-height: 0; height: 100%; grid-column: auto; }
-  .app .char-screen .roster { display: flex; flex-direction: column; }
-  .app .char-screen .roster h3, .app .char-screen .det-head, .app .char-screen .details > .rule { display: none; }
-  .app .char-grid { flex: 1; min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .app .char-screen { width: 100%; max-width: 1760px; grid-template-columns: clamp(200px, 25%, 380px) minmax(0, 1fr) clamp(230px, 31%, 460px); grid-template-rows: minmax(0, 1fr); }
+  .app .char-screen .roster { min-height: 0; }
+  .app .char-grid { flex: 1; min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); }
   .app .char-card { aspect-ratio: auto; min-height: 0; }
-  .app .char-screen .stage, .app .char-screen .stage.has-model { min-height: 0; padding-top: 16px; }
-  .app .char-screen .stage-portrait { width: auto; height: 60%; min-height: 0; }
-  .app .char-screen .details { display: flex; flex-direction: column; }
-  .app .char-screen .tabs { flex: none; }
-  .app .char-screen .tab-body { flex: 1; min-height: 0; overflow-y: auto; }
-  .app .char-screen .recruit { flex: none; }
-  .app .char-screen .ov-skills { display: none; }
-}
-@media (orientation: landscape) and (min-height: 621px) {
-  .char-screen .tabs [data-tab='Recruit'] { display: none; }
-  .char-screen .details[data-now='Recruit'] .tab-body { display: none; }
+  .app .det-body { overflow-y: auto; }
 }
 
 /* Phones held sideways */
@@ -214,41 +205,31 @@
   .app .cc-map { position: absolute; top: 4px; right: 4px; margin: 0; min-height: 40px; padding: 0 10px; font-size: 0; }
   .app .cc-map::before { content: 'Map »'; font-size: 12.5px; }
 
-  .app .char-screen { gap: 8px; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 1.3fr); }
-  .app .char-screen .panel { padding: 6px 8px; }
-  .app .char-screen .filters { display: none; }
-  .app .char-grid { gap: 5px; }
-  .app .chc-name { font-size: 11.5px; bottom: 17px; left: 5px; right: 3px; }
-  .app .chc-status { font-size: 9.5px; bottom: 3px; left: 5px; right: 2px; }
-  .app .char-card.locked .chc-status > svg, .app .char-screen .stage-name .tier { display: none; }
-  .app .char-screen .stage, .app .char-screen .stage.has-model { padding: 6px 44px 4px; }
-  .app .char-screen .stage-name h2 { font-size: 17px; }
-  .app .char-screen .stage-name p { font-size: 11.5px; margin: 0 0 2px; }
-  .app .char-screen .stage-nav { width: 40px; height: 40px; left: 4px; }
-  .app .char-screen .stage-nav.next { left: auto; right: 4px; }
-  .app .char-screen .model-status { display: none; }
-  /* a slim strip across the whole stage at the feet, so the words do not cover the character */
-  .app .char-screen .stage-foot { width: calc(100% + 80px); margin: 0 -40px; }
-  .app .char-screen .subtitle { width: 100%; max-width: none; padding: 3px 8px; line-height: 1.25; background: rgba(4, 9, 23, 0.6); }
-  .app .char-screen .subtitle-who { display: none; }
-  .app .char-screen .subtitle q { display: block; font-size: 11.5px; line-height: 1.25; }
-  .app .char-screen .stage-controls { flex-wrap: nowrap; padding: 4px; gap: 4px; }
-  .app .char-screen .view-modes { flex-wrap: nowrap; gap: 3px; }
-  .app .char-screen .view-modes button, .app .char-screen .voice-btn { min-height: 36px; padding: 2px 6px; font-size: 11px; line-height: 1.15; }
-  .app .char-screen .voice-btn small { display: none; }
-  .app .char-screen .tabs { margin-bottom: 6px; justify-content: space-between; }
-  .app .char-screen .tabs button { padding: 4px 3px; min-height: 38px; font-size: 11.5px; letter-spacing: -0.01em; }
-  .app .char-screen .desc, .app .char-screen .story p { font-size: 12.5px; line-height: 1.35; margin-bottom: 6px; }
-  .app .det-facts { grid-template-columns: 1fr 1fr; margin: 0; }
-  .app .det-facts > div { padding: 3px 7px; }
-  .app .det-facts dt { font-size: 9.5px; }
-  .app .det-facts dd { font-size: 12px; margin: 0; line-height: 1.25; }
-  .app .char-screen .skill { grid-template-columns: 38px minmax(0, 1fr); padding: 5px; gap: 7px; }
-  .app .char-screen .skill img { width: 36px; height: 36px; }
-  .app .char-screen .skill h4 { font-size: 13px; }
-  .app .char-screen .skill p { font-size: 12px; line-height: 1.3; }
-  .app .char-screen .recruit { margin: 0; padding: 8px 10px; font-size: 13px; }
-  .app .char-screen .details:not([data-now='Recruit']) .recruit, .app .char-screen .details[data-now='Recruit'] .tab-body { display: none; }
+  .app .char-screen { gap: 10px; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr) minmax(0, 1.14fr); }
+  .app .roster { gap: 5px; }
+  .app .char-grid { gap: 4px; }
+  .app .chc-name { font-size: 11.5px; left: 5px; bottom: 3px; }
+  .app .chc-status svg { display: none; }
+  .app .chc-status { font-size: 9.5px; padding: 0 3px; right: 2px; top: 2px; }
+  .app .det-head { padding-bottom: 4px; }
+  .app .det-head h2 { font-size: 25px; }
+  .app .det-head p { font-size: 12px; margin-top: 1px; }
+  .app .det-body { padding: 6px 0 4px; }
+  .app .bar-h { font-size: 12.5px; margin-bottom: 4px; padding-left: 7px; }
+  .app .skills { gap: 4px; margin-bottom: 6px; }
+  .app .skill { grid-template-columns: 38px minmax(0, 1fr); gap: 8px; }
+  .app .skill-gem { width: 38px; height: 38px; }
+  .app .skill-gem::before { inset: 6px; }
+  .app .skill-gem img { width: 28px; height: 28px; }
+  .app .skill h4 { font-size: 13px; margin: 0; }
+  .app .skill p, .app .story p { font-size: 11.5px; line-height: 1.3; }
+  .app .story p { margin: 0; }
+  .app .det-more { font-size: 12px; margin: -9px 0 -6px; }
+  .app .det-foot { padding-top: 5px; gap: 8px; }
+  .app .det-foot p { font-size: 11.5px; line-height: 1.25; }
+  .app .det-use { min-height: 40px; padding: 0 14px; font-size: 14px; }
+  .app .spoken { padding: 2px 16px; line-height: 1.25; }
+  .app .spoken q { font-size: 12.5px; }
 }
 
 /* The narrowest phones, held sideways */

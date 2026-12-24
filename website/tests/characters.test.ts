@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { CHARACTERS, characterById, neighbour } from '../src/characters/CharacterRegistry';
-import { VOICE_CATEGORIES } from '../src/characters/CharacterData';
 import {
   NEW_PLAYER, canRecruit, cardStatus, isOwned, matchesFilter, recruitWithRubies, walletActive, type PlayerCharacterState,
 } from '../src/characters/CharacterUnlockSystem';
+import { POWER_CUES } from '../src/characters/PowerFx';
 import { parseHash, toHash } from '../src/utils/router';
 
 const SPEC: Record<string, { title: string; tier: string; cost: number | null; skills: string[] }> = {
@@ -48,7 +48,6 @@ describe('character registry', () => {
   it('wraps prev / next', () => {
     expect(neighbour('aaron', -1).id).toBe('darius');
     expect(neighbour('darius', 1).id).toBe('aaron');
-    expect(VOICE_CATEGORIES).toHaveLength(14);
   });
 });
 
@@ -99,7 +98,7 @@ describe('characters route', () => {
   });
 });
 
-import { DIALOGUE, audioSrc, dialogueFor, PROFILE_KEYS } from '../src/characters/CharacterDialogue';
+import { DIALOGUE, audioSrc, dialogueFor, moveFor } from '../src/characters/CharacterDialogue';
 
 describe('3D models and dialogue', () => {
   it('every character has an available GLB model file', () => {
@@ -109,16 +108,22 @@ describe('3D models and dialogue', () => {
     }
   });
 
-  it('the five new characters have 15 voiced lines each, covering every voice category', () => {
-    for (const id of Object.keys(SPEC)) {
-      const lines = dialogueFor(id);
-      expect(lines, id).toHaveLength(15);
-      expect(new Set(lines.map((l) => l.key)).size).toBe(15);
-      for (const cat of VOICE_CATEGORIES) expect(lines.some((l) => l.category === cat), `${id} ${cat}`).toBe(true);
-      for (const l of lines) expect(existsSync(`public/${audioSrc(id, l.key)}`), audioSrc(id, l.key)).toBe(true);
-      for (const k of PROFILE_KEYS) expect(lines.some((l) => l.key === k), `${id} ${k}`).toBe(true);
-      expect(characterById(id)!.voice.status).toBe('generated');
+  it('all nine characters are voiced: who they are, their power, their story', () => {
+    expect(Object.keys(DIALOGUE)).toEqual(CHARACTERS.map((c) => c.id));
+    for (const c of CHARACTERS) {
+      const lines = dialogueFor(c.id);
+      expect(lines[0].key, c.id).toBe('intro');
+      expect(lines[0].text, c.id).toContain(c.name);
+      expect(new Set(lines.map((l) => l.key)).size).toBe(lines.length);
+      for (const k of ['ability_1', 'story', 'idle', 'select']) expect(lines.some((l) => l.key === k), `${c.id} ${k}`).toBe(true);
+      expect(lines.filter((l) => l.key.startsWith('ability')).length, c.id).toBe(c.abilities.length);
+      for (const l of lines) expect(existsSync(`public/${audioSrc(c.id, l.key)}`), audioSrc(c.id, l.key)).toBe(true);
+      expect(c.voice.status).toBe('generated');
     }
+  });
+
+  it('every line is short', () => {
+    for (const [id, lines] of Object.entries(DIALOGUE)) for (const l of lines) expect(l.text.split(' ').length, `${id}: ${l.text}`).toBeLessThanOrEqual(9);
   });
 
   it('ability lines name the character\'s own two skills (no invented abilities)', () => {
@@ -129,8 +134,19 @@ describe('3D models and dialogue', () => {
     }
   });
 
-  it('only the five recorded characters have dialogue', () => {
-    expect(Object.keys(DIALOGUE).sort()).toEqual(Object.keys(SPEC).sort());
-    for (const id of ['aaron', 'aerin', 'kael', 'nyra']) expect(characterById(id)!.voice.status).toBe('notWritten');
+  it('a hero shows their power when naming themselves or a skill', () => {
+    expect([moveFor('intro'), moveFor('ability_1'), moveFor('ability_2'), moveFor('story')]).toEqual(['power', 'power', 'power', 'talk']);
+  });
+
+  it('every hero has their own power effects, inside the time their move lasts', () => {
+    for (const c of CHARACTERS) {
+      const cues = POWER_CUES[c.id];
+      expect(cues.length, c.id).toBeGreaterThan(4);
+      for (const q of cues) {
+        expect(q.t[0]).toBeLessThan(q.t[1]);
+        expect(q.t[1], `${c.id} ${q.kind}`).toBeLessThanOrEqual(3.9);
+      }
+    }
+    expect(['shade', 'smoke'].every((k) => POWER_CUES.vexa.some((q) => q.kind === k))).toBe(true);
   });
 });

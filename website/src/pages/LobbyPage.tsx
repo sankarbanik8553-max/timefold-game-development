@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CHARACTERS, characterById } from '../characters/CharacterRegistry';
 import { isOwned, stateFromSave } from '../characters/CharacterUnlockSystem';
 import { modelUrl } from '../characters/modelUrl';
@@ -13,10 +13,10 @@ import { SystemButtons } from '../components/navigation/SystemButtons';
 import { REGIONS } from '../data/regions';
 import { bootReady, setBoot, STAGE } from '../services/boot/bootScreen';
 import { journey, useProfile } from '../services/profile/profile';
-import { LobbyCharacterPanel } from '../components/lobby/LobbyCharacterPanel';
+import { useHeroSpeech } from '../characters/useHeroSpeech';
+import { lobbyHero, setLobbyHero } from '../services/lobbyHero';
+import { SpokenLine } from '../components/characters/SpokenLine';
 import type { LobbyStage, Quality } from '../lobby/LobbyStage';
-
-const HERO_KEY = 'timefold:lobby-hero';
 
 /** Lobby graphics follow the game's own Graphics setting; Auto picks Medium on phones and Low on weak devices. */
 export function lobbyQuality(g: GraphicsSetting): Quality {
@@ -46,20 +46,20 @@ export function LobbyPage() {
   const { view, ready } = useGameSave();
   const state = useMemo(() => stateFromSave(view), [view]);
   const owned = useMemo(() => new Set(CHARACTERS.filter((c) => isOwned(c, state)).map((c) => c.id)), [state]);
-  const [heroId, setHeroId] = useState<string>(() => localStorage.getItem(HERO_KEY) ?? 'aaron');
+  const [heroId, setHeroId] = useState<string>(lobbyHero);
   const party = useMemo(() => CHARACTERS.filter((c) => owned.has(c.id)), [owned]);
   const hero = characterById(heroId) ?? CHARACTERS[0];
   const profile = useProfile();
   const avatar = (owned.has(profile.avatar) && characterById(profile.avatar)) || CHARACTERS[0];
   const j = journey(view);
-  const [panelId, setPanelId] = useState<string | null>(null);
   const [stageState, setStageState] = useState<StageState>('loading');
-  const [clips, setClips] = useState<Record<string, string[]>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<LobbyStage | null>(null);
-  const pickRef = useRef<(id: string) => void>(() => {});
+  const { said, speak } = useHeroSpeech(hero.id, useCallback(() => stageRef.current, []));
+  const speakRef = useRef(speak);
+  speakRef.current = speak; // tapping the hero makes them speak
 
   // A hero that is not (or no longer) in the party falls back to Aaron.
   useEffect(() => {
@@ -69,14 +69,8 @@ export function LobbyPage() {
   const bringForward = (id: string) => {
     play('tap');
     setHeroId(id);
-    try { localStorage.setItem(HERO_KEY, id); } catch { /* storage blocked */ }
+    setLobbyHero(id);
   };
-  // Tapping the character opens their details; the pictures on the right choose who stands here.
-  pickRef.current = (id: string) => {
-    play('panel');
-    setPanelId(id);
-  };
-
   // Build the 3D scene once the save is known (ownership decides who is lit and who is an echo).
   useEffect(() => {
     if (!ready || !hostRef.current) return;
@@ -92,9 +86,8 @@ export function LobbyPage() {
       const startHero = owned.has(heroId) ? heroId : 'aaron';
       try {
         stage = new LobbyStage(hostRef.current, lobbyQuality(view.settings.graphics), reduced, {
-          onPick: (id) => pickRef.current(id),
-          onModel: (id, ok, names) => {
-            if (ok) setClips((c) => ({ ...c, [id]: names }));
+          onPick: () => speakRef.current(),
+          onModel: (id) => {
             if (id === startHero) { setStageState('ready'); open(); }
           },
           onProgress: (share) => setBoot(STAGE.scene + (STAGE.model - STAGE.scene) * share, `Calling ${characterById(startHero)?.name ?? 'your hero'}`),
@@ -175,9 +168,11 @@ export function LobbyPage() {
         </div>
       )}
 
-      <button type="button" className="lb-hero" data-testid="hero-plate" onClick={() => pickRef.current(hero.id)} aria-label={`${hero.name}, ${hero.title} — show details`}>
+      <button type="button" className="lb-hero" data-testid="hero-plate" onClick={() => { play('panel'); navigate({ page: 'characters', id: hero.id }); }} aria-label={`${hero.name}, ${hero.title} — skills and story`}>
         <strong>{hero.name}</strong><small>{hero.title}</small>
       </button>
+
+      <SpokenLine said={said} name={hero.name} />
 
       <div className="lb-play">
         <button type="button" className="lb-next" data-testid="play-detail" aria-label={`${playVerb}: Level ${target.level}${targetLevel?.name ? `, ${targetLevel.name}` : ''} — see it on the map`}
@@ -194,18 +189,6 @@ export function LobbyPage() {
         <p className="lobby-msg frame" role="alert" data-testid="launch-msg">
           {message} <button type="button" onClick={() => setMessage(null)}>OK</button>
         </p>
-      )}
-
-      {panelId && characterById(panelId) && (
-        <LobbyCharacterPanel
-          c={characterById(panelId)!}
-          state={state}
-          isHero={panelId === hero.id}
-          clips={clips[panelId] ?? []}
-          onPlayClip={(name) => stageRef.current?.playClip(panelId, name)}
-          onMakeHero={() => bringForward(panelId)}
-          onClose={() => setPanelId(null)}
-        />
       )}
     </main>
   );

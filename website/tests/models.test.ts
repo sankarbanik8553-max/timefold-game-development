@@ -32,7 +32,7 @@ describe('character models', () => {
     it(`${id}: the whole face moves with the head, and every movement is there`, () => {
       const { json, read, bytes } = open(`public/models/characters/${id}.glb`);
       const clips = json.animations.map((a: { name: string }) => a.name);
-      expect(clips).toEqual(expect.arrayContaining(['idle', 'walk', 'run', 'jump', 'talk']));
+      expect(clips).toEqual(expect.arrayContaining(['idle', 'walk', 'run', 'jump', 'talk', 'power']));
       expect(bytes).toBeLessThan(2_400_000);
 
       const at = json.meshes[0].primitives[0].attributes;

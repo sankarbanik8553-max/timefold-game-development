@@ -304,3 +304,10 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
 - Pale crack lines on the clothes came from texture seams after simplifying; the detail is now baked onto a new texture layout with extra room for the face.
 - Running: new clip with a long stride and driving arms, played at its true ground speed; walk and run change over in step; the body leans into a start and back into a stop, and turns further toward where it runs. The jump is a leap with an arms-out landing (the old clip ran in mid-air).
 - The heroes get a little of their own colour as fill light, because the forest is lit from behind.
+
+## 2026-12-24: Stances, signature moves and power effects (user request)
+- Every hero stands in their own way instead of sharing one of two idle clips (Aerin, Nyra, Vexa and Lyra with the feet close, weight on one hip and graceful hands), and has a signature move that shows their power.
+- In play the move runs from the waist up when a power is used (Time Shift, Echo Sight, vines, slowed time, generators), cut to about a second and a half, so the hero can keep running. Standing still for 11 seconds, they try it out quietly.
+- The effects (`src/characters/PowerFx.ts`) are the lobby's, byte for byte; a unit test compares the two files. In play they have no light of their own and fewer sparks, to stay light on phones; reduced motion turns them off.
+- On a see-through canvas ordinary added light turned into dark specks over the painted background. The effects now leave the canvas's transparency alone.
+- The dark hero needs the opposite of light: smoke and a shade behind her take light away, with purple only at the edges.

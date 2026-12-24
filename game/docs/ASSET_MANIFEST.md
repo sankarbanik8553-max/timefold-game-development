@@ -90,6 +90,7 @@ three (MIT), @dimforge/rapier3d-compat (Apache-2.0), vite/vitest/typescript (MIT
 | `public/models/characters/{aaron,aerin,kael,nyra}.glb` (all nine in `website/public/models/characters/`) | reference picture (Nano Banana Pro, through ElevenLabs) → Meshy image-to-3D → auto-rig → shared movement clips → `scripts/characters/` | about 26,000 triangles (11,000 the head), textures 2048 px colour and 1024 px normal and roughness (WebP), 1.7–2.2 MB each; clips idle, walk, run, jump, talk |
 | `branding/characters/*.jpg` | Nano Banana Pro | the nine full-body reference pictures; the profile portraits are cut from them |
 
+Each has its own standing pose and a signature move (`idle`, `power`), written by hand in `scripts/characters/poses.mjs` at no credit cost.
 Meshy credits: **327** (nine models 270, nine rigs 45, four movement clips 12). How they are finished: `scripts/characters/README.md`.
 
 | Character | Model task | Rig task |

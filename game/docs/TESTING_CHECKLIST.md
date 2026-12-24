@@ -4,7 +4,19 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-24, new character models, posture and running (all executed here)
+## Latest full run — 2026-12-24, stances, signature moves and power effects (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 433 / 433. New: every hero has a signature move, its cut fits, and the effects file matches the website's |
+| smoke 42 · skills 37 · combat 30 · touch 27 · campaign 27 · loading 25 · canyons 24 · advanced 22 · guardian 16 · screens 16 · pastself 15 · sculpted 15 (3 new) | ✅ all passed |
+| trials 27 | ✅ alone |
+| combat2 14 | ✅ 14/14 alone. Beside another suite one check had failed (the last Thorn Crawler was not cleared in time) |
+| Website | ✅ 72 / 72 unit, 147 / 147 end-to-end |
+| Android app | ✅ built, signature verified (debug) |
+| Real Android phone, listening to the new voices | ❌ not done |
+
+## Earlier full run — 2026-12-24, new character models, posture and running (all executed here)
 
 | Check | Result |
 |---|---|

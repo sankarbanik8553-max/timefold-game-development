@@ -1,17 +1,17 @@
 /**
  * Real-time 3D showcase for one character GLB (three.js). Loaded lazily by CharacterViewer so the map
- * pages never download three.js. Owns its renderer, camera, lights, plinth and animation mixer, and frees
+ * pages never download three.js. Owns its renderer, camera, lights and animation mixer, and frees
  * every GPU resource on dispose / model change.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PowerFx } from './PowerFx';
 
-export type ViewMode = 'default' | 'closeup' | 'turntable';
+export type ViewMode = 'default' | 'closeup';
 
 interface Framing { target: THREE.Vector3; dist: number; height: number }
 const FRAMING: Record<ViewMode, Framing> = {
-  default: { target: new THREE.Vector3(0, 0.78, 0), dist: 4.6, height: 1.0 },
-  turntable: { target: new THREE.Vector3(0, 0.78, 0), dist: 4.6, height: 1.0 },
+  default: { target: new THREE.Vector3(0, 1.02, 0), dist: 4.6, height: 1.25 },
   closeup: { target: new THREE.Vector3(0, 1.5, 0), dist: 1.15, height: 1.58 },
 };
 
@@ -26,19 +26,22 @@ export class ModelStage {
   private mixer: THREE.AnimationMixer | null = null;
   private idle: THREE.AnimationAction | null = null;
   private talkAction: THREE.AnimationAction | null = null;
+  private powerAction: THREE.AnimationAction | null = null;
+  private current: THREE.AnimationAction | null = null;
+  private fx: PowerFx;
   private rim: THREE.PointLight;
-  private ring: THREE.Mesh;
   private mode: ViewMode = 'default';
   private yaw = 0;
   private yawVel = 0;
   private dragX: number | null = null;
+  private downAt: { x: number; y: number; t: number } | null = null;
   private loadToken = 0;
   private camPos = new THREE.Vector3();
   private camTarget = new THREE.Vector3();
   private resizeObs: ResizeObserver;
   private disposed = false;
 
-  constructor(private host: HTMLElement, private reducedMotion: boolean) {
+  constructor(private host: HTMLElement, private reducedMotion: boolean, private onTap: () => void = () => {}) {
     // Throws when WebGL is unavailable; the caller keeps the portrait in that case.
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -54,34 +57,26 @@ export class ModelStage {
 
     this.scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x1a1408, 1.1));
     const key = new THREE.DirectionalLight(0xfff1d6, 2.4);
-    key.position.set(1.7, 2.9, 3.6);
+    key.position.set(-2.2, 3.6, 3.4); // from the left, so the shadow falls long to the right
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.left = -1.5; key.shadow.camera.right = 1.5; key.shadow.camera.top = 2.2; key.shadow.camera.bottom = -0.5;
+    key.shadow.camera.left = -2.5; key.shadow.camera.right = 2.5; key.shadow.camera.top = 2.6; key.shadow.camera.bottom = -2;
     key.shadow.bias = -0.0005;
     this.scene.add(key);
     const fill = new THREE.DirectionalLight(0xd6e0ff, 1.7); // soft light on the shaded side of the face
-    fill.position.set(-2, 1.7, 3.2);
+    fill.position.set(2, 1.7, 3.2);
     this.scene.add(fill);
     this.rim = new THREE.PointLight(0xffffff, 6, 8, 1.6);
     this.rim.position.set(0, 2.1, -1.6);
     this.scene.add(this.rim);
 
-    const plinth = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.72, 0.8, 0.12, 64),
-      new THREE.MeshStandardMaterial({ color: 0x141a2e, metalness: 0.6, roughness: 0.45 }),
-    );
-    plinth.position.y = -0.06;
-    plinth.receiveShadow = true;
-    this.scene.add(plinth);
-    this.ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.76, 0.012, 8, 96),
-      new THREE.MeshBasicMaterial({ color: 0xe2bd62 }),
-    );
-    this.ring.rotation.x = Math.PI / 2;
-    this.ring.position.y = 0.001;
-    this.scene.add(this.ring);
+    // no pedestal: the hero stands on the ground of the scene, and only the shadow is drawn
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.ShadowMaterial({ color: 0x05060f, opacity: 0.55 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
     this.scene.add(this.pivot);
+    this.fx = new PowerFx(this.pivot);
 
     const f = FRAMING.default;
     this.camTarget.copy(f.target);
@@ -90,6 +85,7 @@ export class ModelStage {
     cv.addEventListener('pointerdown', this.onDown);
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
+    window.addEventListener('pointercancel', this.onUp);
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(host);
     this.resize();
@@ -97,7 +93,7 @@ export class ModelStage {
   }
 
   /** Loads a GLB, replacing the current model. Resolves with the clip names; rejects on a load error. */
-  async load(url: string, accent: string): Promise<string[]> {
+  async load(id: string, url: string, accent: string): Promise<string[]> {
     const token = ++this.loadToken;
     const gltf = await this.loader.loadAsync(url);
     if (token !== this.loadToken || this.disposed) { disposeObject(gltf.scene); throw new DOMException('superseded', 'AbortError'); }
@@ -109,10 +105,10 @@ export class ModelStage {
     });
     this.pivot.add(root);
     this.model = root;
+    this.fx.bind(id, accent, root);
     this.yaw = 0; this.yawVel = 0;
     const accentColor = new THREE.Color(accent);
     this.rim.color.copy(accentColor);
-    (this.ring.material as THREE.MeshBasicMaterial).color.copy(accentColor).lerp(new THREE.Color(0xe2bd62), 0.35);
 
     this.mixer = new THREE.AnimationMixer(root);
     const clip = (n: string) => gltf.animations.find((a) => a.name.toLowerCase() === n);
@@ -120,20 +116,36 @@ export class ModelStage {
     const talk = clip('talk');
     this.idle = idle ? this.mixer.clipAction(idle) : null;
     this.talkAction = talk ? this.mixer.clipAction(talk) : null;
+    const power = clip('power');
+    this.powerAction = power ? this.mixer.clipAction(power) : null;
+    this.mixer.addEventListener('finished', () => this.fadeTo(this.idle));
     this.idle?.play();
+    this.current = this.idle;
     return gltf.animations.map((a) => a.name);
   }
 
-  get canTalk() { return this.talkAction !== null; }
+  /** What the hero does while saying a line: their signature move with its effects, or a talking gesture. */
+  perform(move: 'power' | 'talk'): void {
+    const to = move === 'power' ? this.powerAction : this.talkAction;
+    if (!to) return;
+    to.reset();
+    to.setLoop(move === 'power' ? THREE.LoopOnce : THREE.LoopRepeat, move === 'power' ? 1 : Infinity);
+    to.clampWhenFinished = true;
+    this.fadeTo(to);
+    this.fx.stop();
+    if (move === 'power' && !this.reducedMotion) this.fx.play();
+  }
 
-  /** Cross-fades between idle and the talk gesture clip (only models with a talk clip). */
-  talk(on: boolean): void {
-    if (!this.idle || !this.talkAction) return;
-    const from = on ? this.idle : this.talkAction;
-    const to = on ? this.talkAction : this.idle;
-    if (to.isRunning() && to.getEffectiveWeight() > 0.99) return;
-    to.reset().setEffectiveWeight(1).play();
-    from.crossFadeTo(to, 0.35, false);
+  /** The line is over: a gesture stops, a signature move is allowed to finish. */
+  rest(): void { if (this.current === this.talkAction) this.fadeTo(this.idle); }
+
+  private fadeTo(to: THREE.AnimationAction | null): void {
+    const from = this.current;
+    if (!to || from === to) return;
+    to.enabled = true;
+    to.setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+    from?.crossFadeTo(to, 0.3, false);
+    this.current = to;
   }
 
   setMode(mode: ViewMode): void {
@@ -143,10 +155,12 @@ export class ModelStage {
 
   dispose(): void {
     this.disposed = true;
+    this.fx.dispose();
     this.renderer.setAnimationLoop(null);
     this.resizeObs.disconnect();
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
+    window.removeEventListener('pointercancel', this.onUp);
     this.clearModel();
     disposeObject(this.scene);
     this.renderer.dispose();
@@ -156,7 +170,8 @@ export class ModelStage {
   private clearModel(): void {
     this.mixer?.stopAllAction();
     if (this.model) { this.mixer?.uncacheRoot(this.model); this.pivot.remove(this.model); disposeObject(this.model); }
-    this.model = null; this.mixer = null; this.idle = null; this.talkAction = null;
+    this.model = null; this.mixer = null; this.idle = null; this.talkAction = null; this.powerAction = null; this.current = null;
+    this.fx.stop();
   }
 
   private snapCamera(): void {
@@ -170,11 +185,11 @@ export class ModelStage {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Narrow stages: pull back so the whole figure stays in frame.
-    this.camera.fov = w / h < 0.8 ? 38 : 30;
+    this.camera.fov = w / h < 0.7 ? 38 : 30;
     this.camera.updateProjectionMatrix();
   }
 
-  private onDown = (e: PointerEvent) => { this.dragX = e.clientX; this.yawVel = 0; };
+  private onDown = (e: PointerEvent) => { this.dragX = e.clientX; this.yawVel = 0; this.downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; };
   private onMove = (e: PointerEvent) => {
     if (this.dragX === null) return;
     const dx = e.clientX - this.dragX;
@@ -182,15 +197,21 @@ export class ModelStage {
     this.yaw += dx * 0.012;
     this.yawVel = dx * 0.012;
   };
-  private onUp = () => { this.dragX = null; };
+  private onUp = (e: PointerEvent) => {
+    const d = this.downAt;
+    this.dragX = null;
+    this.downAt = null;
+    // a tap anywhere on the hero's stage; a longer or moving press only turns them
+    if (d && e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && performance.now() - d.t < 500) this.onTap();
+  };
 
   private tick = () => {
     if (document.hidden) return;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.mixer?.update(dt);
+    this.fx.update(dt);
     if (this.dragX === null) {
-      if (this.mode === 'turntable') this.yaw += dt * 0.6;
-      else { this.yaw += this.yawVel; this.yawVel *= 0.9; }
+      this.yaw += this.yawVel; this.yawVel *= 0.9;
     }
     this.pivot.rotation.y = this.yaw;
     const f = FRAMING[this.mode];

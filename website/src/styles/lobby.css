@@ -73,20 +73,8 @@
 .lobby-msg { position: absolute; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 12px 16px; width: max-content; max-width: min(92vw, 520px); font-size: 14px; }
 .lobby-msg button { margin-left: 8px; padding: 4px 12px; border-radius: 8px; background: transparent; border: 1px solid var(--gold-soft); color: var(--gold); }
 
-/* character information panel */
-.lobby-panel {
-  position: absolute; z-index: 25; top: 10px; right: calc(10px + env(safe-area-inset-right)); bottom: 10px; width: min(440px, calc(100vw - 20px));
-  display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain;
-}
-.lobby-panel .details { flex: none; }
-.lp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(5, 10, 28, 0.92); border: 1px solid var(--gold-dim); }
-.lp-status { font-size: 12.5px; color: var(--text-3); margin-right: auto; }
-.lp-status.owned { color: var(--green); }
-.lp-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border-radius: 10px; background: rgba(226, 189, 98, 0.12); border: 1px solid var(--gold-soft); color: var(--text); font-size: 13.5px; }
-.lp-close { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: transparent; border: 1px solid var(--gold-soft); color: var(--gold); font-size: 18px; }
-.anim-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.anim-list p { flex-basis: 100%; margin: 4px 0 0; }
-.anim-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; background: rgba(70, 227, 255, 0.08); border: 1px solid var(--cyan-soft); color: var(--text); }
+/* the hero speaks above their name */
+.lobby .spoken { z-index: 8; bottom: calc(62px + env(safe-area-inset-bottom)); max-width: min(560px, 46vw); }
 
 /* ---------- phones held sideways: short screens ---------- */
 @media (max-height: 520px) and (orientation: landscape) {
@@ -103,6 +91,7 @@
   .la-play { min-height: 48px; font-size: 21px; }
   .lb-hero { bottom: calc(2px + env(safe-area-inset-bottom)); }
   .lb-hero strong { font-size: 16px; }
+  .lobby .spoken { bottom: calc(44px + env(safe-area-inset-bottom)); }
 }
 /* ---------- phones held upright ---------- */
 @media (max-width: 760px) and (orientation: portrait) {
@@ -113,7 +102,7 @@
   .lb-sys .brand-logo { display: none; }
   .lb-play { left: 10px; width: auto; }
   .lb-hero { bottom: calc(136px + env(safe-area-inset-bottom)); }
-  .lobby-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 78dvh; }
+  .lobby .spoken { bottom: calc(186px + env(safe-area-inset-bottom)); max-width: 94vw; }
 }
 @media (prefers-reduced-motion: reduce) {
   .la-play, .lb-menu button { transition: none; }
@@ -139,6 +128,7 @@
 .pf-name label { font-size: 13px; color: var(--text-2); }
 .pf-name div { display: flex; gap: 6px; margin-top: 4px; }
 .pf-name input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(185, 196, 230, 0.4); background: rgba(3, 8, 24, 0.7); color: #fff; font: inherit; }
+.lp-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border-radius: 10px; background: rgba(226, 189, 98, 0.12); border: 1px solid var(--gold-soft); color: var(--text); font-size: 13.5px; }
 .pf-name .lp-btn { min-height: 40px; }
 .pf-name .lp-btn:disabled { opacity: 0.45; cursor: default; }
 .pf-card .set-status { margin: 6px 0 0; }

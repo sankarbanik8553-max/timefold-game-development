@@ -17,22 +17,17 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
+/** Left side: which heroes to list, and their portraits. */
 export function CharacterRoster({ characters, state, filter, onFilter, selected, onSelect }: Props) {
   const shown = characters.filter((c) => matchesFilter(c, filter, state));
   return (
-    <section className="panel frame roster" aria-label="Character roster">
-      <h3><img className="h-icon" src="ui/icons/regions.png" alt="" width={34} height={34} />Characters ({characters.length})</h3>
-      <div className="filters" role="group" aria-label="Filter characters">
-        {FILTERS.map((f) => (
-          <button key={f.id} type="button" className={`filter${filter === f.id ? ' active' : ''}`} aria-pressed={filter === f.id}
-            data-filter={f.id} onClick={() => onFilter(f.id)}>{f.label}</button>
-        ))}
+    <section className="roster" aria-label="Character roster">
+      <select className="roster-filter" value={filter} aria-label="Show characters" data-testid="roster-filter" onChange={(e) => onFilter(e.target.value as RosterFilter)}>
+        {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+      </select>
+      <div className="char-grid" data-testid="char-grid">
+        {shown.map((c) => <CharacterCard key={c.id} c={c} state={state} selected={c.id === selected} onSelect={() => onSelect(c.id)} />)}
       </div>
-      {shown.length ? (
-        <div className="char-grid" data-testid="char-grid">
-          {shown.map((c) => <CharacterCard key={c.id} c={c} state={state} selected={c.id === selected} onSelect={() => onSelect(c.id)} />)}
-        </div>
-      ) : <p className="muted empty">No characters match this filter yet.</p>}
     </section>
   );
 }

@@ -11,8 +11,15 @@
 ## Every page on one screen (2026-12-23, user request)
 ✅ Held sideways and on computers, the map, chapters, characters, missions, profile and settings pages are exactly as tall as the screen: no page scrolling (checked at 800×360, 667×375, 1366×768 and 1920×1080). Upright phones keep stacked, scrolling pages.
 - A slim bar holds the logo, page name, map button, full screen, sound and a close button. `src/styles/fit.css` has all the rules.
-- On phones Settings has tabs, a level's facts are split into Mission and Details, and Recruit is a tab on the character page.
-- Long texts (a character's story, voice lines) scroll inside their own panel. The far-out phone map hides levels that are not built; zoom in or tap a region to see them.
+- On phones Settings has tabs, and a level's facts are split into Mission and Details.
+- A character's full story scrolls inside its own panel. The far-out phone map hides levels that are not built; zoom in or tap a region to see them.
+
+## Heroes that act and speak (2026-12-24, user request)
+✅ The Characters page is laid out like a hero-shooter's: nine portraits on the left, the hero in the open scene, name, skills and story on the right, one button below. No tabs, voice buttons or view buttons.
+- Tapping the hero, there or in the lobby, plays their next line (short, voiced, all nine heroes).
+- Each hero has their own standing pose and a signature move that shows their power, with effects: Vexa's darkness, Orion's lightning, Solaris's rays, Aerin's vines, Kael's stopped clock and so on (`src/characters/PowerFx.ts`). Left alone in the lobby, the hero shows it now and then.
+- "Show in lobby" puts a hero the player owns into the lobby.
+- With reduced motion the moves play without effects.
 
 ## Missions page (2026-12-23)
 ✅ `#/missions`, first in the lobby menu: rank, stars and best time per level, and a button to play each open level from its start.
@@ -28,10 +35,10 @@ ElevenLabs art and sound, code animations respecting reduced motion, tests and d
 | # | Scope | Status |
 |---|---|---|
 | 1 | Characters page, nine records, roster/filters, showcase, tabs, recruitment box | ✅ Done |
-| 2 | Reusable 3D viewer (GLB) + Meshy doc | ✅ Done — three.js viewer, drag to rotate, Full body / Close-up / Turntable, portrait fallback |
+| 2 | Reusable 3D viewer (GLB) + Meshy doc | ✅ Done — three.js viewer, drag to rotate, Full body / Close-up / Turntable, portrait fallback. Since 2026-12-24: tap to speak, no view buttons |
 | 3 | Meshy models for Solaris, Vexa, Orion, Lyra, Darius | ✅ Done — replaced on 2026-12-23 together with the original four: idle, walk, run, jump, talk (327 Meshy credits for all nine) |
-| 4 | Dialogue scripts + ElevenLabs voice guide | ✅ Done — 15 lines each for the five new characters |
-| 5 | Voice audio | ✅ Done for the five new characters (75 clips, 2,351.5 ElevenLabs credits); Aaron, Aerin, Kael, Nyra not recorded |
+| 4 | Dialogue scripts + ElevenLabs voice guide | ✅ Done — short lines for all nine (rewritten 2026-12-24) |
+| 5 | Voice audio | ✅ Done for all nine (51 clips, 1,149 ElevenLabs credits) |
 | 6 | Ruby wallet, recruitment, ownership, saving | Ownership from the game save ✅; Ruby wallet not started |
 | 7 | Animations, polish, mobile, testing | Not started |
 
@@ -76,8 +83,8 @@ touch, and play pauses; turning back to landscape shows the Pause menu with Resu
 
 ## Known issues / limits
 - The lobby's choice of centre character is display only; the game picks its own starting character.
-- The talk animation is a body and hand gesture; there is no lip sync. Aaron, Aerin, Kael and Nyra have no recorded voice.
-- Ability animations do not exist yet; the Animations tab plays the model's idle/walk/run/jump/talk clips.
+- The talk animation is a body and hand gesture; there is no lip sync. Fingers, hair and cloth do not move on their own.
+- The five new heroes are not playable yet: their moves are shown in the lobby and on the Characters page only.
 - The prompt said Levels 1–4 are built; the game actually has Levels 1–8, so 1–8 are playable.
 - Rubies and Ruby purchases are not implemented (locked until Level 12; no real-money purchases).
 - Progress lives in this browser only and does not sync between devices. There is no account system.

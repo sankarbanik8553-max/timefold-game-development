@@ -52,7 +52,7 @@ The in-game models keep the original box style: box heads with square eyes, box 
 the user's request; the painted portraits are used only in the HUD and Character Select.
 
 ## Character styles
-- **Sculpted** (default, every launch): rigged, textured Meshy models built from realistic full-body reference pictures (`branding/characters/`), with idle/walk/run/jump/talk animation.
+- **Sculpted** (default, every launch): rigged, textured Meshy models built from realistic full-body reference pictures (`branding/characters/`), with walk/run/jump/talk animation, a standing pose of their own and a signature move shown when they use their power.
 - **Classic box** (Settings → Characters): the procedural box models. The choice lasts for the current
   browser/app session only (sessionStorage); every new launch shows the sculpted characters first again.
   Saves from before this change (save v1) are moved to Sculpted.

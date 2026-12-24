@@ -4,6 +4,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { CharacterId } from '../config/characters';
 import type { SwingPose } from './WeaponModel';
 import { takePreloaded } from '../core/preload';
+import { PowerFx } from './PowerFx';
 
 /** Where a character's GLB is served from (the single place this path is built). */
 export function modelUrl(id: CharacterId): string {
@@ -15,7 +16,8 @@ export function modelUrl(id: CharacterId): string {
  * → auto-rig + clips, finished by `scripts/characters/`: the whole face is welded to
  * the head bone and every clip keeps the head level). One GLB per character in
  * `public/models/characters/<id>.glb`, ~26k triangles (11k of them the head), WebP PBR
- * textures, clips `idle`, `walk`, `run`, `jump`, `talk` (root motion already removed).
+ * textures, clips `idle` (the hero's own stance), `walk`, `run`, `jump`, `talk`, `power` (their
+ * signature move; `cast` plays it over whatever the legs are doing). Root motion already removed.
  *
  * Exported in metres, Y-up, feet at y = 0, facing +Z.
  */
@@ -57,6 +59,19 @@ function fillLight(mat: THREE.MeshStandardMaterial): void {
 const WALK_SPEED = 1.5;
 const RUN_SPEED = 5.4;
 
+/** The part of the signature move shown when a power is used in play: seconds into the clip, and how fast. */
+export const CAST: Record<CharacterId, { from: number; to: number; rate: number }> = {
+  aaron: { from: 0.55, to: 2.5, rate: 1.7 },
+  aerin: { from: 0.5, to: 3.1, rate: 1.7 },
+  kael: { from: 0.7, to: 2.9, rate: 1.6 },
+  nyra: { from: 0.4, to: 2.6, rate: 1.7 },
+};
+const ABOVE_THE_WAIST = /^(Spine|neck|Head|Left(Shoulder|Arm|ForeArm|Hand)|Right(Shoulder|Arm|ForeArm|Hand))/i;
+/** Heavy enough to win over the legs' clip on the bones both move. */
+const CAST_WEIGHT = 9;
+/** Standing still this long, the hero tries out their power, quietly. */
+const RESTLESS = 11;
+
 export class SculptedModel {
   readonly root = new THREE.Group();
   /** Bone the wrist gem / Time Core is attached to. */
@@ -68,8 +83,12 @@ export class SculptedModel {
   private readonly model: THREE.Object3D;
   /** Speed a moment ago; the gap to the speed now is how hard the hero is pushing off or braking. */
   private trailing = 0;
+  private power: THREE.AnimationAction | null = null;
+  private castT = -1;
+  private still = 0;
+  private fx: PowerFx | null = null;
 
-  private constructor(gltf: GLTF) {
+  private constructor(gltf: GLTF, private readonly id: CharacterId) {
     const model = cloneSkinned(gltf.scene);
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
@@ -87,6 +106,11 @@ export class SculptedModel {
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) {
+      if (clip.name === 'power') {
+        const upper = new THREE.AnimationClip('cast', clip.duration, clip.tracks.filter((t) => ABOVE_THE_WAIST.test(t.name)));
+        this.power = this.mixer.clipAction(upper);
+        continue;
+      }
       const name = clip.name as SculptClip;
       const a = this.mixer.clipAction(clip);
       if (name === 'jump') a.setLoop(THREE.LoopOnce, 1).clampWhenFinished = true;
@@ -101,7 +125,7 @@ export class SculptedModel {
   }
 
   static async create(id: CharacterId): Promise<SculptedModel> {
-    return new SculptedModel(await load(id));
+    return new SculptedModel(await load(id), id);
   }
 
   private play(name: SculptClip, fade: number): void {
@@ -119,6 +143,35 @@ export class SculptedModel {
     this.current = name;
   }
 
+  /** Use the hero's power: the signature move from the waist up, with its effects in `color` (none: the move alone). */
+  cast(color?: number): void {
+    if (!this.power) return;
+    const c = CAST[this.id];
+    this.castT = c.from;
+    this.still = 0;
+    this.power.reset().setLoop(THREE.LoopOnce, 1).setEffectiveWeight(0).play();
+    this.power.clampWhenFinished = true;
+    this.power.timeScale = 0; // stepped below, so it always starts and stops where it should
+    this.fx?.stop();
+    if (color === undefined) return;
+    this.fx ??= new PowerFx(this.root, 0.6, false);
+    this.fx.bind(this.id, `#${color.toString(16).padStart(6, '0')}`, this.model);
+    this.fx.play(c.from, c.rate);
+  }
+
+  /** The signature move is being shown. */
+  get casting(): boolean { return this.castT >= 0; }
+
+  private stepCast(dt: number): void {
+    if (!this.power || this.castT < 0) return;
+    const c = CAST[this.id];
+    this.castT += dt * c.rate;
+    const shown = Math.min((this.castT - c.from) / 0.25, (c.to - this.castT) / 0.45, 1);
+    if (shown <= 0) { this.castT = -1; this.power.stop(); return; }
+    this.power.time = this.castT;
+    this.power.setEffectiveWeight(CAST_WEIGHT * shown ** 3);
+  }
+
   update(dt: number, speed: number, grounded: boolean): void {
     if (!grounded) this.play('jump', 0.12);
     else if (speed < 0.35) this.play('idle', 0.25);
@@ -132,7 +185,11 @@ export class SculptedModel {
     this.trailing += (speed - this.trailing) * Math.min(1, dt * 5);
     const lean = grounded ? THREE.MathUtils.clamp((speed - this.trailing) * 0.045, -0.12, 0.2) : 0;
     this.model.rotation.x += (lean - this.model.rotation.x) * Math.min(1, dt * 12);
+    this.still = grounded && speed < 0.1 && !this.casting ? this.still + dt : 0;
+    if (this.still > RESTLESS) this.cast();
+    this.stepCast(dt);
     this.mixer.update(dt);
+    this.fx?.update(dt);
   }
 
   bone(name: string): THREE.Object3D | null {
@@ -146,6 +203,7 @@ export class SculptedModel {
    */
   poseSwing(p: SwingPose, forward: THREE.Vector3): void {
     if (p.weight <= 0) return;
+    this.still = 0;
     this.root.updateWorldMatrix(true, true);
     const chest = this.bones.get('Spine02') ?? this.bones.get('Spine01');
     if (chest) this.turn(chest, UP, p.twist * p.weight);
@@ -191,6 +249,7 @@ export class SculptedModel {
   }
 
   dispose(): void {
+    this.fx?.dispose();
     this.mixer.stopAllAction();
     this.root.removeFromParent();
   }

@@ -113,6 +113,18 @@ try {
   check('Sculpted Aaron jumps', pj.y > p0.y + 0.5, `y=${pj.y.toFixed(2)}`);
   await sleep(1200);
 
+  // Using a power: the signature move, over the run, then back to normal
+  await page.keyboard.press('KeyT');
+  const until = (want) => page.waitForFunction((w) => window.__timefold.casting() === w, want, { timeout: 8000 }).then(() => true, () => false);
+  check('Aaron performs his signature move when he shifts time', await until(true));
+  await sleep(450);
+  await shot('sculpted-05-cast');
+  const c0 = await pos();
+  const ran = await holdUntil('KeyD', (p) => p.x > c0.x + 1);
+  check('He can still move while doing it', ran);
+  check('The move ends by itself', await until(false));
+  await page.keyboard.press('KeyT').then(() => until(true)).then(() => until(false)); // back to the time he started in
+
   // Recruit Aerin and switch to her at the grove waystone
   await holdUntil(((await pos()).x < 6.5) ? 'KeyD' : 'KeyA', (p) => Math.abs(p.x - 6.5) < 0.6);
   await sleep(400);

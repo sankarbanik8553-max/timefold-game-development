@@ -1,5 +1,7 @@
 # Character selection — design (Characters section)
 
+> **Superseded on 2026-12-24.** The page was rebuilt without tabs, voice buttons and view buttons; see `DEVELOPMENT_STATUS.md`, "Heroes that act and speak". This is the first design, kept for reference.
+
 Route: `#/characters` (defaults to Aaron) and `#/characters/<id>`. An unknown id falls back to Aaron.
 Status: **Milestone 1 of 7 done** — interface and data for all nine characters. No 3D, voice or saving yet.
 

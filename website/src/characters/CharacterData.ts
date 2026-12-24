@@ -52,14 +52,5 @@ export interface CharacterRecord {
   devStatus: 'inGame' | 'designed';
 }
 
-/** Dialogue categories each character will get (scripts: Milestone 4, audio: Milestone 5). */
-export const VOICE_CATEGORIES = [
-  'First introduction', 'Character selection', 'Character confirmation', 'Character rejection',
-  'Level start', 'Puzzle discovery', 'Puzzle completion', 'Hidden treasure discovery', 'Ruby discovery',
-  'Ability activation', 'Character switching', 'Story events', 'Idle remarks', 'Level completion',
-] as const;
-
-export type VoiceCategory = (typeof VOICE_CATEGORIES)[number];
-
 /** Rubies: introduced in Level 12 (Echo Caverns). */
 export const RUBY_INTRO_LEVEL = 12;

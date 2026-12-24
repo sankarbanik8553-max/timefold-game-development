@@ -56,7 +56,7 @@ export const BLOCK_TEXT: Record<RecruitBlock, string> = {
   unknown: 'This character is not in the roster.',
   owned: 'Already in your party.',
   notForSale: 'Joins through the story, not with Rubies.',
-  walletInactive: `Rubies are found from Level ${RUBY_INTRO_LEVEL} (Echo Caverns). Recruitment opens there.`,
+  walletInactive: `Rubies are found from Level ${RUBY_INTRO_LEVEL}.`,
   insufficient: 'Not enough Rubies yet.',
 };
 

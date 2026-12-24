@@ -413,6 +413,14 @@ export class CharacterModel {
     this.swingTime = SWING_SHOWN * slow;
   }
 
+  /** Use the hero's power: their signature move and its effects (`effects` off: the move alone). The box model has no such move. */
+  cast(effects = true): void {
+    if (this.sculpt && !this.body.visible) this.sculpt.cast(effects ? LOOKS[this.id].gem : undefined);
+  }
+
+  /** The signature move is being shown. */
+  get casting(): boolean { return !!this.sculpt?.casting; }
+
   /** Hang the weapon on the hands of whichever body is shown. */
   private attachWeapon(): void {
     if (!this.weapon) return;

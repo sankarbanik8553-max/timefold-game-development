@@ -99,6 +99,8 @@ export interface DebugHandle {
   quality: () => GraphicsQuality;
   /** Testing/screenshot helper: move Aaron (no gameplay effect beyond position). */
   teleport: (x: number, y: number) => void;
+  /** Whether the hero is showing their signature move, for E2E tests. */
+  casting: () => boolean;
   /** Echo Sight state for E2E tests. */
   echo: () => { phase: string; strength: number; uses: number };
   /** Mechanism state for E2E tests. */
@@ -770,6 +772,11 @@ export class Game {
     }
   }
 
+  /** The hero acts out the power they just used. */
+  private showPower(): void {
+    this.player.model.cast(!this.save.data.settings.reduceMotion);
+  }
+
   /** Aerin and Nyra act on the mechanism in front of them (the same as E). */
   private tryTargeted(kind: InteractableDef['kind'], none: string): void {
     if (this.instantCd > 0) return;
@@ -781,6 +788,7 @@ export class Game {
       return;
     }
     this.instantCd = INSTANT_COOLDOWN;
+    this.showPower();
     this.useInteractable(near);
   }
 
@@ -793,6 +801,7 @@ export class Game {
     }
     this.audio.play(this.field.active ? 'fieldOn' : 'fieldOff');
     if (this.field.active) {
+      this.showPower();
       const p = this.player.position;
       this.abilityFx.burst(p.x, p.y, KAEL_COLOR, 36, 4, 0.12, 0.9);
     }
@@ -817,6 +826,7 @@ export class Game {
       return;
     }
     if (this.echo.active) {
+      this.showPower();
       this.audio.play('echoOn');
       const sp = this.worldToScreen(this.player.renderPosition);
       this.echoFx.open(sp.x, sp.y);
@@ -1094,6 +1104,7 @@ export class Game {
       if (res.reason && !res.reason.startsWith('Time Core recharging')) this.ui.toast(res.reason, 'warn');
       return;
     }
+    this.showPower();
     const past = this.time.era === 'past';
     this.level.setEra(this.time.era);
     this.audio.play(past ? 'shiftPast' : 'shiftPresent');
@@ -1596,6 +1607,7 @@ export class Game {
       fps: () => Math.round(this.fpsSmoothed),
       quality: () => this.quality,
       teleport: (x, y) => this.player.teleport(x, y),
+      casting: () => this.player.model.casting,
       echo: () => ({ phase: this.echo.phase, strength: this.echo.strength, uses: this.echo.usesThisLevel }),
       character: () => ({
         active: this.roster.active,

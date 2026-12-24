@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { additive, PowerFx } from '../characters/PowerFx';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -21,7 +22,7 @@ export interface LobbyCharacter {
 }
 
 export interface LobbyEvents {
-  /** A character was tapped in the scene. */
+  /** The hero was tapped (not dragged). */
   onPick(id: string): void;
   /** A model finished loading (ok=false: failed; a pillar of light stays in its place). */
   onModel(id: string, ok: boolean, clips: string[]): void;
@@ -38,6 +39,7 @@ interface Actor {
   sparks: THREE.Points;
   pillar: THREE.Mesh;
   model: THREE.Object3D | null;
+  fx: PowerFx;
   mixer: THREE.AnimationMixer | null;
   actions: Map<string, THREE.AnimationAction>;
   idle: THREE.AnimationAction | null;
@@ -51,6 +53,8 @@ const TAU = Math.PI * 2;
 /** Characters are shown larger than life so they read clearly on a phone. */
 const HERO_SCALE = 1.5;
 const HERO_Z = 0.9;
+/** Left alone, the hero shows their power now and then: seconds until the first time, and between. */
+const SHOW_FIRST = 7, SHOW_EVERY = 16;
 
 export class LobbyStage {
   private renderer: THREE.WebGLRenderer;
@@ -72,6 +76,7 @@ export class LobbyStage {
   private dragging = false;
   private pinchDist = 0;
   private yawVel = 0;
+  private untilShow = SHOW_FIRST;
   private raycaster = new THREE.Raycaster();
   private resizeObs: ResizeObserver;
   private disposed = false;
@@ -146,6 +151,8 @@ export class LobbyStage {
 
   private show(id: string): void {
     this.heroId = id;
+    this.untilShow = SHOW_FIRST;
+    for (const a of this.actors.values()) a.fx.stop();
     for (const a of this.actors.values()) a.group.visible = a.c.id === id;
     this.host.dataset.shown = [...this.actors.values()].filter((a) => a.group.visible).map((a) => a.c.id).join(' ');
     const a = this.actors.get(id);
@@ -165,9 +172,22 @@ export class LobbyStage {
     if (!a || !to || !a.mixer) return;
     if (to === a.idle) { this.fadeTo(a, a.idle); return; }
     to.reset();
-    to.setLoop(name === 'jump' ? THREE.LoopOnce : THREE.LoopRepeat, name === 'jump' ? 1 : 2);
+    const once = name === 'jump' || name === 'power';
+    to.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : 2);
     to.clampWhenFinished = true;
     this.fadeTo(a, to);
+    a.fx.stop();
+    if (name === 'power' && !this.reducedMotion) a.fx.play();
+    this.untilShow = SHOW_EVERY;
+  }
+
+  /** What the hero does while saying a line: their signature move, or a talking gesture. */
+  perform(move: 'power' | 'talk'): void { this.playClip(this.heroId, move); }
+
+  /** The line is over: a gesture stops, a signature move is allowed to finish. */
+  rest(): void {
+    const a = this.actors.get(this.heroId);
+    if (a?.idle && a.current === a.actions.get('talk')) this.fadeTo(a, a.idle);
   }
 
   zoomBy(step: number): void { this.zoomTarget = THREE.MathUtils.clamp(this.zoomTarget + step, 0, 1); }
@@ -179,7 +199,7 @@ export class LobbyStage {
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onUp);
-    for (const a of this.actors.values()) { a.mixer?.stopAllAction(); if (a.model) a.mixer?.uncacheRoot(a.model); }
+    for (const a of this.actors.values()) { a.fx.dispose(); a.mixer?.stopAllAction(); if (a.model) a.mixer?.uncacheRoot(a.model); }
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.geometry) m.geometry.dispose();
@@ -219,7 +239,7 @@ export class LobbyStage {
 
     // floor aura in the character's colour
     const aura = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({
-      map: ringTexture(), color: accent, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9,
+      map: ringTexture(), color: accent, ...additive, opacity: 0.9,
     }));
     aura.rotation.x = -Math.PI / 2;
     aura.position.y = 0.012;
@@ -235,20 +255,20 @@ export class LobbyStage {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const sparks = new THREE.Points(sg, new THREE.PointsMaterial({
-      size: 0.07, map: dotTexture(), color: accent, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      size: 0.07, map: dotTexture(), color: accent, ...additive,
     }));
     group.add(sparks);
 
     // light pillar: shown until the model arrives, and kept for characters not loaded on low quality
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.8, 24, 1, true), new THREE.MeshBasicMaterial({
-      map: pillarTexture(), color: accent, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      map: pillarTexture(), color: accent, ...additive, side: THREE.DoubleSide,
     }));
     pillar.position.y = 0.9;
     group.add(pillar);
 
     this.scene.add(group);
     return {
-      c, group, pivot, hit, aura, sparks, pillar, model: null, mixer: null, actions: new Map(), idle: null, current: null,
+      c, group, pivot, hit, aura, sparks, pillar, model: null, fx: new PowerFx(pivot, this.quality === 'low' ? 0.5 : 1), mixer: null, actions: new Map(), idle: null, current: null,
       yaw: 0, loading: false,
     };
   }
@@ -271,6 +291,7 @@ export class LobbyStage {
       });
       a.pivot.add(root);
       a.model = root;
+      a.fx.bind(id, a.c.accent, root);
       a.pillar.visible = false;
       a.mixer = new THREE.AnimationMixer(root);
       for (const clip of gltf.animations) {
@@ -312,7 +333,7 @@ export class LobbyStage {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.particles = new THREE.Points(g, new THREE.PointsMaterial({
-      size: 0.05, map: dotTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      size: 0.05, map: dotTexture(), vertexColors: true, ...additive,
     }));
     this.scene.add(this.particles);
   }
@@ -377,6 +398,9 @@ export class LobbyStage {
     if (a) {
       const lerpK = this.reducedMotion ? 1 : 1 - Math.pow(0.02, dt);
       a.mixer?.update(dt);
+      a.fx.update(dt);
+      this.untilShow -= dt;
+      if (this.untilShow <= 0 && !this.dragging && !this.reducedMotion && a.model && a.current === a.idle) this.playClip(a.c.id, 'power');
       if (!this.dragging) { a.yaw += this.yawVel; this.yawVel *= 0.92; }
       a.pivot.rotation.y = a.yaw;
       a.group.scale.setScalar(THREE.MathUtils.lerp(a.group.scale.x, HERO_SCALE, lerpK));

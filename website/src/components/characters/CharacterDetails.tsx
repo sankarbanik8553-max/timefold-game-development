@@ -1,60 +1,59 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { CharacterRecord } from '../../characters/CharacterData';
-import type { PlayerCharacterState } from '../../characters/CharacterUnlockSystem';
+import { BLOCK_TEXT, canRecruit, isOwned, type PlayerCharacterState } from '../../characters/CharacterUnlockSystem';
 import { TierBadge, Ruby } from './TierBadge';
 import { CharacterSkills } from './CharacterSkills';
-import { CharacterStory } from './CharacterStory';
-import { CharacterVoiceLines } from './CharacterVoiceLines';
-import { CharacterRecruitment } from './CharacterRecruitment';
+import { LockIcon, NextIcon } from '../navigation/icons';
 import { play } from '../../services/audio/sfx';
 
-const TABS = ['Overview', 'Skills', 'Story', 'Voice Lines'] as const;
-/** Recruitment has its own tab only where the screen is short; elsewhere it stays below the tabs. */
-const RECRUIT = 'Recruit';
-type Tab = (typeof TABS)[number] | string;
-
-/** `extra` adds one more tab (the lobby adds Animations, played on the character in the 3D scene). */
-export function CharacterDetails({ c, state, extra }: { c: CharacterRecord; state: PlayerCharacterState; extra?: { label: string; content: ReactNode } }) {
-  const [tab, setTab] = useState<Tab>('Overview');
-  const r = c.recruitment;
-  const cost = r.kind === 'ruby' ? <Ruby n={`${r.cost} ${r.cost === 1 ? 'Ruby' : 'Rubies'}`} /> : r.kind === 'start' ? 'Starting character' : `Free · Level ${r.level}`;
+/** Right side: name, skills, story, and what the player can do with this hero. */
+export function CharacterDetails({ c, state, inLobby, onChoose }: { c: CharacterRecord; state: PlayerCharacterState; inLobby: boolean; onChoose: () => void }) {
+  const [full, setFull] = useState(false);
   return (
-    <section className="panel frame details" data-now={tab} style={{ ['--accent' as string]: c.accent }} aria-label={`${c.name} details`} data-testid="details">
+    <section className="details" style={{ ['--accent' as string]: c.accent }} aria-label={`${c.name} details`} data-testid="details">
       <header className="det-head">
-        <img className="det-portrait" src={c.portrait} alt="" width={84} height={84} />
-        <div>
-          <h2>{c.name}</h2>
-          <p className="det-title">{c.title}</p>
-          <div className="det-badges"><TierBadge tier={c.tier} /><span className="cost-badge">{cost}</span></div>
-        </div>
+        <h2>{c.name}</h2>
+        <p><span>{c.title}</span><TierBadge tier={c.tier} small /></p>
       </header>
-      <div className="rule" aria-hidden="true" />
-      <div className="tabs" role="tablist" aria-label="Character information">
-        {[...TABS, ...(extra ? [extra.label] : [RECRUIT])].map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} data-tab={t}
-            onClick={() => { play('tap'); setTab(t); }}>{t}</button>
-        ))}
+      <div className="det-body">
+        {!full && <><h3 className="bar-h">Skills</h3><CharacterSkills c={c} /></>}
+        <div className="det-row"><h3 className="bar-h">Story</h3>
+          <button type="button" className="det-more" aria-expanded={full} data-testid="story-more" onClick={() => { play('tap'); setFull(!full); }}>
+            {full ? 'Show skills' : 'Full story'} <NextIcon />
+          </button>
+        </div>
+        <div className="story" data-testid="story">
+          {full
+            ? <>{c.biography.map((p) => <p key={p}>{p}</p>)}<p>{c.recruitmentStory}</p></>
+            : <p>{c.overview}</p>}
+        </div>
       </div>
-      <div className="tab-body" role="tabpanel" aria-label={tab}>
-        {tab === 'Overview' && (
-          <div data-testid="overview">
-            <p className="desc">{c.overview}</p>
-            <dl className="det-facts">
-              <div><dt>Element</dt><dd>{c.element}</dd></div>
-              <div><dt>Role</dt><dd>{c.role}</dd></div>
-              <div><dt>Tier</dt><dd>{c.tier === 'story' ? 'Story companion' : <TierBadge tier={c.tier} small />}</dd></div>
-              <div><dt>Recruitment</dt><dd>{r.kind === 'ruby' ? `${r.cost} ${r.cost === 1 ? 'Ruby' : 'Rubies'} (from Level 12)` : r.kind === 'start' ? 'From the start' : `Story, Level ${r.level}${r.provisional ? ' (proposed)' : ''}`}</dd></div>
-              <div><dt>In the game</dt><dd>{c.devStatus === 'inGame' ? 'Playable in the current build' : 'Designed — not in the game yet'}</dd></div>
-            </dl>
-            <div className="ov-skills"><h4 className="mini-h">Core skills</h4><CharacterSkills c={c} /></div>
-          </div>
-        )}
-        {tab === 'Skills' && <CharacterSkills c={c} />}
-        {tab === 'Story' && <CharacterStory c={c} />}
-        {tab === 'Voice Lines' && <CharacterVoiceLines c={c} />}
-        {extra && tab === extra.label && extra.content}
-      </div>
-      <CharacterRecruitment c={c} state={state} />
+      <Status c={c} state={state} inLobby={inLobby} onChoose={onChoose} />
     </section>
+  );
+}
+
+function Status({ c, state, inLobby, onChoose }: { c: CharacterRecord; state: PlayerCharacterState; inLobby: boolean; onChoose: () => void }) {
+  const r = c.recruitment;
+  if (isOwned(c, state)) {
+    return (
+      <footer className="det-foot" data-testid="recruit">
+        <button type="button" className="det-use" disabled={inLobby} onClick={onChoose} data-testid="use-hero">{inLobby ? 'In your lobby' : 'Show in lobby'}</button>
+      </footer>
+    );
+  }
+  if (r.kind === 'ruby') {
+    const check = canRecruit(c.id, state);
+    return (
+      <footer className="det-foot" data-testid="recruit">
+        {!check.ok && <p data-testid="unlock-reason">{BLOCK_TEXT[check.reason]}</p>}
+        <button type="button" className="det-use" disabled data-testid="unlock-btn">Unlock · <Ruby n={r.cost} size={20} /></button>
+      </footer>
+    );
+  }
+  return (
+    <footer className="det-foot" data-testid="recruit">
+      <p><LockIcon /> Free. Joins in Level {r.kind === 'story' ? r.level : 1}{r.kind === 'story' && r.provisional ? ' (planned)' : ''}.</p>
+    </footer>
   );
 }
