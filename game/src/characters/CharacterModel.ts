@@ -106,6 +106,7 @@ export class CharacterModel {
   private quarter = 0.55;
   private sculptLoading = false;
   private weapon: Held | null = null;
+  private armed = false;
   /** Seconds since the last swing began. */
   private swingT = Infinity;
   private swingTime = SWING_SHOWN;
@@ -227,7 +228,7 @@ export class CharacterModel {
         this.forearmL.add(ring);
       }
     }
-    this.coreLight = glowLight(L.gem, 1.6, 3.2, 2);
+    this.coreLight = glowLight(L.gem, 0.5, 1.6, 2);
     this.coreLight.position.set(0, -0.2, 0.25);
     this.forearmL.add(this.coreLight);
     if (id !== 'aaron') this.baseGlow = 1.6;
@@ -386,6 +387,9 @@ export class CharacterModel {
     }
   }
 
+  /** Free movement (open places): turn exactly this way (radians) instead of left or right with a glance at the camera. */
+  freeYaw: number | null = null;
+
   setFacing(dir: number): void {
     if (dir !== 0) this.facing = Math.sign(dir);
   }
@@ -401,9 +405,11 @@ export class CharacterModel {
 
   /** Hold the weapon (levels with fights) or put it away. */
   setArmed(on: boolean): void {
-    if (on && !this.weapon) {
-      this.weapon = buildWeapon(this.id);
-      this.attachWeapon();
+    if (on && !this.weapon) this.weapon = buildWeapon(this.id);
+    if (on !== this.armed) {
+      this.armed = on;
+      if (on) this.attachWeapon();
+      else this.sculpt?.closeHands([], 0);
     }
     for (const w of [this.weapon?.right, this.weapon?.left]) if (w) w.visible = on;
   }
@@ -424,9 +430,10 @@ export class CharacterModel {
 
   /** Hang the weapon on the hands of whichever body is shown. */
   private attachWeapon(): void {
-    if (!this.weapon) return;
+    if (!this.weapon || !this.armed) return;
     const sculpt = this.sculpt && !this.body.visible ? this.sculpt : null;
     this.root.updateWorldMatrix(true, true);
+    const held = sculpt?.closeHands(this.weapon.left ? ['Right', 'Left'] : ['Right'], this.weapon.handle) ?? {};
     for (const [side, w] of [['Right', this.weapon.right], ['Left', this.weapon.left]] as const) {
       if (!w) continue;
       const bone = sculpt?.bone(`${side}Hand`) ?? null;
@@ -435,7 +442,9 @@ export class CharacterModel {
       if (bone) {
         const k = 1 / new THREE.Vector3().setFromMatrixScale(bone.matrixWorld).x; // bone space is centimetres
         w.scale.setScalar(k);
-        w.position.set(0, 0.06 * k, 0.01 * k);
+        // a gauntlet covers the fist; anything else runs through the middle of it
+        if (this.fist || !held[side]) w.position.set(0, 0.06 * k, 0.01 * k);
+        else w.position.copy(held[side]);
         w.rotation.set(this.fist ? 0 : GRIP, 0, 0);
         this.grip.copy(w.quaternion);
       } else {
@@ -459,7 +468,7 @@ export class CharacterModel {
   /** Pulse the wrist gem / Time Core (e.g. during a shift or ability). 0 = rest, 1 = flare. */
   setCorePulse(p: number): void {
     this.coreMat.emissiveIntensity = this.baseGlow + p * 6;
-    this.coreLight.intensity = 1.6 + p * 8;
+    this.coreLight.intensity = 0.3 + p * 2.5;
   }
 
   animate(dt: number, s: CharacterAnimState): void {
@@ -469,6 +478,7 @@ export class CharacterModel {
     const goal = this.sculpt && this.body.visible === false ? 0.55 - 0.27 * Math.min(1, s.speed / 5) : 0.55;
     this.quarter += (goal - this.quarter) * Math.min(1, dt * 8);
     this.root.rotation.y = lerpAngle(-this.quarter, -Math.PI + this.quarter, (1 - this.facingCurrent) / 2);
+    if (this.freeYaw !== null) this.root.rotation.y = this.freeYaw;
     if (this.sculpt && this.body.visible === false) {
       this.sculpt.update(dt, s.speed, s.grounded);
       if (this.swingT < this.swingTime) {

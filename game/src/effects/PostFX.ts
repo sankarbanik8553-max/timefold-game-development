@@ -20,16 +20,43 @@ const GradeShader = {
     uVignette: { value: 0.32 },
     uGrain: { value: 0.012 },
     uEcho: { value: 0 },
+    uPixel: { value: new THREE.Vector2(1 / 800, 1 / 360) },
+    /** Fine detail brought out (0 = off). */
+    uSharp: { value: 0.45 },
+    /** Light and dark pulled apart around middle grey. */
+    uDepth: { value: 1.1 },
+    /** The sun on the screen (0..1) and how strongly its rays reach in. */
+    uSun: { value: new THREE.Vector3(0.5, 0.5, 0) },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime, uAspect, uSat, uVignette, uGrain, uEcho;
+    uniform sampler2D tDiffuse; uniform float uTime, uAspect, uSat, uVignette, uGrain, uEcho, uSharp, uDepth;
+    uniform vec2 uPixel; uniform vec3 uSun;
     uniform vec3 uLift, uGain; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    vec3 soft(vec3 c){ return c / (1.0 + dot(c, vec3(0.3333))); }
     void main(){
       vec2 d = vUv - 0.5;
       vec4 base = texture2D(tDiffuse, vUv);
       vec3 col = base.rgb;
+      if (uSharp > 0.0) {
+        // compared in a compressed range, so bright edges get no halo; strongest where the picture is calm
+        vec3 c = soft(col), n = soft(texture2D(tDiffuse, vUv + vec2(0.0, uPixel.y)).rgb), s = soft(texture2D(tDiffuse, vUv - vec2(0.0, uPixel.y)).rgb),
+          e = soft(texture2D(tDiffuse, vUv + vec2(uPixel.x, 0.0)).rgb), w = soft(texture2D(tDiffuse, vUv - vec2(uPixel.x, 0.0)).rgb);
+        vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
+        vec3 crisp = clamp(c + (c * 4.0 - n - s - e - w) * 0.25 * uSharp * (1.0 - smoothstep(0.1, 0.6, hi - lo)), lo * 0.8, hi * 1.12);
+        col *= (crisp + 1e-4) / (c + 1e-4);
+      }
+      if (uSun.z > 0.001) {
+        // rays: what is bright towards the sun shines on along the line to it
+        vec2 step = (uSun.xy - vUv) / 14.0;
+        vec2 at = vUv + step * hash(vUv * 997.0);
+        vec3 rays = vec3(0.0);
+        for (int i = 0; i < 14; i++) { vec3 r = texture2D(tDiffuse, clamp(at, 0.001, 0.999)).rgb; rays += min(max(r - 0.85, 0.0), 1.6) * (1.0 - float(i) / 20.0); at += step; }
+        col += rays / 14.0 * uSun.z;
+      }
+      float grey = max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+      col *= pow(grey / 0.18, uDepth - 1.0);
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(l), col, uSat);
       col *= mix(uLift, uGain, clamp(l / (l + 0.6), 0.0, 1.0));
@@ -67,8 +94,9 @@ export class PostFX {
   private grade: ShaderPass;
   private bloom: UnrealBloomPass;
   private ao: GTAOPass | null = null;
+  private sunAt = new THREE.Vector3();
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, preset: GraphicsPreset, noAO: THREE.Object3D[]) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.PerspectiveCamera, preset: GraphicsPreset, noAO: THREE.Object3D[]) {
     const size = renderer.getSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: preset.msaaSamples });
     this.composer = new EffectComposer(renderer, rt);
@@ -82,7 +110,7 @@ export class PostFX {
       this.composer.addPass(this.ao);
       this.composer.addPass(new VisibilityPass(noAO, true));
     }
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.42, 0.55, 0.9);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.2, 0.4, 1);
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -93,14 +121,21 @@ export class PostFX {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
     this.grade.uniforms.uAspect.value = w / h;
+    (this.grade.uniforms.uPixel.value as THREE.Vector2).set(1 / (w * pixelRatio), 1 / (h * pixelRatio));
   }
+
+  private sun: THREE.Vector3 | null = null;
+  private sunPower = 0;
+  /** Rays from a sun that can be seen (`dir`: towards it), or none. */
+  setSun(dir: THREE.Vector3 | null, power = 0.5): void { this.sun = dir; if (!this.raysOff) this.sunPower = power; }
+  private raysOff = false;
 
   /** Era-specific grade: Present cooler/misty, Past warmer/golden. */
   setEraBlend(t: number): void {
     const u = this.grade.uniforms;
     (u.uLift.value as THREE.Color).setRGB(0.93 + 0.07 * t, 1.0, 1.04 - 0.08 * t);
     (u.uGain.value as THREE.Color).setRGB(1.04 + 0.04 * t, 1.0 + 0.01 * t, 0.95 - 0.05 * t);
-    this.bloom.strength = 0.42 + 0.12 * t;
+    this.bloom.strength = 0.2 + 0.05 * t;
   }
 
   /** Echo Sight strength 0..1 (desaturate the world, keep glowing echoes). */
@@ -110,12 +145,19 @@ export class PostFX {
 
   render(time: number, reduceMotion: boolean): void {
     this.grade.uniforms.uTime.value = reduceMotion ? 0 : time;
+    const s = this.grade.uniforms.uSun.value as THREE.Vector3;
+    s.z = 0;
+    if (this.sun && this.sunPower > 0) {
+      const p = this.sunAt.copy(this.sun).multiplyScalar(300).add(this.camera.position).project(this.camera);
+      if (p.z < 1) s.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, this.sunPower * (1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(p.x), Math.abs(p.y)), 0.8, 1.7)));
+    }
     this.composer.render();
   }
 
   /** Drop the most expensive effect first (used by adaptive quality). Returns false when nothing is left to drop. */
   degrade(): boolean {
     if (this.ao && this.ao.enabled) { this.ao.enabled = false; return true; }
+    if (this.sun && !this.raysOff) { this.raysOff = true; this.sunPower = 0; return true; }
     if (this.bloom.enabled) { this.bloom.enabled = false; return true; }
     return false;
   }

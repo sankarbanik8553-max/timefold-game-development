@@ -702,6 +702,7 @@ export class Game {
       this.cam.update(dt, this.tmpV, duel ? 0 : this.player.facing, duel ? 0 : this.player.move.vx, this.player.move.grounded);
     }
     if (this.ui.journey.open) return; // the map covers the whole screen
+    this.post?.setSun(this.env.sunInSky);
     if (this.post) this.post.render(this.elapsed, this.save.data.settings.reduceMotion);
     else this.renderer.render(this.scene, this.cam.camera);
   }

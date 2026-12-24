@@ -11,7 +11,7 @@ export const setLite = (v: boolean): void => { on = v; };
 export const lite = (): boolean => on;
 
 export function glowLight(color: THREE.ColorRepresentation, intensity: number, distance: number, decay = 2): THREE.PointLight {
-  const l = new THREE.PointLight(color, intensity, distance, decay);
+  const l = new THREE.PointLight(color, intensity * 0.5, distance, decay);
   if (on) l.layers.disableAll(); // the renderer leaves it out completely
   return l;
 }

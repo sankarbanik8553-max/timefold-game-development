@@ -25,6 +25,7 @@
     "smoke:city": "node scripts/city-test.mjs",
     "smoke:caverns": "node scripts/caverns-test.mjs",
     "smoke:fold": "node scripts/fold-test.mjs",
+    "smoke:open": "node scripts/open-test.mjs",
     "smoke:journey": "node scripts/journey-test.mjs",
     "smoke:skills": "node scripts/skills-test.mjs",
     "smoke:pastself": "node scripts/pastself-test.mjs",

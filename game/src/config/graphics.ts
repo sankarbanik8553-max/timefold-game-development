@@ -35,7 +35,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
     postFX: true, ambientOcclusion: false, msaaSamples: 4, textureSize: 512, grassPerM2: 2.6, canopyDetail: 2, environmentMap: true, softShadows: true,
   },
   high: {
-    pixelRatioCap: 2, shadows: true, shadowMapSize: 2048, antialias: false, particleCount: 200, foliageDensity: 1, godRays: true,
+    pixelRatioCap: 2, shadows: true, shadowMapSize: 4096, antialias: false, particleCount: 200, foliageDensity: 1, godRays: true,
     postFX: true, ambientOcclusion: true, msaaSamples: 4, textureSize: 512, grassPerM2: 4, canopyDetail: 3, environmentMap: true, softShadows: true,
   },
 };

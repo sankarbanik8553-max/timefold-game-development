@@ -1,3 +1,4 @@
+import { microDetail } from './microDetail';
 import * as THREE from 'three';
 import type { Materials } from './materials';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -334,6 +335,7 @@ export function applyScans(M: Materials, scan: Partial<Record<keyof Materials, r
     m.color.set(entry[1]).multiplyScalar(1 / SCAN_MEAN);
     if (entry[0] === 'metal') { m.metalness = 0.75; m.roughness = plain ? 0.5 : 0.75; }
     if (key === 'grass') groundVariation(m);
+    microDetail(m, entry[0] === 'metal' ? { scale: 5, relief: 0.25, tone: 0.3 } : entry[0] === 'bark' || entry[0] === 'wood' ? { scale: 4, relief: 0.5, tone: 0.45 } : { scale: 5, relief: 0.6, tone: 0.55 });
     m.needsUpdate = true;
   }
   M.stem.flatShading = M.mushroomGlow.flatShading = false;

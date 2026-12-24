@@ -20,7 +20,7 @@ export function makeMaterials() {
     bark: std(0x4a3426),
     leaf: std(0x3f8f3a),
     leafLight: std(0x6bbf4a),
-    chronariGlow: std(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.6, roughness: 0.3 }),
+    chronariGlow: std(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1, roughness: 0.3 }),
     fracture: std(0x7f5cff, { emissive: 0xb04fe8, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 }),
     mushroomGlow: std(0x5fffd0, { emissive: 0x2fe0b0, emissiveIntensity: 1.2 }),
     stem: std(0xe8e0c8),

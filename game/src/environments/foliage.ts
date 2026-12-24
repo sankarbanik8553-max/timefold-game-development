@@ -55,8 +55,24 @@ export function foliageMaterial(o: FoliageOptions): LeafMaterial {
     }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vCard;')
+      // read a little sharper than the distance asks for, with more light and dark between the leaves:
+      // far crowns stay thousands of leaves instead of melting into green balls
+      .replace('#include <map_fragment>', `
+        vec4 sampledDiffuseColor = texture2D(map, vMapUv, -0.8);
+        vec3 leafMean = textureLod(map, vMapUv, 6.0).rgb;
+        sampledDiffuseColor.rgb = max(mix(leafMean, sampledDiffuseColor.rgb, 1.45), sampledDiffuseColor.rgb * 0.35);
+        diffuseColor *= sampledDiffuseColor;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= mix(${(1 - (o.rootShade ?? 0)).toFixed(3)}, 1.0, smoothstep(0.0, 0.55, vCard.y));`)
+      // leaves are not varnished: no white sheen when the sun stands low behind them…
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColor *= 0.35; material.specularF90 = 0.12;`)
+      // …instead the light shines through them, brightest looking towards the sun
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          float through = pow(saturate(dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.0, 0.45) * directionalLights[0].color * through * 0.22;
+        #endif`)
       // both sides of a leaf are lit alike (no black backs)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
   };

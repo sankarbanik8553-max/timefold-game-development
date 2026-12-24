@@ -747,6 +747,9 @@ export class AncientForest {
     } else add(lists.ivy, canopyGeometry(Math.min(1, this.canopyDetail), 5), this.canopyMat);
   }
 
+  /** Towards the sun in the coded sky; null when a painting hides it. */
+  get sunInSky(): THREE.Vector3 | null { return this.sky.visible ? this.skyMat.uniforms.sunDir.value as THREE.Vector3 : null; }
+
   /** Once the paintings are up they hide the coded sky completely: stop working out its clouds. */
   settle(): void {
     if (this.backdrop?.complete) this.sky.visible = false;

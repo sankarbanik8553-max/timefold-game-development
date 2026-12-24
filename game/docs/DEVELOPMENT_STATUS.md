@@ -1,5 +1,17 @@
 # Development Status
 
+## The open test place and the new picture (2026-12-24, waiting for the owner's review)
+✅ **Open test place** (`?level=open`): free movement and camera, fold the land, three goals, sky flying, a live portal to the Underfold.
+   Own save; not part of any level. See OPEN_PLACE_DESIGN.md. Suite: `npm run smoke:open`.
+✅ **Picture, everywhere** (user request): micro detail on every scanned surface (`environments/microDetail.ts`), sun rays, sharper picture and
+   deeper contrast (`effects/PostFX.ts`), leaves that let light through, finer shadows. No new files and no credits.
+✅ **Softer glow** (user request: "too much bright"): `effects/softGlow.ts`, weaker bloom and glow lights.
+✅ **Characters** (user request), all nine, game and lobby: creases, eye sockets and nose shaded, soft skin with pores, lips and hair that shine,
+   woven cloth, an edge of sunlight (`characters/characterDepth.ts`; the website has the same file, keep both alike).
+✅ **Fixed: heroes did not hold their weapon.** The models have no finger bones, so the hand stayed open and the weapon hung at the wrist.
+   `characters/handGrip.ts` measures each hand and closes it round the handle.
+- Not tested on a real phone. Flying and folding poses are made in code. Levels 1–13 keep their side view until they are rebuilt, one chapter at a time.
+
 ## Prototype: movement and the second dimension (2026-12-24, waiting for the owner's review)
 ✅ A separate test room (`?level=fold`): Three Paths, Sky Moves, The Fold and the Underfold working together. See PROTOTYPE_MOVEMENT.md.
 - Not part of any level. Levels 14 and later are not started. Not tested on a real phone.

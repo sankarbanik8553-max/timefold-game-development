@@ -3,6 +3,7 @@
  * pages never download three.js. Owns its renderer, camera, lights and animation mixer, and frees
  * every GPU resource on dispose / model change.
  */
+import { characterDepth } from './characterDepth';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PowerFx } from './PowerFx';
@@ -30,6 +31,7 @@ export class ModelStage {
   private current: THREE.AnimationAction | null = null;
   private fx: PowerFx;
   private rim: THREE.PointLight;
+  private place: THREE.WebGLRenderTarget | null = null;
   private mode: ViewMode = 'default';
   private yaw = 0;
   private yawVel = 0;
@@ -55,18 +57,22 @@ export class ModelStage {
     cv.setAttribute('aria-hidden', 'true');
     host.appendChild(cv);
 
-    this.scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x1a1408, 1.1));
+    const sky = new THREE.HemisphereLight(0xdfe9ec, 0x3a3028, 1.3);
+    this.scene.add(sky);
+    this.lightFromPlace(sky);
     const key = new THREE.DirectionalLight(0xfff1d6, 2.4);
     key.position.set(-2.2, 3.6, 3.4); // from the left, so the shadow falls long to the right
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.normalBias = 0.012;
+    key.shadow.radius = 2.5;
     key.shadow.camera.left = -2.5; key.shadow.camera.right = 2.5; key.shadow.camera.top = 2.6; key.shadow.camera.bottom = -2;
     key.shadow.bias = -0.0005;
     this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0xd6e0ff, 1.7); // soft light on the shaded side of the face
+    const fill = new THREE.DirectionalLight(0xd6e0ff, 0.75); // soft light on the shaded side of the face
     fill.position.set(2, 1.7, 3.2);
     this.scene.add(fill);
-    this.rim = new THREE.PointLight(0xffffff, 6, 8, 1.6);
+    this.rim = new THREE.PointLight(0xffffff, 4, 8, 1.6);
     this.rim.position.set(0, 2.1, -1.6);
     this.scene.add(this.rim);
 
@@ -92,6 +98,22 @@ export class ModelStage {
     this.renderer.setAnimationLoop(this.tick);
   }
 
+  /** The same light and reflections as the lobby, taken from the picture of the place. */
+  private lightFromPlace(sky: THREE.HemisphereLight): void {
+    new THREE.TextureLoader().load('./ui/lobby-bg.webp', (t) => {
+      if (this.disposed) { t.dispose(); return; }
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.place = pmrem.fromEquirectangular(t);
+      this.scene.environment = this.place.texture;
+      this.scene.environmentIntensity = 0.85;
+      sky.intensity = 0.4;
+      pmrem.dispose();
+      t.dispose();
+    });
+  }
+
   /** Loads a GLB, replacing the current model. Resolves with the clip names; rejects on a load error. */
   async load(id: string, url: string, accent: string): Promise<string[]> {
     const token = ++this.loadToken;
@@ -101,7 +123,7 @@ export class ModelStage {
     const root = gltf.scene;
     root.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; }
+      if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; characterDepth(m.material as THREE.Material, true); }
     });
     this.pivot.add(root);
     this.model = root;
@@ -163,6 +185,7 @@ export class ModelStage {
     window.removeEventListener('pointercancel', this.onUp);
     this.clearModel();
     disposeObject(this.scene);
+    this.place?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

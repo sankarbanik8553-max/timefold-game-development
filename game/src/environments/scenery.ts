@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { lite } from '../effects/glowLight';
 import { takePreloaded } from '../core/preload';
+import { microDetail } from './microDetail';
 import type { SurfaceKind, SurfaceSet } from './realism';
 
 /**
@@ -95,6 +96,7 @@ export class Scenery {
       const m: ScanSkin = lite() ? new THREE.MeshLambertMaterial(look) : new THREE.MeshStandardMaterial({ ...look, roughness: leafy ? 0.75 : 0.9 });
       if (leafy) { m.side = THREE.DoubleSide; m.alphaTest = 0.4; m.alphaToCoverage = true; softLeaves(m); }
       if (s === 'lamp' && m instanceof THREE.MeshStandardMaterial) { m.metalness = 0.5; m.roughness = 0.6; }
+      if (!leafy) microDetail(m, { scale: 9, relief: 0.75, tone: 0.6, photo: s.startsWith('rock') && got.has('scenery/rock-color.webp') ? { map: got.get('scenery/rock-color.webp')!, scale: 3 } : undefined });
       kit.skins.set(s, m);
     }
     return kit;

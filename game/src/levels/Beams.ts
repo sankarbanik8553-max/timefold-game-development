@@ -275,7 +275,7 @@ export class Beams {
   }
 
   private buildBeam(def: BeamDef): void {
-    const mat = new THREE.MeshBasicMaterial({ color: LIGHT, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+    const mat = new THREE.MeshBasicMaterial({ color: LIGHT, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
     const mk = (m: THREE.Material) => {
       const o = new THREE.Mesh(UNIT, m);
       o.visible = false;

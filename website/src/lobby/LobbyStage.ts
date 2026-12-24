@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { additive, PowerFx } from '../characters/PowerFx';
+import { characterDepth } from '../characters/characterDepth';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -70,6 +71,7 @@ export class LobbyStage {
   private particleSpeed: Float32Array = new Float32Array(0);
   private mirror: THREE.WebGLRenderTarget | null = null;
   private mirrorQuad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
+  private place: THREE.WebGLRenderTarget | null = null;
   private zoom = 0;
   private zoomTarget = 0;
   private aspect = 1;
@@ -106,22 +108,29 @@ export class LobbyStage {
     host.appendChild(cv);
 
     // ---- lights
-    this.scene.add(new THREE.HemisphereLight(0xdfe9ec, 0x6a6058, 1.75));
-    this.keyLight = new THREE.DirectionalLight(0xffe7c2, 1.75);
-    this.keyLight.position.set(3, 7, 7);
+    const fill = new THREE.HemisphereLight(0xdfe9ec, 0x6a6058, 1.5);
+    this.scene.add(fill);
+    if (quality !== 'low') this.lightFromPlace(fill);
+    this.keyLight = new THREE.DirectionalLight(0xffe7c2, 2.3);
+    this.keyLight.position.set(4.5, 6.5, 5);
     this.keyLight.castShadow = quality !== 'low';
     this.keyLight.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
-    Object.assign(this.keyLight.shadow.camera, { left: -8, right: 8, top: 6, bottom: -4, near: 1, far: 25 });
-    this.keyLight.shadow.bias = -0.0006;
+    // only the character casts a shadow: a tight frame around them shows folds, straps and hair on the body too
+    Object.assign(this.keyLight.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 16 });
+    this.keyLight.target.position.set(0, 1.2, HERO_Z);
+    this.scene.add(this.keyLight.target);
+    this.keyLight.shadow.bias = -0.0004;
+    this.keyLight.shadow.normalBias = 0.012;
+    this.keyLight.shadow.radius = 2.5;
     this.scene.add(this.keyLight);
     // the picture's warm Past (right) and misty Present (left) edge the characters
-    const back = new THREE.DirectionalLight(0xffc27a, 2.6);
-    back.position.set(5, 4, -7);
-    const dusk = new THREE.DirectionalLight(0x8fe0e0, 2.6);
-    dusk.position.set(-6, 4, -5);
+    const back = new THREE.DirectionalLight(0xffc27a, 2.2);
+    back.position.set(5, 5, -9);
+    const dusk = new THREE.DirectionalLight(0x8fe0e0, 1.7);
+    dusk.position.set(-5, 5, -9); // well behind: nothing stops this light, and it must not reach the face
     this.scene.add(dusk);
     this.scene.add(back);
-    this.heroLight = new THREE.PointLight(0xffe2c4, 4.2, 9, 1.4); // soft warm light on the face
+    this.heroLight = new THREE.PointLight(0xffe2c4, 2.6, 9, 1.4); // soft warm light on the face
     this.heroLight.position.set(0.8, 2.6, HERO_Z + 2.5);
     this.scene.add(this.heroLight);
     this.buildGround();
@@ -212,11 +221,28 @@ export class LobbyStage {
       }
     });
     this.mirror?.dispose();
+    this.place?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
 
   // ================================================================== scene
+
+  /** Light and reflections taken from the picture of the place, so the character stands in it and not in front of it. */
+  private lightFromPlace(fill: THREE.HemisphereLight): void {
+    new THREE.TextureLoader().load('./ui/lobby-bg.webp', (t) => {
+      if (this.disposed) { t.dispose(); return; }
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.place = pmrem.fromEquirectangular(t);
+      pmrem.dispose();
+      t.dispose();
+      this.scene.environment = this.place.texture;
+      this.scene.environmentIntensity = 0.9;
+      fill.intensity = 0.55;
+    });
+  }
 
   /** The floor is in the picture; this only catches the characters' shadows and, on wet stone, their reflection. */
   private buildGround(): void {
@@ -266,7 +292,7 @@ export class LobbyStage {
 
     // floor aura in the character's colour
     const aura = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({
-      map: ringTexture(), color: accent, ...additive, opacity: 0.34,
+      map: ringTexture(), color: accent, ...additive, opacity: 0.16,
     }));
     aura.rotation.x = -Math.PI / 2;
     aura.position.y = 0.012;
@@ -282,7 +308,7 @@ export class LobbyStage {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const sparks = new THREE.Points(sg, new THREE.PointsMaterial({
-      size: 0.07, map: dotTexture(), color: accent, ...additive,
+      size: 0.05, map: dotTexture(), color: accent, ...additive, opacity: 0.55,
     }));
     group.add(sparks);
 
@@ -314,7 +340,8 @@ export class LobbyStage {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
         m.frustumCulled = false;
-        m.castShadow = this.quality !== 'low';
+        m.castShadow = m.receiveShadow = this.quality !== 'low';
+        if (this.quality !== 'low') for (const mat of Array.isArray(m.material) ? m.material : [m.material]) characterDepth(mat, true);
       });
       a.pivot.add(root);
       a.model = root;
@@ -360,7 +387,7 @@ export class LobbyStage {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.particles = new THREE.Points(g, new THREE.PointsMaterial({
-      size: 0.05, map: dotTexture(), vertexColors: true, ...additive,
+      size: 0.045, map: dotTexture(), vertexColors: true, ...additive, opacity: 0.5,
     }));
     this.scene.add(this.particles);
   }
@@ -434,7 +461,7 @@ export class LobbyStage {
       a.pivot.rotation.y = a.yaw;
       a.group.scale.setScalar(THREE.MathUtils.lerp(a.group.scale.x, HERO_SCALE, lerpK));
       a.sparks.rotation.y += dt * 0.9 * motion;
-      (a.aura.material as THREE.MeshBasicMaterial).opacity = 0.34 + Math.sin(t * 2) * 0.06 * motion;
+      (a.aura.material as THREE.MeshBasicMaterial).opacity = 0.16 + Math.sin(t * 2) * 0.03 * motion;
       a.aura.rotation.z += dt * 0.3 * motion;
       if (a.pillar.visible) (a.pillar.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 3) * 0.2;
     }

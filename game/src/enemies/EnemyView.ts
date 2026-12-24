@@ -57,6 +57,9 @@ export abstract class BaseEnemyView {
   private barFg: THREE.Mesh;
   private barY = 0;
   private alert: THREE.Mesh;
+  /** Bar and "!" together, so that they can be turned to a camera that moves freely. */
+  private signs = new THREE.Group();
+  private open = false;
   /** The sculpted body once loaded; it replaces the parts listed in `simple`. */
   protected sculpt: Sculpt | null = null;
   protected simple: THREE.Object3D[] = [];
@@ -99,11 +102,12 @@ export abstract class BaseEnemyView {
     this.barFg.position.set(0, top, 0.51);
     this.barBg.renderOrder = 10;
     this.barFg.renderOrder = 11;
-    this.root.add(this.barBg, this.barFg);
+    this.signs.add(this.barBg, this.barFg);
+    this.root.add(this.signs);
 
     this.alert = new THREE.Mesh(SHARED.alert, new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, depthWrite: false }));
     this.alert.position.set(0, top + 0.25, 0.3);
-    this.root.add(this.alert);
+    this.signs.add(this.alert);
   }
 
   bind(e: Enemy): void {
@@ -116,6 +120,14 @@ export abstract class BaseEnemyView {
   private place(e: Enemy): void {
     const at = drawnAt(e, this.at);
     this.root.position.set(at.x, at.y, 0);
+  }
+
+  /** Open places: stand here, turned this way, with the bar towards the camera. Call after `update`. */
+  stand(at: THREE.Vector3, heading: number, cameraYaw: number): void {
+    this.open = true;
+    this.root.position.copy(at);
+    this.root.rotation.y = heading;
+    this.signs.rotation.y = cameraYaw - heading;
   }
 
   update(e: Enemy, elapsed: number, reduceMotion: boolean, echo = 0): void {
@@ -190,7 +202,8 @@ export abstract class BaseEnemyView {
     if (!turn) return;
     if (facing !== this.lastFacing) this.yaw = -this.yaw;
     this.lastFacing = facing;
-    this.yaw = still ? this.sculptYaw : this.yaw + (this.sculptYaw - this.yaw) * 0.18;
+    const want = this.open ? 0 : this.sculptYaw; // seen from all sides it simply faces where it goes
+    this.yaw = still ? want : this.yaw + (want - this.yaw) * 0.18;
     turn.rotation.y = this.yaw;
   }
 
@@ -1014,6 +1027,10 @@ export class EnemyViews {
       out.push(list[0].root);
     }
     return out;
+  }
+
+  view(uid: number): BaseEnemyView | undefined {
+    return this.live.get(uid);
   }
 
   root(uid: number): THREE.Group | undefined {

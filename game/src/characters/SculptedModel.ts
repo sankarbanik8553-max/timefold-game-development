@@ -1,3 +1,6 @@
+import { closeHand } from './handGrip';
+import { characterDepth } from './characterDepth';
+import { lite } from '../effects/glowLight';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -46,13 +49,14 @@ function load(id: CharacterId): Promise<GLTF> {
   return p;
 }
 
-const FILL = 0.32;
+const fill = (): number => (lite() ? 0.24 : 0.16);
 /** The forest is dim and lit from behind: a little of the model's own colour keeps faces and clothes readable. */
 function fillLight(mat: THREE.MeshStandardMaterial): void {
   if (!mat.map || mat.emissiveMap) return; // shared by every copy of the model, so set once
+  characterDepth(mat, !lite());
   mat.emissiveMap = mat.map;
   mat.emissive.set(0xffffff);
-  mat.emissiveIntensity = FILL;
+  mat.emissiveIntensity = fill();
   mat.metalness = 0.35; // no reflections to mirror here, so full metal would only turn black
   mat.needsUpdate = true;
 }
@@ -98,7 +102,7 @@ export class SculptedModel {
       const m = o as THREE.SkinnedMesh;
       if (m.isMesh) {
         m.castShadow = true;
-        m.receiveShadow = false;
+        m.receiveShadow = !lite(); // an arm shades the coat, a strap shades the chest
         // skinned bounds come from the bind pose; animated limbs can leave them
         m.frustumCulled = false;
         fillLight(m.material as THREE.MeshStandardMaterial);
@@ -221,7 +225,7 @@ export class SculptedModel {
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (!m?.emissiveMap) return;
       m.emissive.setRGB(1 + k * 1.6, 1 - k * 0.45, 1 - k * 0.5);
-      m.emissiveIntensity = FILL * (1 + k);
+      m.emissiveIntensity = fill() * (1 + k);
     });
   }
 
@@ -252,6 +256,34 @@ export class SculptedModel {
     const now = new THREE.Vector3(0, 1, 0).applyQuaternion(w.getWorldQuaternion(new THREE.Quaternion()));
     const want = new THREE.Vector3(0, -Math.cos(angle), 0).addScaledVector(forward, Math.sin(angle));
     this.rotateWorld(w, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, want), weight));
+  }
+
+  private open: { mesh: THREE.SkinnedMesh; geometry: THREE.BufferGeometry } | null = null;
+
+  /**
+   * Close these hands round a handle of this radius (metres), or open them again (no sides).
+   * Returns the middle of the handle in each hand's bone space.
+   */
+  closeHands(sides: readonly ('Left' | 'Right')[], handle: number): Partial<Record<'Left' | 'Right', THREE.Vector3>> {
+    if (!this.open) {
+      this.model.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !this.open) this.open = { mesh: m, geometry: m.geometry }; });
+    }
+    const at: Partial<Record<'Left' | 'Right', THREE.Vector3>> = {};
+    if (!this.open) return at;
+    const { mesh, geometry } = this.open;
+    let shape = geometry;
+    for (const side of sides) {
+      const bone = this.bones.get(`${side}Hand`);
+      if (!bone) continue;
+      const grip = closeHand(mesh, bone.name, handle / new THREE.Vector3().setFromMatrixScale(bone.matrixWorld).x, shape);
+      if (!grip) continue;
+      if (shape !== geometry) shape.dispose();
+      shape = grip.geometry;
+      at[side] = grip.at;
+    }
+    if (mesh.geometry !== geometry && mesh.geometry !== shape) mesh.geometry.dispose();
+    mesh.geometry = shape;
+    return at;
   }
 
   /** Turn the upper arm toward the raised direction, then the forearm toward it less the bend. */

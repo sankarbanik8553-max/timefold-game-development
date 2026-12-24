@@ -1,0 +1,74 @@
+/* Open test place only (docs/OPEN_PLACE_DESIGN.md): the approved control layout, drawn for 960 x 432 and scaled as one. */
+.ohud { position: fixed; inset: 0; z-index: 20; zoom: var(--oz, 1); color: #fff; font: 600 11px var(--ui); pointer-events: none; --edge: calc(var(--safe-r) / var(--oz, 1)); --edge-l: calc(var(--safe-l) / var(--oz, 1)); }
+.ohud button { font: inherit; color: inherit; padding: 0; margin: 0; pointer-events: auto; touch-action: none; cursor: pointer; }
+.ohud svg { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ohud i { font-style: normal; font-size: 9.5px; line-height: 1; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+.o-look { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.o-zone { position: absolute; left: 0; bottom: 0; width: 36%; height: 68%; pointer-events: auto; touch-action: none; }
+.o-dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ffffffcc; box-shadow: 0 0 3px #000; }
+.o-hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, #ff304a66 100%); }
+.o-hurt.on { animation: o-hurt 0.5s ease-out; }
+@keyframes o-hurt { from { opacity: 1; } to { opacity: 0; } }
+.o-map { position: absolute; left: calc(14px + var(--edge-l)); top: 12px; width: 104px; height: 104px; border: 0; border-radius: 50%; background: none; opacity: 0.92; }
+.o-map canvas { width: 104px; height: 104px; display: block; }
+.o-map i { position: absolute; left: 0; right: 0; bottom: 5px; }
+.o-goal { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #0a183080; border-radius: 14px; padding: 5px 14px; font-size: 12px; white-space: nowrap; }
+.o-goal b, .o-goal { color: #fff; } .o-goal b { color: #ffc25a; }
+.o-note { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); max-width: 400px; width: max-content; text-align: center; font-size: 12px; font-weight: 500; line-height: 1.35; padding: 4px 13px; border-radius: 12px; background: #0a183080; opacity: 0; transition: opacity 0.25s; }
+.o-note.on { opacity: 1; }
+.o-note[data-tone='warn'] { color: #ffd2a0; } .o-note[data-tone='good'] { color: #aef8d2; }
+.o-top { position: absolute; right: calc(14px + var(--edge)); top: 10px; display: flex; gap: 10px; }
+.o-top button { width: 50px; height: 44px; border: 0; border-radius: 9px; background: #0a183077; display: grid; place-items: center; align-content: center; gap: 3px; }
+.o-top svg { width: 22px; }
+.o-weapons { position: absolute; right: calc(14px + var(--edge)); top: 62px; display: flex; gap: 6px; }
+.ow { position: relative; width: 82px; height: 50px; border-radius: 9px; background: #0a183066; border: 1px solid #ffffff33; display: grid; place-items: center; align-content: center; gap: 3px; }
+.ow svg { width: 26px; } .ow.on { border: 1.5px solid #7fe9f5; background: #0e2c4a88; }
+.o-stick { position: absolute; left: calc(58px + var(--edge-l)); bottom: 34px; width: 124px; height: 124px; border-radius: 50%; background: #0b1a3244; border: 1.5px solid #ffffff55; display: grid; place-items: center; }
+.o-stick div { width: 50px; height: 50px; border-radius: 50%; background: #ffffff55; }
+.o-stick i { position: absolute; bottom: -16px; } .o-stick.on i { opacity: 0; } .o-stick.on { border-color: #7fe9f5aa; }
+.ob { position: absolute; border-radius: 50%; background: #0b1a3266; border: 1.5px solid #ffffff66; display: grid; place-items: center; }
+.ob svg, .ob .pico, .ob img { width: 56%; height: 56%; } .ob .pico img { width: 100%; height: 100%; }
+.ob i { position: absolute; bottom: -3px; }
+.ob.on { background: #22d3ee44; border-color: #7fe9f5; } .ob.call { border-color: #7fe9f5; background: #0e2c4a99; } .ob.off { opacity: 0.38; }
+.ob-cd { display: none; }
+.ob-sight .ob-cd { display: block; position: absolute; inset: -1.5px; border-radius: 50%; background: conic-gradient(#a9b8ff calc(var(--cd, 1) * 360deg), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent 90%, #000 91%); mask: radial-gradient(closest-side, transparent 90%, #000 91%); pointer-events: none; }
+.ob-attack { right: calc(46px + var(--edge)); bottom: 58px; width: 92px; height: 92px; border: 2px solid #7fe9f5; background: #0e2c4a88; } .ob-attack i { bottom: 8px; }
+.ob-jump { right: calc(150px + var(--edge)); bottom: 22px; width: 58px; height: 58px; }
+.ob-guard { right: calc(218px + var(--edge)); bottom: 18px; width: 50px; height: 50px; }
+.ob-dash { right: calc(158px + var(--edge)); bottom: 92px; width: 54px; height: 54px; }
+.ob-timeShift { right: calc(118px + var(--edge)); bottom: 158px; width: 50px; height: 50px; }
+.ob-sight { right: calc(54px + var(--edge)); bottom: 172px; width: 48px; height: 48px; }
+.ob-fold { right: calc(222px + var(--edge)); bottom: 86px; width: 52px; height: 52px; border-color: #ffc25a; background: #3a290e80; } .ob-fold.call { border-color: #ffe2a6; background: #6b4a1299; box-shadow: 0 0 10px #ffc25a88; }
+.ob-use { right: calc(188px + var(--edge)); bottom: 154px; width: 44px; height: 44px; } .ob-use.call { border-color: #ffc25a; box-shadow: 0 0 10px #ffc25a88; }
+.ob-lock { right: calc(248px + var(--edge)); bottom: 152px; width: 46px; height: 46px; }
+.ob-run { left: calc(176px + var(--edge-l)); bottom: 146px; width: 46px; height: 46px; }
+.o-life { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 9px; align-items: center; background: #0a183077; border-radius: 24px; padding: 4px 16px 4px 4px; }
+.o-face { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; } .o-face img, .o-face svg { width: 100%; height: 100%; object-fit: cover; }
+.o-life b { color: #9df3c4; margin-left: 6px; }
+.o-bar { width: 170px; height: 6px; border-radius: 3px; background: #fff3; margin-top: 3px; overflow: hidden; } .o-bar u { display: block; height: 100%; border-radius: 3px; background: #5fe39a; transition: width 0.12s linear; } .o-bar u.low { background: #ff6b7a; }
+.o-energy { height: 4px; } .o-energy u { background: #ffc25a; }
+.ohud kbd { display: none; font: 600 9px var(--ui); padding: 1px 4px; border-radius: 4px; border: 1px solid #ffffff55; background: #0a1830aa; }
+/* the Underfold is bright: the same glass, a little darker */
+.open-under .ohud .ob, .open-under .o-top button, .open-under .ow, .open-under .o-goal, .open-under .o-note, .open-under .o-life, .open-under .o-stick { background-color: #1c103a99; }
+
+/* keys and mouse: no stick; the buttons become a small row that names the keys */
+.keys .o-stick, .keys .o-zone { display: none; }
+.keys .o-btns { position: absolute; right: 14px; bottom: 16px; display: flex; gap: 7px; }
+.keys .ob { position: relative; inset: auto; width: 38px; height: 38px; margin-bottom: 14px; } .keys .ob-attack { border-width: 1.5px; } .keys .ob-attack i, .keys .ob i { bottom: auto; top: -11px; font-size: 7.5px; }
+.keys .ob kbd { display: block; position: absolute; bottom: -15px; } .keys .ow kbd { display: block; position: absolute; right: 3px; top: 3px; }
+.keys .o-life { left: 14px; transform: none; }
+
+.o-sheet { position: absolute; inset: 0; display: grid; place-items: center; background: #03081466; pointer-events: auto; font-weight: 400; }
+.o-panel.modal { width: 700px; max-width: 94%; max-height: 408px; padding: 12px 18px; font-size: 12px; }
+.o-panel h2 { font-size: 18px; margin: 0 0 8px; } .o-panel p { margin: 0 0 5px; color: var(--muted); }
+.o-panel .btn { margin: 8px auto 0; padding: 7px 10px; width: auto; min-width: 150px; font-size: 13px; }
+.o-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; }
+.o-card { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid #ffffff33; border-radius: 9px; background: #0a183088; } .ohud .o-card { padding: 12px; margin-bottom: 8px; } .o-card.on { border-color: #7fe9f5; }
+.o-card svg { width: 34px; flex: none; } .o-card div { flex: 1; } .o-card b, .o-cols li b { display: block; font-size: 13px; } .o-card span, .o-cols li span { display: block; color: var(--muted); font-size: 11px; line-height: 1.35; } .o-card em { font-style: normal; color: #ffc25a; font-size: 11px; }
+.o-cols ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; align-content: start; } .o-cols li { display: flex; gap: 10px; align-items: center; } .o-cols li > svg, .o-cols li > .pico { width: 34px; height: 34px; flex: none; }
+.o-panel kbd { display: inline-block; vertical-align: 1px; }
+.o-mapcols { grid-template-columns: 290px 1fr; } .o-big canvas { width: 290px; height: 290px; border-radius: 10px; display: block; }
+.o-places { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .ohud .o-places .btn { margin: 0; min-width: 0; padding: 9px 6px; font-size: 12px; } .o-panel .o-key { margin-top: 10px; }
+.open-place .menu-foot { display: block; }
+.reduce-motion .o-hurt.on { animation: none; }
+body:has(.ohud:not(.hidden)) #fullscreen-btn { display: none; } /* it would lie on the Equipment button; the start menu has it */

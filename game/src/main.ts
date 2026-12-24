@@ -1,5 +1,6 @@
 import { bindAndroidBack, isNativeApp } from './platform/native';
 import './ui/styles.css';
+import { softenGlow } from './effects/softGlow';
 import { Game, INIT_STEPS, sessionCharacterStyle, type InitStep } from './core/Game';
 import { LoadProgress } from './core/LoadProgress';
 import { preload } from './core/preload';
@@ -10,8 +11,12 @@ import { WAYSTONE_TRIALS } from './levels/data/waystoneTrials';
 import { CAMPAIGN_LEVELS, campaignLevel } from './levels/campaign';
 import type { LevelDef } from './levels/LevelData';
 
+softenGlow();
+
 /** ?level=fold opens the movement and dimension test room (docs/PROTOTYPE_MOVEMENT.md): its own code, its own save. */
 const TEST_ROOM = new URLSearchParams(location.search).get('level') === 'fold';
+/** ?level=open opens the open test place (docs/OPEN_PLACE_DESIGN.md): free movement, its own code, its own save. */
+const OPEN_PLACE = new URLSearchParams(location.search).get('level') === 'open';
 
 /**
  * ?level=trials loads the character preview; ?level=1..6 a built campaign
@@ -64,7 +69,8 @@ async function boot(): Promise<void> {
     return;
   }
   const room = TEST_ROOM ? await import('./prototype/ProtoGame') : null;
-  const levelDef = room ? (await import('./prototype/ProtoView')).ROOM_LEVEL : pickLevel();
+  const open = OPEN_PLACE ? await import('./open/OpenGame') : null;
+  const levelDef = room ? (await import('./prototype/ProtoView')).ROOM_LEVEL : open ? (await import('./open/OpenView')).OPEN_LEVEL : pickLevel();
   const progress = new LoadProgress();
   const base = import.meta.env.BASE_URL;
   const style = sessionCharacterStyle();
@@ -101,7 +107,7 @@ async function boot(): Promise<void> {
     });
   });
 
-  const game = room ? new room.ProtoGame(document.getElementById('game')!) : new Game(document.getElementById('game')!, levelDef);
+  const game = room ? new room.ProtoGame(document.getElementById('game')!) : open ? new open.OpenGame(document.getElementById('game')!) : new Game(document.getElementById('game')!, levelDef);
   let current: InitStep | null = null;
   await game.init((step, label) => {
     if (current) progress.complete(`step:${current}`);
