@@ -1,0 +1,22 @@
+/* Test room only (docs/PROTOTYPE_MOVEMENT.md). Uses the game's own panels, buttons and variables. */
+.proto-iris { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 8; transition: opacity 0.32s ease-in;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), #fffaf0 0 18%, #ffe2a6 30%, #5fe0f5 48%, #14486b 78%, #0a1830 100%); }
+.proto-iris.on { opacity: 1; }
+.proto-iris.out { transition: opacity 0.5s ease-out; }
+.reduce-motion .proto-iris { background: #10203a; }
+.proto-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.proto-parts .btn { font-size: 12px; padding: 7px 6px; margin: 0; width: auto; min-width: 0; }
+.proto-parts-label { margin: 10px 0 0; font-size: 12px; letter-spacing: 0.08em; opacity: 0.75; }
+/* only Aaron is here: no character switching */
+.proto-room .hud-switches, .proto-room .touch-top [data-action="characterSelect"] { display: none; }
+/* the camera looks down more than in the levels, so the prompt goes below the hero's feet */
+.proto-room .interact-prompt { bottom: 17%; }
+/* the Underfold is bright: the same glass, a little darker, keeps the words readable */
+.proto-under .ui-root .hud .panel, .proto-under .combat-hud .panel, .proto-under .hint, .proto-under .interact-prompt { background: rgba(28, 16, 58, 0.66); }
+.proto-under .hud-core.disabled { opacity: 0.75; }
+/* the pause panel with its extra "Go to part" buttons must fit a phone held sideways */
+@media (max-height: 520px) {
+  .modal.proto-pause { width: min(560px, calc(92 * var(--vw))); padding: 12px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+  .modal.proto-pause > h2, .modal.proto-pause > .proto-parts, .modal.proto-pause > .proto-parts-label { grid-column: 1 / -1; margin: 0; }
+  .modal.proto-pause > .btn { margin: 0; padding-block: 9px; font-size: 14px; }
+}

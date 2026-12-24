@@ -10,6 +10,9 @@ import { WAYSTONE_TRIALS } from './levels/data/waystoneTrials';
 import { CAMPAIGN_LEVELS, campaignLevel } from './levels/campaign';
 import type { LevelDef } from './levels/LevelData';
 
+/** ?level=fold opens the movement and dimension test room (docs/PROTOTYPE_MOVEMENT.md): its own code, its own save. */
+const TEST_ROOM = new URLSearchParams(location.search).get('level') === 'fold';
+
 /**
  * ?level=trials loads the character preview; ?level=1..6 a built campaign
  * level; anything else (or a level that is not built) loads Level 1, whose
@@ -60,7 +63,8 @@ async function boot(): Promise<void> {
     showFatal(new Error('WebGL is not available on this device or browser'));
     return;
   }
-  const levelDef = pickLevel();
+  const room = TEST_ROOM ? await import('./prototype/ProtoGame') : null;
+  const levelDef = room ? (await import('./prototype/ProtoView')).ROOM_LEVEL : pickLevel();
   const progress = new LoadProgress();
   const base = import.meta.env.BASE_URL;
   const style = sessionCharacterStyle();
@@ -97,7 +101,7 @@ async function boot(): Promise<void> {
     });
   });
 
-  const game = new Game(document.getElementById('game')!, levelDef);
+  const game = room ? new room.ProtoGame(document.getElementById('game')!) : new Game(document.getElementById('game')!, levelDef);
   let current: InitStep | null = null;
   await game.init((step, label) => {
     if (current) progress.complete(`step:${current}`);

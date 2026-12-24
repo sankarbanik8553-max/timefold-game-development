@@ -1,5 +1,9 @@
 # Development Status
 
+## Prototype: movement and the second dimension (2026-12-24, waiting for the owner's review)
+✅ A separate test room (`?level=fold`): Three Paths, Sky Moves, The Fold and the Underfold working together. See PROTOTYPE_MOVEMENT.md.
+- Not part of any level. Levels 14 and later are not started. Not tested on a real phone.
+
 ## Milestone 8: Echo Caverns, the Echo Guardian, Rubies, the journey map (2026-12-24)
 ✅ **Chapter 5, Levels 12–13**: steps that belong to an age, false walls, a cave that answers backwards. 13 of 20 levels are built.
 ✅ **The Echo Guardian**, the second boss, in four phases (ENEMY_BIBLE).
