@@ -86,3 +86,11 @@ stand here long ago?") to the Time Shrine. Story flag `proto-forest-gate-solved`
 - A data log mentions a visit by "the one who ordered the Engine", without a name.
 - **Chapter ending** — the Engine is gone: forty wagons took it east, into caverns where every sound comes back changed. Leads into
   Chapter 5, Echo Caverns. All text is original.
+
+## Chapter 5 narrative content (Echo Caverns, Levels 12–13)
+- **L12 The Answering Dark** — the Engine was taken into caverns where every sound comes back changed, so that it could learn to hear. Asked to
+  choose one moment to hold, it asked which one was the good one; nobody could agree. Where it first listened, time hardened into **Rubies**.
+- **L13 The Memory Well** — the Echo Guardian keeps every sound that was ever made. It steps aside for the first ones who answer it.
+- **The Great Fracture**: the Engine said no ("They are all good ones"), and was switched on anyway. It was an order, not an attack or an accident.
+- The one who gave the order still has no name: someone has cut it out of the well. The Keeper stays for Chapters 7 and 8.
+- **Chapter ending** — the Engine was moved once more, "as far up as there is". Leads into Chapter 6, Temporal Peaks. All text is original.

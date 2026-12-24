@@ -76,6 +76,11 @@ the spear goes `sealed → free → claimed`.
 - **Echoes** (`decoys`) never touch the player and are not counted as enemies.
 - **Fixed**: an enemy that had just appeared was not counted in the same step, so fights meant for one enemy at a time could start with two.
 
+### Additions for the Echo Guardian (Milestone 8)
+- Attack `recall` strikes at `marks`, the places of the last three slams; they are forgotten between phases.
+- A phase with `echoes` puts the boss on one of `echoSpots` and false figures (`decoys`) on the others; `strikeBox` decides what a swing touches.
+- A phase with `flinch` closes after that many strikes in one opening. The Warden and the Stillwater Guardian use none of these.
+
 ## Time Shift and abilities
 
 - **Time Shift**: Shadowlings exist only in the Present. Shifting to the Past makes them dormant:

@@ -3,13 +3,15 @@ import { RUBY_INTRO_LEVEL } from './CharacterData';
 import { characterById } from './CharacterRegistry';
 
 /**
- * Recruitment rules (pure functions, unit-tested). Saving this state and the Ruby wallet UI arrive
- * in Milestone 6; until then the site shows a new player's state.
+ * Recruitment rules (pure functions, unit-tested). The Rubies and the recruited characters live in
+ * the game's save; `recruitInSave` (services/game/gameSave.ts) applies these rules to it.
  */
 export interface PlayerCharacterState {
   /** Highest level the player has completed (0 = none). */
   levelsCompleted: number;
   rubies: number;
+  /** The first Ruby has been found: the wallet is open. */
+  wallet?: boolean;
   /** Characters recruited with Rubies (story characters are derived from levelsCompleted). */
   purchased: string[];
   /** Characters the game's save lists as recruited (recruits can join part-way through a level). */
@@ -19,10 +21,10 @@ export interface PlayerCharacterState {
 export const NEW_PLAYER: PlayerCharacterState = { levelsCompleted: 0, rubies: 0, purchased: [] };
 
 /**
- * The Ruby wallet opens with the Ruby story event in Level 12 (Echo Caverns). Until the game reports
- * that event, completing Level 12 stands in for it.
+ * The Ruby wallet opens with the Ruby story event in Level 12 (Echo Caverns): the first Ruby, on the
+ * road. A save that has completed Level 12 has passed it.
  */
-export const walletActive = (s: PlayerCharacterState) => s.levelsCompleted >= RUBY_INTRO_LEVEL;
+export const walletActive = (s: PlayerCharacterState) => s.wallet === true || s.levelsCompleted >= RUBY_INTRO_LEVEL;
 
 export function isOwned(c: CharacterRecord, s: PlayerCharacterState): boolean {
   if (s.unlocked?.includes(c.id)) return true;
@@ -78,11 +80,11 @@ export function cardStatus(c: CharacterRecord, s: PlayerCharacterState): string 
   return '';
 }
 
-/**
- * The player's state as the game's save records it. The game has no Rubies yet (they arrive with
- * Level 12), so the wallet stays at 0 and nothing has been bought.
- */
-export function stateFromSave(save: { completedLevels: readonly number[]; unlockedCharacters: readonly string[] }): PlayerCharacterState {
-  return { levelsCompleted: Math.max(0, ...save.completedLevels), rubies: 0, purchased: [], unlocked: [...save.unlockedCharacters] };
+/** The player's state as the game's save records it. */
+export function stateFromSave(save: {
+  completedLevels: readonly number[]; unlockedCharacters: readonly string[]; rubies?: number; wallet?: boolean; recruited?: readonly string[];
+}): PlayerCharacterState {
+  // only characters that are for sale can have been bought, whatever the save says
+  const purchased = (save.recruited ?? []).filter((id) => characterById(id)?.recruitment.kind === 'ruby');
+  return { levelsCompleted: Math.max(0, ...save.completedLevels), rubies: save.rubies ?? 0, wallet: save.wallet ?? false, purchased, unlocked: [...save.unlockedCharacters] };
 }
-

@@ -85,7 +85,7 @@ export interface CombatSnapshot {
   guardian: {
     id: string; state: string; x: number; phase: number; hp: number; maxHp: number; telegraph: number; attack: string;
     warded: boolean; wardEra: Era; waves: { x: number; era: Era }[]; spear: string; falls: number;
-    sealed: boolean; lit: number[];
+    sealed: boolean; lit: number[]; marks: number[]; decoys: number[];
   } | null;
 }
 
@@ -346,8 +346,8 @@ export class CombatManager {
 
     if (hb) this.popEchoes(hb, ev);
 
-    if (hb && g && !this.attack.hitThisSwing.has(GUARDIAN_UID) && overlaps(hb, g.hurtbox())) {
-      const hits = g.hit(this.attack.damage, p.era, inField);
+    if (hb && g && !this.attack.hitThisSwing.has(GUARDIAN_UID)) {
+      const hits = g.strikeBox(hb, this.attack.damage, p.era, inField);
       if (hits.length) this.attack.hitThisSwing.add(GUARDIAN_UID);
       ev.push(...hits);
     }
@@ -443,7 +443,7 @@ export class CombatManager {
     }
     this.popEchoes(box, ev);
     const g = this.guardian;
-    if (g && overlaps(box, g.hurtbox())) ev.push(...g.hit(1, p.era, fieldTimeScale(inp.field, g.x, g.y + 1) < 1));
+    if (g) ev.push(...g.strikeBox(box, 1, p.era, fieldTimeScale(inp.field, g.x, g.y + 1) < 1));
   }
 
   private cast(k: CombatSkill, inp: CombatInput, ev: CombatEvent[]): void {
@@ -525,9 +525,10 @@ export class CombatManager {
         c.hit.add(e.uid);
         this.strike(e, c.damage, from, ev, true);
       }
-      if (g && !c.hit.has(GUARDIAN_UID) && overlaps(box, g.hurtbox())) {
-        c.hit.add(GUARDIAN_UID);
-        ev.push(...g.hit(1, p.era, inField));
+      if (g && !c.hit.has(GUARDIAN_UID)) {
+        const hits = g.strikeBox(box, 1, p.era, inField);
+        if (overlaps(box, g.hurtbox())) c.hit.add(GUARDIAN_UID);
+        ev.push(...hits);
       }
       if (c.left <= 0) sk.cut = null;
     }
@@ -582,7 +583,7 @@ export class CombatManager {
       guardian: this.guardian && {
         id: this.guardian.def.id, state: this.guardian.state, x: +this.guardian.x.toFixed(2), phase: this.guardian.phaseIndex,
         hp: this.guardian.hp, maxHp: this.guardian.maxHp, telegraph: +this.guardian.telegraph.toFixed(2), attack: this.guardian.attack,
-        sealed: this.guardian.sealed,
+        sealed: this.guardian.sealed, marks: this.guardian.marks.map((x) => +x.toFixed(2)), decoys: [...this.guardian.decoys],
         lit: this.guardian.attack === 'vents' && ['windup', 'strike'].includes(this.guardian.state) ? this.guardian.litVents : [],
         warded: this.guardian.warded(this.lastEra, false), wardEra: this.guardian.wardEra,
         waves: this.guardian.waves.map((w) => ({ x: +w.x.toFixed(2), era: w.era })), spear: this.guardian.spear, falls: this.guardian.falls,

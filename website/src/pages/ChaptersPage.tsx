@@ -31,7 +31,7 @@ export function ChaptersPage() {
             <article key={r.id} className="chapter-card frame" style={{ ['--accent' as string]: r.accent }} data-chapter={r.number}>
               <div className="cc-art" style={{ backgroundImage: `url(${r.image})` }} role="img" aria-label={`${r.name} illustration`}>
                 <span className="cc-num"><RegionEmblem region={r} size={56} /></span>
-                <span className={`chip status-${r.status}`}>{STATUS_LABEL[r.status]}</span>
+                <span className={`chip status-${r.status}`}>{built > 0 && built < lv.length ? 'Partly built' : STATUS_LABEL[r.status]}</span>
               </div>
               <div className="cc-body">
                 <h2>{r.name}</h2>

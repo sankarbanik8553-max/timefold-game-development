@@ -1,5 +1,14 @@
 # Development Status
 
+## Milestone 8: Echo Caverns, the Echo Guardian, Rubies, the journey map (2026-12-24)
+✅ **Chapter 5, Levels 12–13**: steps that belong to an age, false walls, a cave that answers backwards. 13 of 20 levels are built.
+✅ **The Echo Guardian**, the second boss, in four phases (ENEMY_BIBLE).
+✅ **Rubies**: five to find (three in Level 12, two in Level 13), counted once each, spent on the lobby's Characters page.
+✅ **The journey map** (user request): after a level the hero walks the world map to the next one; into a new chapter the mist opens and its picture
+   unfolds. 4 to 7 seconds, a tap skips it, reduced motion goes straight to the end (`progression/journey.ts`, `ui/JourneyMap.ts`).
+- Characters recruited with Rubies stand and speak in the lobby. **They cannot be played in levels yet**, and the lobby says so before anyone pays.
+- Missing: an own model, recorded sounds and music for the Echo Guardian. Not tested on a real phone; no person has judged the difficulty.
+
 ## Milestone 7: smooth play, realistic scenery, balance (2026-12-24, user requests)
 ✅ **Lag**: seven causes found and fixed, weak phones start in a light picture and earn a richer one. See PERFORMANCE.md.
 ✅ **Scattering while running**: enemies, platforms and bolts moved in steps while the camera moved smoothly; walk and run animations did

@@ -103,7 +103,7 @@ export function InfoPanel({ region, level, onSelectLevel, onSelectRegion, onBack
         <div className="info-main">
           <div className="info-head">
             <button type="button" className="back" onClick={onBack} aria-label="Back to the whole map"><BackIcon /> World</button>
-            <span className={`chip status-${r.status}`}>{STATUS_LABEL[r.status]}</span>
+            <span className={`chip status-${r.status}`}>{built > 0 && built < lv.length ? 'Partly built' : STATUS_LABEL[r.status]}</span>
           </div>
           <h2>Chapter {r.number} · {r.name} <span className="range">Lv. {r.firstLevel} – {r.lastLevel}</span></h2>
           <div className="rule" aria-hidden="true" />

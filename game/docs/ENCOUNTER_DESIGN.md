@@ -28,7 +28,7 @@
 | Levels | Careful player | Player who never dodges |
 |---|---|---|
 | 3–7 | no falls, 4–13 s a fight | no falls, up to 3 hits |
-| 8–11 | at most 1 fall, up to 38 s | up to 3 falls, then the fight turns gentler |
+| 8–13 | at most 1 fall, up to 38 s | up to 3 falls, then the fight turns gentler |
 
 `tests/balance.test.ts` keeps it so: a careful player falls at most once in any fight and none lasts 50 s; Levels 8–11 hit harder than
 3–6; dodging saves at least 40 % of the hits. The Iron Gate and Foundry Row were reordered so that a drone does not arrive last behind a crowd.
@@ -48,6 +48,8 @@ Levels 3–7 are easy for the simulated player; whether they are for a person is
 | 9 | 11 | Something on the Trail (2), Tram Square (4), The Long Market (5) | 173 m |
 | 10 | 12 | Three of the Same (2), Foundry Row (5), The Night Shift (5) | 190 m |
 | 11 | 13 and the Warden | The Outer Yard (4), The Boiler Hall (4), The Last Guard (5) | 194 m |
+| 12 | 14 | The Whispers (5), The Crystal Throat (4), The Lost Wagons (5) | 229 m |
+| 13 | 15 and the Echo Guardian | The Old Voices (5), The Deep Watch (5), The Last Chorus (5) | 236 m |
 
 The road is the stretch added before each goal (`levels/road.ts`, `levels/data/roads.ts`; see LEVEL_DESIGN). Road fights give no
 reward. The first fights of each level, described below, teach its new enemy and give that level's upgrade.
@@ -171,9 +173,18 @@ her Shock Pulse is there for the drones of Foundry Row.
 Checked by `tests/abandonedCity.test.ts`, `tests/combatM6.test.ts` (simulated players win with the posts, with Nyra's pulse, and by
 patience alone) and `npm run smoke:city` (real key presses).
 
+## Level 13 — finale: *The Echo Guardian* (`echo-guardian`, Milestone 8)
+
+- **Arena**: 18 m of flat floor at the bottom of the well, a waystone before it, the third Time Spear inside.
+- Start, losing and winning work as for the Warden. The phases are described in ENEMY_BIBLE.
+- **Its core closes after two strikes** (`flinch`). Without that a simulated player beat it in 25 seconds and never saw half of its ideas.
+- The Deep Watch was reordered: a drone, a stalker and a hound together made a careful player fall three times.
+
+Checked by `tests/echoCaverns.test.ts` (simulated players win with and without Echo Sight) and `npm run smoke:caverns` (real key presses).
+
 ## Next encounters (planned)
 
 | Level | Idea | Needs |
 |---|---|---|
-| 12–15 | Mixed groups of the advanced enemies, the Echo Guardian (boss) | Echo Caverns, Levels 12 and later |
+| 14–15 | Mixed groups of the advanced enemies | Temporal Peaks, Levels 14 and 15 |
 | 16+ | Four elite enemies | Levels 16 and later (owner's decision, 2026-12-24) |

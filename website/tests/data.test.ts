@@ -56,8 +56,8 @@ describe('levels', () => {
     for (const l of LEVELS) expect(l.regionId).toBe(regionOfLevel(l.number)?.id);
     for (const [id, , first, last] of ALLOCATION) expect(levelsOfRegion(id)).toHaveLength(last - first + 1);
   });
-  it('only Levels 1–11 are marked developed (built in the game)', () => {
-    expect(LEVELS.filter((l) => l.developed).map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  it('only Levels 1–13 are marked developed (built in the game)', () => {
+    expect(LEVELS.filter((l) => l.developed).map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   });
   it('undeveloped levels carry no invented details', () => {
     for (const l of LEVELS.filter((x) => !x.developed)) {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BlockDef, DecorDef } from '../levels/LevelData';
 import type { Materials } from './materials';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bakeWorldUVs, canopyGeometry, mergeByMaterial, trunkGeometry } from './realism';
 import { scenery, type ScanModel } from './scenery';
@@ -444,6 +445,34 @@ export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group
         const s = new THREE.Mesh(scenery() ? shardGeometry(0.1 + r() * 0.13, h) : new THREE.CylinderGeometry(0.05, 0.14 + r() * 0.12, h, 6), M.fracture);
         s.position.set((r() - 0.5) * 1.3, h / 2 - 0.1, (r() - 0.5) * 0.7);
         s.rotation.set((r() - 0.5) * 0.5, r() * 3, (r() - 0.5) * 0.8);
+        g.add(s);
+      }
+      break;
+    }
+    case 'inscription': {
+      // a wall of writing: rows of thin glowing runes cut into a leaning slab
+      const slab = box(2.4, 2.8, 0.4, M.ruin, 0, 1.35, 0);
+      g.add(slab, box(2.6, 0.18, 0.5, M.gold, 0, 2.8, 0));
+      const strokes: THREE.BufferGeometry[] = [];
+      const line = (x: number, y: number, w: number, h: number, turn = 0) => strokes.push(new THREE.PlaneGeometry(w, h).rotateZ(turn).translate(x, y, 0.21));
+      for (let row = 0; row < 7; row++) {
+        for (let x = -0.94; x < 0.9; x += 0.2) {
+          if (r() < 0.16) continue; // a gap between words, or a letter worn away
+          const y = 2.36 - row * 0.33;
+          line(x, y, 0.024, 0.2);
+          if (r() < 0.7) line(x + 0.05, y + (r() < 0.5 ? 0.08 : -0.02), 0.1, 0.022, (r() - 0.5) * 1.1);
+          if (r() < 0.45) line(x + 0.09, y - 0.03, 0.022, 0.11 + r() * 0.06);
+        }
+      }
+      g.add(new THREE.Mesh(mergeGeometries(strokes)!, M.chronariGlow));
+      g.rotation.x = -0.06;
+      break;
+    }
+    case 'stalagmite': {
+      for (let i = 0; i < 4; i++) {
+        const h = 0.8 + r() * 2.2;
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.28 + r() * 0.25, h, 7, 2), M.rock);
+        s.position.set((r() - 0.5) * 1.8, h / 2 - 0.1, (r() - 0.5) * 0.9);
         g.add(s);
       }
       break;

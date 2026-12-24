@@ -36,10 +36,11 @@ const enter = async (page) => {
 };
 /** Pairs of lobby controls that touch each other or run off the screen. */
 const clashes = (page) => page.evaluate(() => {
-  const sel = ['.lb-profile', '.lb-sys', '.lb-menu', '.lb-party', '.lb-hero', '.lb-play'];
-  const b = sel.map((q) => [q, document.querySelector(q)?.getBoundingClientRect()]).filter(([, x]) => x);
+  const sel = ['.lb-profile', '.lb-wallet', '.lb-goal', '.lb-sys', '.lb-menu', '.lb-party', '.lb-hero', '.lb-play'];
+  const el = Object.fromEntries(sel.map((q) => [q, document.querySelector(q)]));
+  const b = sel.map((q) => [q, el[q]?.getBoundingClientRect()]).filter(([, x]) => x);
   const bad = b.filter(([, x]) => x.left < 0 || x.top < 0 || x.right > innerWidth + 0.5 || x.bottom > innerHeight + 0.5).map(([q]) => `${q} off screen`);
-  b.forEach(([q, x], i) => b.slice(i + 1).forEach(([w, y]) => { if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) bad.push(`${q} × ${w}`); }));
+  b.forEach(([q, x], i) => b.slice(i + 1).forEach(([w, y]) => { if (!el[q].contains(el[w]) && !el[w].contains(el[q]) && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) bad.push(`${q} × ${w}`); }));
   return bad;
 });
 /** A saved game, written the way the game writes it. */
@@ -143,6 +144,8 @@ try {
   check('pressing it again leaves full screen', await page.evaluate(() => !document.fullscreenElement)
     && (await page.getAttribute('[data-testid="fullscreen-toggle"]', 'aria-pressed')) === 'false');
   check('player card: name and level', /Explorer/.test(await page.textContent('[data-testid="lobby-profile"]')) && /Level 1/.test(await page.textContent('[data-testid="lobby-profile"]')));
+  check('new player: no stars, no shards, and a first goal for Level 1', (await page.textContent('[data-testid="lobby-wallet"]')) === '00' && /Goal · Level 1/.test(await page.textContent('[data-testid="lobby-goal"]')));
+  check('the lobby place is loaded', await page.evaluate(() => document.querySelector('.lobby-place img').naturalWidth > 2000));
   check('no party buttons while Aaron travels alone', !(await page.$('[data-testid="lobby-roster"]')));
   check('only Aaron is in the scene', (await page.getAttribute('[data-testid="lobby-scene"]', 'data-shown')) === 'aaron');
   check('Aaron stands in the centre', (await page.textContent('[data-testid="hero-plate"]')).includes('Aaron'));
@@ -177,12 +180,12 @@ try {
   check('exactly 50 level markers', (await page.$$('[data-level]')).length === 50);
   const states = await page.$$eval('[data-level]', (els) => els.map((e) => [Number(e.dataset.level), e.dataset.state]));
   const byState = (s) => states.filter(([, st]) => st === s).map(([n]) => n);
-  check('new player: Level 1 is current, built Levels 2–11 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
-    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
-  check('No level is marked coming soon: 1–11 are built, the rest planned', byState('comingSoon').length === 0);
-  check('Levels 12–50 planned', byState('planned').length === 39 && byState('planned')[0] === 12);
+  check('new player: Level 1 is current, built Levels 2–13 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
+    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
+  check('No level is marked coming soon: 1–13 are built, the rest planned', byState('comingSoon').length === 0);
+  check('Levels 14–50 planned', byState('planned').length === 37 && byState('planned')[0] === 14);
   check('nothing completed without a saved game', byState('completed').length === 0);
-  check('journey overview shows 11/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('11'));
+  check('journey overview shows 13/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('13'));
   check('world intro panel shown', !!(await page.$('[data-panel="world"]')));
 
   // Region selection
@@ -454,17 +457,47 @@ try {
   await page.reload();
   await page.waitForSelector('.pf-badges li.got');
   const pf = await page.textContent('.profile-page');
-  check('profile shows the real save', /3 of 11/.test(pf) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
+  check('profile shows the real save', /3 of 13/.test(pf) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
   await page.waitForFunction(() => document.getElementById('boot').hidden);
   await page.screenshot({ path: `${SHOTS}/19-profile.png` });
-  check('profile shows the rank and stars', /Trailfinder/.test(await page.textContent('[data-testid="pf-rank"]')) && /4 of 33/.test(pf), pf.slice(0, 200));
+  check('profile shows the rank and stars', /Trailfinder/.test(await page.textContent('[data-testid="pf-rank"]')) && /4 of 39/.test(pf), pf.slice(0, 200));
+
+  // Rubies: found from Level 12 on, spent once, after a clear question
+  const RICH = { ...SAVE, completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], rubies: 4, collectibles: { 'ch5-answering-dark:ruby-first': true }, keepMe: 'untouched' };
+  const slot = () => page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('timefold'); rq.onsuccess = () => { const q = rq.result.transaction('saves').objectStore('saves').get('slot1'); q.onsuccess = () => { rq.result.close(); res(q.result); }; }; }));
+  await putSave(page, RICH);
+  await page.goto(`${BASE}#/characters/solaris`);
+  await page.reload();
+  await page.waitForSelector('[data-testid="unlock-btn"]');
+  await page.waitForFunction(() => /You have 4/.test(document.querySelector('[data-testid="unlock-reason"]').textContent));
+  check('Solaris costs more than the wallet holds: no way to pay', await page.isDisabled('[data-testid="unlock-btn"]'));
+  await page.click('[data-character="vexa"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="details"] h2').textContent === 'Vexa');
+  await page.click('[data-testid="unlock-btn"]');
+  check('unlocking asks first, says the price and what is left', /Unlock Vexa for/.test(await page.textContent('[data-testid="unlock-ask"]')) && /You keep 1/.test(await page.textContent('[data-testid="unlock-ask"]')), await page.textContent('[data-testid="unlock-ask"]'));
+  await page.screenshot({ path: `${SHOTS}/22-unlock.png` });
+  await page.click('[data-testid="unlock-no"]');
+  check('Not now spends nothing', (await slot()).rubies === 4);
+  await page.click('[data-testid="unlock-btn"]');
+  await page.evaluate(() => { const b = document.querySelector('[data-testid="unlock-yes"]'); b.click(); b.click(); b.click(); });
+  await page.waitForSelector('[data-testid="use-hero"]');
+  const after = await slot();
+  check('three quick taps pay once; the rest of the save is untouched', after.rubies === 1 && JSON.stringify(after.recruited) === '["vexa"]' && after.keepMe === 'untouched' && after.completedLevels.length === 11, JSON.stringify([after.rubies, after.recruited]));
+  check('Vexa can stand in the lobby now', (await page.textContent('[data-character="vexa"]')).includes('Owned') && (await page.textContent('[data-testid="use-hero"]')) === 'Show in lobby');
+  await page.reload();
+  await page.waitForSelector('[data-testid="use-hero"]');
+  await page.goto(`${BASE}#/`);
+  await page.waitForSelector('[data-testid="lobby-rubies"]');
+  check('the lobby shows the Rubies left', (await page.textContent('[data-testid="lobby-rubies"]')) === '1');
+  await putSave(page, SAVE);
+  await page.reload();
 
   // Missions: stars, best times and rank from the same save
   await page.goto(`${BASE}#/`);
   await page.click('[data-testid="lobby-missions"]');
   await page.waitForSelector('.missions-page');
   const row = (n) => page.locator(`[data-mission-level="${n}"]`);
-  check('missions: rank and stars from the real save', (await page.textContent('[data-testid="ms-rank"]')) === 'Trailfinder' && /4 of 33 stars · 6 more for Timekeeper/.test(await page.textContent('[data-testid="ms-stars"]')));
+  check('missions: rank and stars from the real save', (await page.textContent('[data-testid="ms-rank"]')) === 'Trailfinder' && /4 of 39 stars · 6 more for Timekeeper/.test(await page.textContent('[data-testid="ms-stars"]')));
   check('missions: Level 1 shows three stars and its time', await row(1).locator('.ms-stars .got').count() === 3 && /Past Self 1:23\.4/.test(await row(1).innerText()), await row(1).innerText());
   check('missions: a level without a run says so; a locked one cannot be started', /No Past Self yet/.test(await row(3).innerText()) && /Complete Level 4 first/.test(await row(5).innerText()) && await row(5).locator('button').count() === 0);
   await page.screenshot({ path: `${SHOTS}/21-missions.png` });
@@ -472,6 +505,7 @@ try {
   await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
   check('with Aerin in the party: two party buttons, next is Level 4', (await page.$$('[data-testid="lobby-roster"] [data-char]')).length === 2
     && /Level 4/.test(await page.textContent('[data-testid="play-detail"]')));
+  check('stars and shards come from the save', (await page.textContent('[data-testid="lobby-wallet"]')) === '47', await page.textContent('[data-testid="lobby-wallet"]'));
   await page.click('[data-testid="lobby-roster"] [data-char="aerin"]');
   await page.waitForTimeout(2500);
   check('tapping Aerin puts Aerin in the lobby', /Aerin/.test(await page.textContent('[data-testid="hero-plate"]')));
@@ -568,10 +602,12 @@ try {
   await sp.waitForTimeout(1500);
   check('sideways: full party of four, controls clear of each other', (await sp.$$('[data-testid="lobby-roster"] [data-char]')).length === 4 && (await clashes(sp)).length === 0, (await clashes(sp)).join(', '));
   const covered = await sp.evaluate(() => { // the character: middle third, below the top bar and above the name
-    const b = [...document.querySelectorAll('.lb-profile, .lb-sys, .lb-menu button, .lb-party, .lb-play')].map((e) => e.getBoundingClientRect());
+    const b = [...document.querySelectorAll('.lb-profile, .lb-goal, .lb-sys, .lb-menu button, .lb-party, .lb-play')].map((e) => e.getBoundingClientRect());
     return b.filter((r) => r.right > innerWidth * 0.36 && r.left < innerWidth * 0.64).length;
   });
   check('sideways: nothing in front of the character', covered === 0, String(covered));
+  const menuBox = await sp.evaluate(() => { const r = document.querySelector('.lb-menu').getBoundingClientRect(); return [r.right / innerWidth, r.height > r.width]; });
+  check('sideways: the menu is a column on the left', menuBox[0] < 0.25 && menuBox[1], String(menuBox));
   await sp.screenshot({ path: `${SHOTS}/21-phone-lobby.png` });
   await sctx.close();
 

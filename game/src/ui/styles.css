@@ -604,3 +604,52 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
   .complete-words .chapter-ending { margin: 0; padding: 4px 10px; } .complete-words .lore-kind { font-size: 11px; }
   .complete-actions .btn { padding: 8px; }
 }
+
+/* ---------- The journey after a level (ui/JourneyMap.ts): only transforms and opacity move */
+.journey { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #060b18; cursor: pointer; pointer-events: auto; animation: jm-in 0.4s both; user-select: none; -webkit-user-select: none; perspective: 1100px; }
+@keyframes jm-in { from { opacity: 0; } }
+.jm-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.jm-stage > img { display: block; width: 100%; height: 100%; }
+.jm-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; }
+.jm-road { stroke: #ffe08a; stroke-width: 3; opacity: 0.85; }
+.jm-ahead { stroke: rgba(255, 255, 255, 0.55); stroke-width: 2; stroke-dasharray: 1 7; }
+.jm-leg { stroke: #ffd35c; stroke-width: 4.5; }
+.jm-mist { position: absolute; }
+.jm-mist i { position: absolute; top: 0; width: 72%; height: 100%; background: radial-gradient(closest-side, rgba(21, 27, 48, 0.97) 45%, rgba(35, 44, 72, 0.8) 72%, rgba(40, 50, 80, 0)); }
+.jm-mist i:first-child { left: 0; } .jm-mist i:last-child { right: 0; }
+.jm-mist.opening i { transition: transform 1.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 1.5s; }
+.journey:is([data-phase="unfold"], [data-phase="arrive"]) .jm-mist.opening i { opacity: 0; }
+.journey:is([data-phase="unfold"], [data-phase="arrive"]) .jm-mist.opening i:first-child { transform: translateX(-70%) scale(1.3); }
+.journey:is([data-phase="unfold"], [data-phase="arrive"]) .jm-mist.opening i:last-child { transform: translateX(70%) scale(1.3); }
+.jm-mark { position: absolute; width: 0; height: 0; transform: scale(var(--unit, 1)); }
+.jm-mark b, .jm-mark i { position: absolute; display: grid; place-items: center; border-radius: 50%; font-style: normal; }
+.jm-mark b { left: -19px; top: -19px; width: 38px; height: 38px; border: 2px solid rgba(255, 255, 255, 0.5); background: rgba(8, 18, 38, 0.85); color: #dfe9ff; font: 700 16px var(--display); }
+.jm-mark i { left: 8px; top: -24px; width: 20px; height: 20px; background: #46d67f; color: #04240f; font: 800 13px var(--ui); display: none; }
+.jm-mark:is(.done, .now) b { border-color: var(--gold); color: #ffe3a0; } .jm-mark.done i { display: grid; }
+.jm-mark.now i { display: grid; width: 30px; height: 30px; left: 6px; top: -34px; font-size: 19px; animation: jm-stamp 0.5s 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
+@keyframes jm-stamp { from { transform: scale(3.4) rotate(-30deg); opacity: 0; } }
+.journey[data-phase="arrive"] .jm-mark.next b { background: linear-gradient(#ffe7a6, #d99a26); color: #2b1a00; border-color: #fff3cf; }
+.jm-mark.next::after { content: ''; position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; border: 3px solid #ffe08a; opacity: 0; }
+.journey[data-phase="arrive"] .jm-mark.next::after { animation: jm-ring 1.1s 2 ease-out; }
+@keyframes jm-ring { from { transform: scale(1); opacity: 1; } to { transform: scale(3.6); opacity: 0; } }
+.jm-token { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.jm-token > div { position: absolute; left: -29px; top: -86px; width: 58px; height: 58px; border-radius: 50% 50% 50% 4px; border: 3px solid #ffd76b; overflow: hidden; background: #0b1a33; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.6); transform-origin: 50% 86px; transform: scale(var(--unit, 1)) rotate(-45deg); }
+.jm-token img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; transform: rotate(45deg) scale(1.42); }
+.jm-card { position: absolute; left: 50%; bottom: calc(5vh + var(--safe-b)); transform: translate(-50%, 24px); opacity: 0; transition: transform 0.45s, opacity 0.45s; padding: 10px 30px; text-align: center; width: max-content; max-width: 90vw; background: linear-gradient(90deg, rgba(6, 14, 30, 0), rgba(6, 14, 30, 0.86) 18%, rgba(6, 14, 30, 0.86) 82%, rgba(6, 14, 30, 0)); }
+.journey[data-phase="arrive"] .jm-card { transform: translate(-50%, 0); opacity: 1; }
+.jm-card small, .jm-title small { display: block; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+.jm-card strong { display: block; font: 700 clamp(18px, 3.4vw, 30px) var(--display); color: #fff; }
+.jm-skip { position: absolute; right: calc(16px + var(--safe-r)); top: calc(12px + var(--safe-t)); font-size: 13px; color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 4px #000; }
+/* the new chapter's picture, folded in four like a letter */
+.jm-page { position: absolute; left: 50%; top: 44%; width: min(62vw, 106vh); aspect-ratio: 16 / 9; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; transition: transform 0.6s, opacity 0.5s; }
+.journey[data-phase="unfold"] .jm-page { opacity: 1; transform: translate(-50%, -50%); }
+.journey[data-phase="arrive"] .jm-page { transform: translate(-50%, -50%) scale(0.85); }
+.jm-folds { position: absolute; inset: 0; display: flex; transform-style: preserve-3d; }
+.jm-folds i { flex: 1; background-image: var(--art); background-size: 400% 100%; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); transition: transform 0.9s cubic-bezier(0.3, 1.25, 0.5, 1); transition-delay: calc(0.1s * var(--i)); }
+.jm-folds i:nth-child(odd) { transform: rotateY(88deg); } .jm-folds i:nth-child(even) { transform: rotateY(-88deg); }
+.journey[data-phase="unfold"] .jm-folds i { transform: none; }
+.jm-title { position: absolute; inset: auto 0 0; padding: 40px 10px 14px; text-align: center; background: linear-gradient(rgba(4, 8, 20, 0), rgba(4, 8, 20, 0.88)); opacity: 0; transition: opacity 0.5s 0.7s; }
+.journey[data-phase="unfold"] .jm-title { opacity: 1; }
+.jm-title strong { font: 700 clamp(22px, 4.4vw, 46px) var(--display); color: #fff; }
+.journey.calm, .journey.calm * { animation: none !important; transition: none !important; }
+@media (max-height: 460px) { .jm-card { padding: 6px 26px; } .jm-card small, .jm-title small { font-size: 11px; } }

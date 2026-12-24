@@ -42,12 +42,12 @@ export type IconName = keyof typeof ICONS;
 export type PaintedIcon =
   | 'time-shift' | 'echo-sight' | 'nature' | 'temporal' | 'technology'
   | 'interact' | 'jump' | 'characters' | 'lock'
-  | 'memory' | 'relic' | 'log' | 'shard' | 'secret' | 'objective';
+  | 'memory' | 'relic' | 'log' | 'shard' | 'ruby' | 'secret' | 'objective';
 
 const FALLBACK: Record<PaintedIcon, string> = {
   'time-shift': ICONS.timeShift, 'echo-sight': ICONS.ability, nature: ICONS.ability, temporal: ICONS.ability,
   technology: ICONS.ability, interact: ICONS.interact, jump: ICONS.jump, characters: ICONS.characters,
-  lock: ICONS.lock, memory: ICONS.ability, relic: ICONS.ability, log: ICONS.ability, shard: ICONS.ability,
+  lock: ICONS.lock, memory: ICONS.ability, relic: ICONS.ability, log: ICONS.ability, shard: ICONS.ability, ruby: ICONS.ability,
   secret: ICONS.ability, objective: ICONS.ability,
 };
 

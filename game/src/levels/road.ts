@@ -38,7 +38,7 @@ export interface RoadDef {
   at: number;
   /** Height of that ground. */
   top: number;
-  look: 'forest' | 'ruins' | 'canyon' | 'city';
+  look: 'forest' | 'ruins' | 'canyon' | 'city' | 'cavern';
   pieces: RoadPiece[];
 }
 
@@ -85,6 +85,7 @@ const SCENERY: Record<RoadDef['look'], DecorDef['kind'][]> = {
   ruins: ['pillar', 'brokenPillar', 'statue', 'arch', 'rock'],
   canyon: ['crystals', 'pillar', 'crystals', 'statue', 'rock'],
   city: ['lampPost', 'machine', 'gear', 'lampPost', 'brokenPillar'],
+  cavern: ['stalagmite', 'crystals', 'inscription', 'stalagmite', 'brokenPillar'],
 };
 
 /** Everything the road itself is made of. */

@@ -78,9 +78,9 @@ describe('Enemy registry and progression', () => {
     for (const c of Object.values(ENEMIES)) expect(c.attack.telegraph).toBeGreaterThanOrEqual(MIN_TELEGRAPH);
   });
 
-  it('bosses belong to Chapters 4, 5, 7 and 8; only the Warden is built', () => {
+  it('bosses belong to Chapters 4, 5, 7 and 8; the Warden and the Echo Guardian are built', () => {
     expect(BOSSES.map((b) => [b.name, b.chapter])).toEqual([['Warden', 4], ['Echo Guardian', 5], ['Collapsed Core', 7], ['The Keeper', 8]]);
-    expect(BOSSES.filter((b) => b.implemented).map((b) => b.name)).toEqual(['Warden']);
+    expect(BOSSES.filter((b) => b.implemented).map((b) => b.name)).toEqual(['Warden', 'Echo Guardian']);
   });
 });
 

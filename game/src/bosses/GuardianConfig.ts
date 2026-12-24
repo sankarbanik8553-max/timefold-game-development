@@ -6,11 +6,12 @@ import type { ControlPostDef } from '../levels/data/encounters';
 /** The guardian waits at the end of the level's road. */
 const FAR = roadLength(ROADS.l6);
 const CITY = roadLength(ROADS.l11);
+const WELL = roadLength(ROADS.l13);
 
 /**
  * Data for the keeper of a Time Spear (ENCOUNTER_DESIGN.md · Guardians). It is not a regular
  * enemy (EnemyRegistry). Level 6 has a nameless guardian; Level 11's keeper is the first of
- * the four named story bosses (BossManager): the Warden.
+ * the four named story bosses (BossManager): the Warden; Level 13's is the second, the Echo Guardian.
  */
 export type GuardianAttack =
   /** Fists come down: hurts everything within `reach` on both sides. Step back or leap. */
@@ -20,7 +21,9 @@ export type GuardianAttack =
   /** A slam that sends a wave both ways. */
   | 'tidebreak'
   /** Every other grate in the floor lights up, then blows steam. Stand between the lit ones. */
-  | 'vents';
+  | 'vents'
+  /** The places of its last slams strike once more, all together. Stand where it has not struck. */
+  | 'recall';
 
 export interface GuardianPhase {
   /** Shown in the HUD: "Phase 2 · The Ward". */
@@ -40,6 +43,14 @@ export interface GuardianPhase {
    * with Nyra's Shock Pulse. It also bursts open by itself in the end (PLATE_PATIENCE).
    */
   plated?: boolean;
+  /**
+   * Three figures stand in the arena and only one of them is real (`echoSpots`). Echo Sight makes
+   * the false ones vanish; they also cast no shadow and leave no mark on the floor. They give up
+   * by themselves in the end (WARD_PATIENCE).
+   */
+  echoes?: boolean;
+  /** It folds its core away after this many strikes in one opening, so no phase is over before it has shown its idea. */
+  flinch?: number;
   hint: { keyboard: string; touch: string };
 }
 
@@ -63,10 +74,15 @@ export interface GuardianDef {
   phases: GuardianPhase[];
   /** Steam grates in the floor (x of each), lit in turn: the even ones, then the odd ones. */
   vents?: { xs: number[]; halfWidth: number; height: number; damage: number };
+  /** 'recall': half the width of a remembered slam. */
+  recall?: { halfWidth: number; height: number; damage: number };
+  /** Where the three figures of an `echoes` phase stand (x of each). */
+  echoSpots?: [number, number, number];
   /** Posts in the arena that overload it while it is plated. */
   posts?: ControlPostDef[];
   /** 'machine': iron, gears and steam instead of stone and water. */
-  look?: 'machine';
+  /** 'echo': the Stillwater shapes as a violet memory, half there. */
+  look?: 'machine' | 'echo';
   texts: {
     /** Shown when its spear is discovered. */
     found: string;
@@ -74,6 +90,8 @@ export interface GuardianDef {
     closed: string;
     /** A strike met the sealed hatch of a plated phase. */
     plated?: string;
+    /** A strike went through a false figure. */
+    falseEcho?: string;
     sleeps: string;
   };
   objectives: { fight: number; claim: number };
@@ -205,7 +223,73 @@ export const WARDEN: GuardianDef = {
   },
 };
 
-export const GUARDIANS: readonly GuardianDef[] = [STILLWATER_GUARDIAN, WARDEN];
+/**
+ * The Echo Guardian — the boss of Chapter 5 (Level 13). It keeps every sound the caverns ever
+ * heard, and fights with memory: its own blows come back, and it hides among echoes of itself.
+ * Four phases, each with one idea: remember where it struck, tell the true from the false, the
+ * two ages with remembered blows, and all of it faster.
+ */
+export const ECHO_GUARDIAN: GuardianDef = {
+  id: 'echo-guardian',
+  level: 13,
+  levelId: 'ch5-memory-well',
+  name: 'Echo Guardian',
+  look: 'echo',
+  trigger: { x: 105 + WELL, y: 1.5, w: 13, h: 4 },
+  arena: { minX: 94 + WELL, maxX: 112.4 + WELL, groundY: 0 },
+  home: 110.4 + WELL,
+  spear: { x: 107.6 + WELL, y: 0.2 },
+  leaveDistance: 5,
+  halfWidth: 0.8,
+  height: 2.5,
+  slam: { reach: 2.5, height: 1.1, damage: 2 },
+  wave: { speed: 7.2, halfWidth: 0.35, height: 0.75, damage: 1 },
+  recall: { halfWidth: 1.5, height: 2.6, damage: 1 },
+  echoSpots: [97 + WELL, 103 + WELL, 109 + WELL],
+  phases: [
+    {
+      name: 'It Remembers', health: 3, flinch: 2, attacks: ['slam', 'recall'], telegraph: 1.1, open: 2.1, speed: 2, ward: false,
+      hint: {
+        keyboard: 'Its blows come back: stand where it has not struck. After each attack, strike the open core (F).',
+        touch: 'Its blows come back: stand where it has not struck. After each attack, strike the open core.',
+      },
+    },
+    {
+      name: 'False Echoes', health: 4, flinch: 2, attacks: ['wave', 'slam'], telegraph: 1.1, open: 3.2, speed: 0, ward: false, echoes: true,
+      hint: {
+        keyboard: 'Three of it, and only one is real. Echo Sight (Q) shows which. Only the real one has a shadow.',
+        touch: 'Three of it, and only one is real. Echo Sight shows which. Only the real one has a shadow.',
+      },
+    },
+    {
+      name: 'Two Memories', health: 5, flinch: 2, attacks: ['slam', 'wave', 'recall'], telegraph: 1, open: 2.4, speed: 2.2, ward: true,
+      hint: {
+        keyboard: 'A ward of one age: shift (T) to the other and strike. Remember where the fists fell.',
+        touch: 'A ward of one age: Time Shift to the other and strike. Remember where the fists fell.',
+      },
+    },
+    {
+      name: 'Every Moment at Once', health: 5, flinch: 2, attacks: ['slam', 'tidebreak', 'recall'], telegraph: 0.9, open: 1.9, speed: 2.5, ward: false,
+      hint: {
+        keyboard: 'No ward and no disguise. Waves both ways, then every blow again: step back, leap, strike.',
+        touch: 'No ward and no disguise. Waves both ways, then every blow again: step back, leap, strike.',
+      },
+    },
+  ],
+  texts: {
+    found: 'The Time Spear, humming. Something that was not there a moment ago is standing next to it.',
+    closed: 'Its core is closed. It opens after an attack.',
+    falseEcho: 'Only an echo. Echo Sight shows the real one.',
+    sleeps: 'The Echo Guardian goes back to listening.',
+  },
+  objectives: { fight: 7, claim: 8 },
+  lore: {
+    title: 'The Third Time Spear',
+    text: 'It lowers its hands. "You are the first," it says, in the voices of everyone who ever came here, "to answer."',
+  },
+};
+
+export const GUARDIANS: readonly GuardianDef[] = [STILLWATER_GUARDIAN, WARDEN, ECHO_GUARDIAN];
 
 export function guardianForLevel(levelId: string): GuardianDef | null {
   return GUARDIANS.find((g) => g.levelId === levelId) ?? null;

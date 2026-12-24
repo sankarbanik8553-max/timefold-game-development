@@ -22,7 +22,7 @@ describe('Roads', () => {
 
   it('Levels 1–2 have no enemies; 3 and 4 have 4–5; from 5 on at least 7, and never fewer than before', () => {
     const n = CAMPAIGN_LEVELS.map((l) => encountersForLevel(l.id).reduce((k, e) => k + e.spawns.length, 0));
-    expect(n).toEqual([0, 0, 5, 5, 7, 8, 9, 10, 11, 12, 13]);
+    expect(n).toEqual([0, 0, 5, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   });
 
   it('every fight is sound: enemies allowed, spawns inside, sealed just past its arena, no Rubies', () => {

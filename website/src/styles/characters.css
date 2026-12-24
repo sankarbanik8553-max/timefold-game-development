@@ -94,6 +94,11 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: 46px; padding: 0 22px; border: 0; border-radius: 3px;
   font-size: 16px; font-weight: 700; color: #221703; background: linear-gradient(180deg, #ffe79a, #f5bd3c 55%, #dd9a1f);
 }
+.det-no { flex: none; min-height: 46px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 3px; background: rgba(9, 14, 22, 0.55); color: #fff; font-size: 15px; font-weight: 600; }
+.det-ask { flex-wrap: wrap; }
+.det-ask p { flex: 1 0 100%; } /* the question above its two answers */
+.det-ask p strong { color: #fff; white-space: nowrap; }
+.det-ask .det-no, .det-ask .det-use { flex: 1; }
 .det-use:hover { filter: brightness(1.08); }
 .det-use:disabled { filter: none; opacity: 1; cursor: default; color: #d9dbe4; background: rgba(120, 124, 140, 0.5); }
 .small { font-size: 12.5px; }

@@ -11,7 +11,8 @@ describe('markerState', () => {
     expect(markerState(L(8))).toBe('available');    // Crystal Canyons
     expect(markerState(L(9))).toBe('available');    // Abandoned City
     expect(markerState(L(11))).toBe('available');   // Abandoned City
-    expect(markerState(L(12))).toBe('planned');     // Echo Caverns
+    expect(markerState(L(13))).toBe('available');   // Echo Caverns
+    expect(markerState(L(14))).toBe('planned');     // Echo Caverns, not built yet
     expect(markerState(L(50))).toBe('planned');
   });
   it('with progress: completed / current / locked', () => {

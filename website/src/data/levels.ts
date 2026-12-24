@@ -112,6 +112,20 @@ const DEVELOPED: Record<number, LevelDetails> = {
     collectibles: ['1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
     rewards: ['The second Time Spear', 'The end of Chapter 4'],
   },
+  12: {
+    name: 'The Answering Dark', objective: 'Follow the Engine into the caves',
+    description: 'Caverns where every sound comes back changed. Somewhere below, time itself has hardened into red stone.',
+    puzzleCategory: 'Echo Sight and false walls', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional route)'],
+    collectibles: ['3 Rubies', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The first Rubies'],
+  },
+  13: {
+    name: 'The Memory Well', objective: 'Hear what the Engine heard',
+    description: 'The bottom of the caverns, where every echo gathers. The Echo Guardian remembers all of it: the second boss.',
+    puzzleCategory: 'Echo Sight, light and a boss', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional route)'],
+    collectibles: ['2 Rubies', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The third Time Spear', 'The end of Chapter 5'],
+  },
 };
 
 function buildLevels(): Level[] {

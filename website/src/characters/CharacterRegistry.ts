@@ -72,7 +72,7 @@ export const CHARACTERS: readonly CharacterRecord[] = [
       'Nyra lives among the towers of the Abandoned City, where Chronari workshops still hum with half-dead power.',
       'Confident and quick, she believes every machine can be understood — even the Chrono Engine.',
     ],
-    recruitmentStory: 'Joins in Level 10 (Abandoned City). That level is planned, not built yet.',
+    recruitmentStory: 'Joins in Level 10 (Abandoned City), where she has been repairing machines that no one needs any more.',
     abilities: [
       { id: 'tech-energy', name: 'Technology and Energy Manipulation', description: 'Spark dead Chronari generators so their gates open, or redirect energy.', icon: icon('tech-energy') },
     ],

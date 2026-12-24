@@ -77,7 +77,7 @@ ElevenLabs flow `Nn8sL3gJIZ56SCx1Athn`, 4,327 credits charged in all for picture
 The key art and the first lobby picture were the references.
 | File | Made from | Credits |
 |---|---|---|
-| `public/ui/lobby-bg.webp` | `gpt-image-2.5-sunburst`, generation `lTZUpf1Agao280bonwQW` | 216 |
+| `public/ui/lobby-bg.webp` (second version, replaced 2026-12-24, see below) | `gpt-image-2.5-sunburst`, generation `lTZUpf1Agao280bonwQW` | 216 |
 | `public/ui/loading/title-intro.webm` (3.6 s, 60 pictures a second, plays once) | two `veo-3.1-lite` clips: Aaron glides in `y9VLKVgcb6SzHvtMBvZE` and breaks the Time Stone `hchvEoIOtehSWHYfJVcM` | 364 + 364 |
 | – their first, middle and last pictures (not shipped) | `gpt-image-2.5-sunburst`: `BupsWdz1KRNgRj7IMW7I`, `UIZPbICuzilCVB8P7gJt`, `70lae6H1NGLWeNgZhTTd` | 216 + 216 + 338 |
 | `public/ui/loading/title-loop.webm` (8 s, loops) | no video model: `title-hero`, stones cut from the key art and a background without them (`gpt-image-2.5-sunburst`, `HC4r7B07Yvd9Y4jw1Cmp`), each floating on its own | 216 |
@@ -88,3 +88,11 @@ of light, the glass shards and all the floating in code. Speed and timing were m
 
 Title sound `public/audio/title.mp3` (7 s): `eleven_text_to_sound_v3`, 12 takes, 96 credits; mixed by `scripts/make-title-sound.sh` from
 fly0 `UrBfLLH0FGgAP2IBQCoY`, fly1 `adsBujc5Dn24XQiUzheO`, fly2 `nrQubqZ97oLnTqrZsfZd`, hit1 `MqEU86mBtZXmMgUmHCuz`, hit2 `reG2iqTCcEVg6umE4CTM`, music `XvAGxxzlbtvE4ojuX55o`.
+
+## The Fold Gate lobby (2026-12-24, user request)
+| File | Made from | Credits |
+|---|---|---|
+| `public/ui/lobby-bg.webp` (2200×1228) | Nano Banana Pro (`gemini-3-pro-image`), generation `7HBl8xCl1e92130aERvr`, flow `riQvjUi8N5WphktgNDyf` | 609 |
+
+The user's screenshots of four other games were looked at for ideas about layout only. None of their art, names or logos is used.
+Gate glow, lamps, mist, the hero's shadow and the reflection in the wet floor are made in code.

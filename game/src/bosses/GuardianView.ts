@@ -22,6 +22,7 @@ import { withSculpt, type Sculpt } from '../enemies/SculptedEnemy';
 const GLOW = new THREE.Color('#7ee8ff');
 const HOT = new THREE.Color('#ff4fd8');
 const GOLD = new THREE.Color('#ffd27a');
+const MEMORY = new THREE.Color('#a98cff');
 const WARD = { present: new THREE.Color('#4fd6ff'), past: new THREE.Color('#ffb45c') };
 const lerp = THREE.MathUtils.lerp;
 
@@ -105,10 +106,24 @@ export class GuardianView {
   private machine: boolean;
   /** Bars across the hatch while it is sealed. */
   private bars = new THREE.Group();
+  /** Look 'echo': the two false figures (copies that follow the body), and the remembered blows. */
+  private echoLook: boolean;
+  private falseOnes: { root: THREE.Group; pairs: [THREE.Object3D, THREE.Object3D][]; show: number }[] = [];
+  private copied = -1;
+  /** The figures of False Echoes grow out of the air together: nothing tells which one is real. */
+  private grown = 1;
+  private lastX = NaN;
+  private marks: { group: THREE.Group; ring: THREE.MeshBasicMaterial; blow: THREE.MeshBasicMaterial; column: THREE.Mesh; up: number }[] = [];
   private vents: { grate: THREE.MeshBasicMaterial; column: THREE.Mesh; mat: THREE.MeshBasicMaterial; steam: number }[] = [];
 
   constructor(private scene: THREE.Scene, def: GuardianDef) {
     this.machine = def.look === 'machine';
+    this.echoLook = def.look === 'echo';
+    if (this.echoLook) {
+      this.stone.color.set('#5d4f8c');
+      this.stone.emissive.set('#1c1040');
+      this.bronze.color.set('#9a8bd8');
+    }
     if (this.machine) {
       this.stone.color.set('#5a4d43');
       this.stone.emissive.set('#1a0f08');
@@ -176,7 +191,8 @@ export class GuardianView {
         m.scale.set(0.38, 0.42, 0.5);
         m.position.set(m.position.x, 1.875, 0.34);
       }
-    });
+    }, this.echoLook ? '#9c8ce8' : undefined);
+    if (this.echoLook) this.buildEchoes(def);
     withSculpt('guardian-fist', 'guardian-fist', 0.3, () => true, (s) => {
       this.fists.forEach((f, i) => {
         for (const o of f.children) o.visible = false;
@@ -193,7 +209,7 @@ export class GuardianView {
         f.add(hand);
       });
       this.sculpts.push(s);
-    }, this.machine ? '#8c7767' : undefined);
+    }, this.machine ? '#8c7767' : this.echoLook ? '#9c8ce8' : undefined);
     const wardGeo = new THREE.IcosahedronGeometry(1.65, 1);
     this.ward = new THREE.Mesh(wardGeo, this.wardMat);
     this.ward.name = 'guardian-ward';
@@ -218,6 +234,87 @@ export class GuardianView {
     this.root.add(b, this.ward, this.reach, ...this.lanes, shadow, this.light);
     this.root.name = 'guardian';
     scene.add(this.root);
+  }
+
+  /** The Echo Guardian: rings and columns of violet light for the blows it remembers. */
+  private buildEchoes(def: GuardianDef): void {
+    const half = def.recall?.halfWidth ?? 1.5;
+    const ringGeo = new THREE.RingGeometry(half - 0.16, half, 40).rotateX(-Math.PI / 2);
+    const colGeo = steamGeometry(half);
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.MeshBasicMaterial({ color: '#b49cff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const blow = new THREE.MeshBasicMaterial({ color: '#d9c8ff', map: steamTexture(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const group = new THREE.Group();
+      group.name = 'guardian-mark';
+      const flat = new THREE.Mesh(ringGeo, ring);
+      flat.scale.z = 0.5;
+      const column = new THREE.Mesh(colGeo, blow);
+      group.add(flat, column);
+      this.scene.add(group);
+      this.marks.push({ group, ring, blow, column, up: 0 });
+      if (i < 2) {
+        const root = new THREE.Group();
+        root.name = 'guardian-false';
+        this.scene.add(root);
+        this.falseOnes.push({ root, pairs: [], show: 0 });
+      }
+    }
+  }
+
+  /** The false figures move exactly as the body does; Echo Sight wipes them away. */
+  private syncEchoes(g: Guardian, dt: number, elapsed: number, still: boolean, echo: number): void {
+    if (this.copied !== this.sculpts.length) { // the body has changed (its sculpt arrived): copy it again
+      this.copied = this.sculpts.length;
+      for (const f of this.falseOnes) {
+        f.root.clear();
+        f.pairs = [];
+        const twin = this.body.clone();
+        const walk = (a: THREE.Object3D, b: THREE.Object3D) => {
+          f.pairs.push([a, b]);
+          a.children.forEach((c, i) => walk(c, b.children[i]));
+        };
+        walk(this.body, twin);
+        twin.traverse((o) => { o.castShadow = false; }); // the tell: no shadow
+        f.root.add(twin);
+      }
+    }
+    const spots = g.def.echoSpots ?? [];
+    if (Math.abs(g.x - this.lastX) > 2) {
+      this.grown = 0;
+      for (const f of this.falseOnes) f.show = 0;
+    }
+    this.lastX = g.x;
+    this.grown = Math.min(1, this.grown + (1 - this.grown) * Math.min(1, dt * 9) + 0.001);
+    this.body.scale.set(this.grown, 0.7 + 0.3 * this.grown, this.grown);
+    this.falseOnes.forEach((f, i) => {
+      const x = g.decoys.find((d) => d === spots.filter((v) => v !== g.x)[i]);
+      f.show += ((x !== undefined && echo < 0.35 ? 1 : 0) - f.show) * Math.min(1, dt * 9);
+      f.root.visible = f.show > 0.03;
+      if (!f.root.visible) return;
+      if (x !== undefined) f.root.position.set(x, g.y, 0);
+      f.root.scale.set(f.show, 0.7 + 0.3 * f.show, f.show);
+      for (const [a, b] of f.pairs) {
+        b.position.copy(a.position);
+        b.quaternion.copy(a.quaternion);
+        b.scale.copy(a.scale);
+        b.visible = a.visible;
+      }
+    });
+    const calls = g.attack === 'recall' && (g.state === 'windup' || g.state === 'strike');
+    const foreseen = g.state === 'approach' && g.nextAttack === 'recall' && echo > 0.3;
+    this.marks.forEach((m, i) => {
+      const x = g.fighting ? g.marks[i] : undefined;
+      m.group.visible = x !== undefined || m.up > 0.01;
+      if (x !== undefined) m.group.position.set(x, g.y + 0.04, 0.35);
+      const blow = x !== undefined && calls && g.state === 'strike';
+      m.up = blow ? 1 : Math.max(calls && x !== undefined ? 0.14 * g.telegraph : 0, m.up - dt * 2.8);
+      const beat = still ? 1 : 0.8 + 0.2 * Math.sin(elapsed * (calls ? 18 : 3));
+      m.ring.opacity = x === undefined ? 0 : (calls ? 0.5 + 0.5 * g.telegraph : foreseen ? 0.6 : 0.3) * beat;
+      m.ring.color.set('#b49cff').lerp(HOT, calls ? 0.4 + 0.6 * g.telegraph : 0);
+      m.column.scale.set(1, Math.max(0.01, (g.def.recall?.height ?? 2.6) * m.up), 1);
+      m.blow.opacity = Math.min(1, m.up * 1.2);
+      m.blow.color.set('#d9c8ff').lerp(HOT, calls ? 0.35 : 0);
+    });
   }
 
   /** The Warden: its sculpt, the gear at its back, the barred hatch and the grates in the floor. */
@@ -359,12 +456,12 @@ export class GuardianView {
     this.core.scale.setScalar(this.coreSize * (1 + this.openK * (0.35 + 0.12 * Math.sin(elapsed * 9))));
 
     const lit = (0.12 + 0.88 * w) * (1 - fall);
-    this.tint.copy(GLOW).lerp(HOT, heat);
+    this.tint.copy(this.echoLook ? MEMORY : GLOW).lerp(HOT, heat);
     if (s === 'open') this.tint.lerp(GOLD, this.openK * 0.7);
     this.glow.color.copy(this.tint).multiplyScalar(lit);
     this.coreMat.color.copy(this.hitT > 0 ? new THREE.Color('#ffffff') : GOLD);
     this.coreMat.opacity = this.openK * (1 - fall);
-    this.stone.emissive.set(this.hitT > 0 ? '#4c8ba0' : this.machine ? '#1a0f08' : '#0b1c26').lerp(HOT, heat * 0.1);
+    this.stone.emissive.set(this.hitT > 0 ? '#4c8ba0' : this.machine ? '#1a0f08' : this.echoLook ? '#1c1040' : '#0b1c26').lerp(HOT, heat * 0.1);
     for (const m of this.sculpts) m.set(1 - fall * fall, this.hitT > 0 ? 0.6 : heat * 0.45, this.hitT > 0 ? GLOW : HOT, 0.35 + 0.65 * w);
     this.light.color.copy(this.tint);
     this.light.intensity = (2.5 + 5 * heat + 5 * this.openK) * lit;
@@ -391,6 +488,7 @@ export class GuardianView {
     this.reach.scale.x = g.def.slam.reach * 2;
     this.laneMat.opacity = a === 'wave' || a === 'tidebreak' ? strength * 0.8 : 0;
     this.lanes.forEach((l, i) => { l.visible = a === 'tidebreak' || (i ? 1 : -1) === g.facing; });
+    if (this.echoLook) this.syncEchoes(g, dt, elapsed, still, echo);
     this.syncWaves(g.waves, t);
   }
 
@@ -399,7 +497,7 @@ export class GuardianView {
 
   private syncWaves(waves: readonly Wave[], t: number): void {
     while (this.waves.length < waves.length) {
-      const mat = new THREE.MeshBasicMaterial({ color: this.machine ? '#dcdcec' : '#49c8ea', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ color: this.machine ? '#dcdcec' : this.echoLook ? '#a98cff' : '#49c8ea', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
       const foam = new THREE.MeshBasicMaterial({ color: '#ff8fe6', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const group = new THREE.Group();
       group.name = 'guardian-wave';

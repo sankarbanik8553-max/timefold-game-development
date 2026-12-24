@@ -69,6 +69,9 @@ export class AncientForest {
   private windowMat?: THREE.MeshBasicMaterial;
   private bigGears: THREE.Mesh[] = [];
 
+  /** Bare rock and glowing crystal, nothing green (Crystal Canyons, Echo Caverns). */
+  private get stony(): boolean { return this.theme.scenery === 'crystals' || this.theme.scenery === 'caves'; }
+
   constructor(private scene: THREE.Scene, level: LevelDef, preset: GraphicsPreset) {
     this.theme = THEMES[level.environment] ?? THEMES.ancientForest;
     this.looks = this.theme.looks;
@@ -170,7 +173,7 @@ export class AncientForest {
     const crown = this.kit?.cards.get('leaves');
     if (this.theme.scenery === 'trees' && crown) this.buildScannedTrees(crown, minX, maxX, preset.foliageDensity);
     else if (this.theme.scenery === 'trees') this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
-    else if (this.theme.scenery === 'crystals') this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
+    else if (this.stony) this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
     else if (this.theme.scenery === 'city') this.buildCity(minX, maxX, preset.foliageDensity);
     else this.buildColonnade(minX, maxX, preset.foliageDensity);
     // With the painted backdrop (browser only) the distant forest is in the painting; the 3D mid and
@@ -182,7 +185,7 @@ export class AncientForest {
     }
     if (this.kit) this.buildScannedPlants(level, minX, maxX, preset);
     else {
-      if (this.theme.scenery !== 'crystals') this.buildForegroundFerns(level, preset.foliageDensity);
+      if (!this.stony) this.buildForegroundFerns(level, preset.foliageDensity);
       if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
     }
     // Deep ravine floor so chasms read as real depth (fades into fog) instead of open sky.
@@ -356,7 +359,7 @@ export class AncientForest {
     if (lush >= 1) scatter(['stump'], 26, [0.9, 1.4], () => -2.6 - r() * 2.5, 0.05, preset.shadows);
 
     const leaves = kit.cards.get('leaves');
-    if (leaves && this.theme.scenery !== 'crystals') {
+    if (leaves && !this.stony) {
       // bushes between the road and the scenery behind it
       const bushes: THREE.Matrix4[] = [];
       for (const b of grounds) {
@@ -602,7 +605,8 @@ export class AncientForest {
     const r = rng(31);
     const k = Math.max(0.4, density);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    const lists = { spire: [] as THREE.Matrix4[], big: [] as THREE.Matrix4[], small: [] as THREE.Matrix4[], rock: [] as THREE.Matrix4[] };
+    const lists = { spire: [] as THREE.Matrix4[], big: [] as THREE.Matrix4[], small: [] as THREE.Matrix4[], rock: [] as THREE.Matrix4[], teeth: [] as THREE.Matrix4[] };
+    const cave = this.theme.scenery === 'caves';
     const put = (list: THREE.Matrix4[], x: number, y: number, z: number, lean: number, sx: number, sy: number) => {
       q.setFromEuler(e.set((r() - 0.5) * lean, r() * 6, (r() - 0.5) * lean));
       list.push(m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sx)).clone());
@@ -611,14 +615,22 @@ export class AncientForest {
       const h = 6 + r() * 9;
       put(lists.spire, x, h / 2 - 1.5, -12 - r() * 8, 0.14, 1.4 + r() * 1.3, h);
     }
-    for (let x = minX; x < maxX; x += (5 + r() * 5) / k) {
+    // a cave has a roof: stone teeth hang from above the picture, in two rows
+    if (cave) for (const [z0, gap, size] of [[-6, 2.6, 0.55], [-12, 3.4, 1.1]] as const) {
+      for (let x = minX; x < maxX; x += gap * (0.5 + r()) / k) {
+        const h = (2.5 + r() * 5) * (size > 1 ? 1.5 : 1);
+        q.setFromEuler(e.set(Math.PI + (r() - 0.5) * 0.1, r() * 6, (r() - 0.5) * 0.1));
+        lists.teeth.push(m.compose(new THREE.Vector3(x, 14.5 - h / 2, z0 - r() * 3), q, new THREE.Vector3(size * (0.6 + r() * 0.8), h, size * (0.6 + r() * 0.8))).clone());
+      }
+    }
+    for (let x = minX; x < maxX; x += (cave ? 9 + r() * 9 : 5 + r() * 5) / k) {
       const z = -5.5 - r() * 5;
       for (let n = 0; n < 4; n++) {
         const h = 1 + r() * 2.8;
         put(lists.big, x + (r() - 0.5) * 1.8, h / 2 - 0.3, z + (r() - 0.5), 0.7, 0.26 + r() * 0.3, h);
       }
     }
-    for (let x = minX; x < maxX; x += (7 + r() * 8) / k) {
+    if (!cave) for (let x = minX; x < maxX; x += (7 + r() * 8) / k) {
       const s = 0.6 + r() * 1.3;
       put(lists.rock, x, 5.5 + r() * 6, -6 - r() * 8, 1.5, s, s * (0.7 + r() * 0.4));
     }
@@ -646,6 +658,7 @@ export class AncientForest {
       mat.roughness = 0.2;
     }
     add(lists.spire, new THREE.CylinderGeometry(0.16, 1, 1, 7, 3), this.M.rock);
+    if (cave) add(lists.teeth, new THREE.CylinderGeometry(0.05, 1, 1, 7, 3), this.M.rockDark);
     add(lists.big, crystal, this.canopyMat);
     add(lists.small, crystal, this.canopyLightMat);
     const boulder = this.kit?.model('rock2');
@@ -903,7 +916,7 @@ export class AncientForest {
     for (const m of this.turfMats) m.color.copy(warm);
     if (this.particleMat) this.particleMat.color.copy(a.particle).lerp(b.particle, t);
     this.fernMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
-    const inner = this.theme.scenery === 'crystals' ? 0.45 - 0.25 * t : 0.06; // crystals glow, leaves barely do
+    const inner = this.stony ? 0.45 - 0.25 * t : 0.06; // crystals glow, leaves barely do
     this.canopyMat.emissive.copy(this.canopyMat.color).multiplyScalar(inner);
     this.canopyLightMat.emissive.copy(this.canopyLightMat.color).multiplyScalar(inner);
     if (this.grassMat) this.grassMat.color.copy(a.foliageLight).lerp(b.foliageLight, t).multiplyScalar(1.1);

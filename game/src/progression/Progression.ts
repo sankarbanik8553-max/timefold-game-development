@@ -39,7 +39,7 @@ export interface LevelProgress {
   secrets: [number, number];
 }
 
-const KINDS: CollectibleKind[] = ['memory', 'relic', 'log', 'shard'];
+const KINDS: CollectibleKind[] = ['memory', 'relic', 'log', 'shard', 'ruby'];
 
 export function levelProgress(def: LevelDef, save: SaveData): LevelProgress {
   const have = (k: string) => save.collectibles[k] === true;

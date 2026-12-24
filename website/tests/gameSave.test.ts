@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import {
-  BUILT_GAME_LEVELS, NO_SAVE, canPlayLevel, continueTarget, isLevelUnlocked, playTarget, sanitizeView, type GameSaveView,
+  BUILT_GAME_LEVELS, FIRST_RUBY, NO_SAVE, canPlayLevel, continueTarget, isLevelUnlocked, playTarget, sanitizeView, type GameSaveView,
 } from '../src/services/game/gameSave';
-import { stateFromSave } from '../src/characters/CharacterUnlockSystem';
-import { LEVELS } from '../src/data/levels';
+import { characterById } from '../src/characters/CharacterRegistry';
+import { isOwned, stateFromSave, walletActive } from '../src/characters/CharacterUnlockSystem';
+import { LEVELS, MARKER_POSITIONS } from '../src/data/levels';
 
 const view = (p: Partial<GameSaveView>): GameSaveView => ({ ...NO_SAVE, exists: true, ...p });
 
@@ -53,8 +54,8 @@ describe('Play Game target', () => {
     expect(playTarget(view({ completedLevels: [1, 2, 3] }))).toEqual({ level: 4, mode: 'play', kind: 'continue' });
   });
   it('never targets an unbuilt level: all built levels done replays the last one', () => {
-    const t = playTarget(view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }));
-    expect(t).toEqual({ level: 11, mode: 'play', kind: 'replay' });
+    const t = playTarget(view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] }));
+    expect(t).toEqual({ level: 13, mode: 'play', kind: 'replay' });
   });
 });
 
@@ -66,7 +67,7 @@ describe('canPlayLevel', () => {
     expect(canPlayLevel(2, view({ completedLevels: [1] }))).toBe(true);
   });
   it('refuses levels that are not built', () => {
-    expect(canPlayLevel(12, view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }))).toBe(false);
+    expect(canPlayLevel(14, view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] }))).toBe(false);
   });
 });
 
@@ -93,5 +94,38 @@ describe('party from the save', () => {
     expect(s.levelsCompleted).toBe(6);
     expect(s.rubies).toBe(0);
     expect(s.unlocked).toEqual(['aaron', 'kael']);
+  });
+});
+
+describe('the Ruby wallet in the save', () => {
+  const raw = { version: 2, completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], rubies: 4, recruited: ['lyra', 'lyra', 'darius', 7], collectibles: { [FIRST_RUBY]: true } };
+  it('opens when the first Ruby is found, before Level 12 is finished', () => {
+    const s = stateFromSave(sanitizeView(raw));
+    expect(walletActive(s)).toBe(true);
+    expect(s.rubies).toBe(4);
+    expect(walletActive(stateFromSave(sanitizeView({ ...raw, collectibles: {} })))).toBe(false);
+  });
+  it('never gives away characters that are not for sale', () => {
+    const s = stateFromSave(sanitizeView(raw));
+    expect(s.purchased).toEqual(['lyra']);
+    expect(isOwned(characterById('darius')!, s)).toBe(false);
+  });
+  it('rubbish never becomes Rubies', () => {
+    for (const rubies of [-2, 1.5, 'x', null, Infinity]) expect(sanitizeView({ ...raw, rubies }).rubies).toBe(0);
+  });
+  it('the first Ruby is the one on the road in the game', () => {
+    const f = '../game/src/levels/data/answeringDark.ts';
+    if (existsSync(f)) expect(readFileSync(f, 'utf8')).toContain(`id: '${FIRST_RUBY.split(':')[1]}', kind: 'ruby'`);
+  });
+});
+
+describe('the journey map in the game', () => {
+  it('stands on the same spots as the map here', () => {
+    const f = '../game/src/progression/journey.ts';
+    if (!existsSync(f)) return;
+    const list = /LEVEL_SPOTS[^=]*= \[([\s\S]*?)\];/.exec(readFileSync(f, 'utf8'))![1];
+    const spots = [...list.matchAll(/x: (\d+), y: (\d+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+    expect(spots).toHaveLength(BUILT_GAME_LEVELS.length);
+    expect(spots).toEqual(MARKER_POSITIONS.slice(0, spots.length));
   });
 });

@@ -31,7 +31,7 @@ further out and lays them. The puzzles before the cut are untouched. **Goal posi
 | 5–6 | Sunken Ruins | ✅ The Drowned Causeway, The Stillwater Vault (Milestone 5a) — Kael recruited |
 | 7–8 | Crystal Canyons | ✅ The Prism Road, The Stillpoint — chapter finale |
 | 9–11 | Abandoned City | ✅ The Street of Gears, The Engineer's Workshop (Nyra recruited), The Warden's Works — chapter finale, first boss |
-| 12–13 | Echo Caverns | ⏳ |
+| 12–13 | Echo Caverns | ✅ The Answering Dark (first Rubies), The Memory Well — chapter finale, second boss |
 | 14–15 | Temporal Peaks | ⏳ |
 | 16–18 | Time Lab | ⏳ |
 | 19–20 | Final Timeline | ⏳ |
@@ -199,3 +199,21 @@ Optional: Echo Sight steps to the **Drawing Room**, and finds as in Level 9.
 5. **The road, then the Warden** (ENEMY_BIBLE) and the second Time Spear; taking it shows the chapter ending.
 
 Optional: Echo Sight steps to the **Foreman's Office**, and finds as in Level 9.
+
+## Chapter 5 · Echo Caverns — environment `echoCaverns`
+Teaches: Echo Sight as a tool for walking. Steps that belong to an age, walls that are not there, and a cave that answers backwards.
+A **false wall** (`veil`) is solid until Echo Sight looks at it and never closes on someone standing in it.
+
+### Level 12 · The Answering Dark (`answeringDark.ts`)
+1. The answering stones: an echo of a keeper touches Moon, Star, Sun; the cave wants them **last to first**.
+2. The remembered steps: a memory of the Present, then, from the rock in the middle, one of the Past. Aerin: root bridges.
+3. **The first Ruby**, on the road, cannot be missed. 4. A false wall across the road.
+- Optional: the Listening Room (hidden place, relic), a Ruby on the way up, a Ruby behind a second false wall, a Time Shard over the chasm, two memories, a log.
+- Road: 14 enemies in three fights.
+
+### Level 13 · The Memory Well (`memoryWell.ts`) — chapter finale
+1. The two-tongued gate: backwards again; the Moon stone answers in the Past, the Sun stone in the Present.
+2. The well: a drifting slab, then Echo Sight steps. Aerin: roots. 3. Light: up the steps, turn the high prism down, the low one to the door.
+4. A false wall. 5. The road, 15 enemies in three fights. 6. The Echo Guardian and the third Time Spear.
+- Optional: the Well Keeper's Shelf (hidden place, relic, a Ruby behind a false wall), a Ruby only Echo Sight shows, a Time Shard, two memories, a log.
+- Aaron alone can finish both levels; checked with real physics in `tests/echoCaverns.test.ts`.

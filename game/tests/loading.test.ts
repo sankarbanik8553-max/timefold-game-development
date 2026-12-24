@@ -127,13 +127,13 @@ describe('bootAssets', () => {
 });
 
 describe('loading tips', () => {
-  it('has the five gameplay tips for keyboard and touch, and does not promise Ruby crystals', () => {
+  it('has the five gameplay tips for keyboard and touch, and says where Rubies are', () => {
     expect(LOADING_TIPS).toHaveLength(5);
     for (const t of LOADING_TIPS) {
       expect(t.keyboard.length).toBeGreaterThan(20);
       expect(t.touch.length).toBeGreaterThan(20);
     }
-    const ruby = LOADING_TIPS.find((t) => /Ruby/.test(t.keyboard))!;
-    expect(ruby.keyboard).toMatch(/^Coming soon/);
+    const ruby = LOADING_TIPS.find((t) => /Rubies/.test(t.keyboard))!;
+    expect(ruby.keyboard).toMatch(/From Level 12/);
   });
 });

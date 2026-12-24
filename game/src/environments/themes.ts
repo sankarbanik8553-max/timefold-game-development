@@ -31,7 +31,7 @@ export interface EnvTheme {
   /** Loading-screen line while this world is built. */
   loadingText: string;
   /** What stands behind the play lane. */
-  scenery: 'trees' | 'colonnade' | 'crystals' | 'city';
+  scenery: 'trees' | 'colonnade' | 'crystals' | 'city' | 'caves';
   /** Grass/reed density multiplier on walkable tops (1 = forest turf). */
   grass: number;
   /** God-ray tint. */
@@ -50,7 +50,7 @@ export interface EnvTheme {
   retheme?: (M: Materials) => void;
 }
 
-export type EnvironmentId = 'ancientForest' | 'sunkenRuins' | 'crystalCanyons' | 'abandonedCity';
+export type EnvironmentId = 'ancientForest' | 'sunkenRuins' | 'crystalCanyons' | 'abandonedCity' | 'echoCaverns';
 
 const c = (hex: number) => new THREE.Color(hex);
 
@@ -287,9 +287,64 @@ const ABANDONED_CITY: EnvTheme = {
   },
 };
 
+/**
+ * Chapter 5 — Echo Caverns: blue-black rock under a roof of stone teeth, glowing crystal, memories
+ * hanging in the air. In the Past the Chronari lit these halls with lamps.
+ */
+const ECHO_CAVERNS: EnvTheme = {
+  id: 'echoCaverns',
+  looks: {
+    present: {
+      skyTop: c(0x0c1230), skyHorizon: c(0x4a4f94), fog: c(0x343a66), sun: c(0xc9d4ff), sunIntensity: 2.3,
+      hemiSky: c(0xaab6ee), hemiGround: c(0x2c2744), hemiIntensity: 1.35, particle: c(0x9fc4ff),
+      foliage: c(0x6a55d8), foliageLight: c(0x4fd8e0), shaftOpacity: 0.16,
+    },
+    past: {
+      skyTop: c(0x3a2a18), skyHorizon: c(0xd8a868), fog: c(0x8a6a48), sun: c(0xffd296), sunIntensity: 2.7,
+      hemiSky: c(0xffe2ba), hemiGround: c(0x4a3826), hemiIntensity: 1.3, particle: c(0xffd99a),
+      foliage: c(0xc79a72), foliageLight: c(0xe8cf9a), shaftOpacity: 0.22,
+    },
+  },
+  backdrop: { present: 'caverns-present.jpg', past: 'caverns-past.jpg' },
+  loadingText: 'Listening to the Echo Caverns…',
+  scenery: 'caves',
+  grass: 0,
+  scenes: {
+    surfaces: ['cliff', 'masonry', 'bark', 'metal', 'wood'],
+    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2'],
+    cards: [],
+  },
+  scan: {
+    grass: ['cliff', 0x747a92], grassDark: ['cliff', 0x5d637c], dirt: ['cliff', 0x555a74], dirtDark: ['cliff', 0x3b3f56],
+    moss: ['cliff', 0x64708c], rock: ['cliff', 0x5f6580], rockDark: ['cliff', 0x3d4158],
+    ruin: ['masonry', 0x858ba0], ruinPast: ['masonry', 0xbba98c], gold: ['metal', 0xb48a50],
+    wood: ['wood', 0x6a6068], woodDark: ['bark', 0x403a46], bark: ['bark', 0x524c5a],
+  },
+  rocks: 0x9aa2c0,
+  shaftColor: 0xb8c8ff,
+  floorColor: 0x0c1024,
+  retheme: (M) => {
+    bareRock(M.rock);
+    M.rockDark.map = M.moss.map = M.rock.map;
+    M.fracture.color.setHex(0x6c8cff);
+    M.fracture.emissive.setHex(0x3a55e0);
+    M.fracture.emissiveIntensity = 0.75;
+    for (const m of [M.grass, M.grassDark, M.dirt, M.dirtDark]) copyMaps(m, M.rock);
+    M.grass.color.setHex(0x8088a8);
+    M.grassDark.color.setHex(0x666d8c);
+    M.dirt.color.setHex(0x5a607e);
+    M.dirtDark.color.setHex(0x3e4360);
+    M.moss.color.setHex(0x6c7aa0);
+    M.rock.color.setHex(0x666d8e);
+    M.rockDark.color.setHex(0x3e4362);
+    M.ruin.color.multiply(c(0xd8e0ff));
+  },
+};
+
 export const THEMES: Record<EnvironmentId, EnvTheme> = {
   ancientForest: ANCIENT_FOREST,
   sunkenRuins: SUNKEN_RUINS,
   crystalCanyons: CRYSTAL_CANYONS,
   abandonedCity: ABANDONED_CITY,
+  echoCaverns: ECHO_CAVERNS,
 };

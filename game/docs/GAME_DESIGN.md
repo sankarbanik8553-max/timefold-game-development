@@ -43,12 +43,12 @@ and **Aaron alone can finish every mandatory level** (companions open optional r
 
 ## Enemies & bosses (no combat in M1)
 Time Wraith (common), Chronari Drone (ranged), Fracture Beast (elite), Temporal Sentinel (heavy).
-Bosses: The Warden (ch.4, built), Echo Guardian (ch.5), The Collapsed Core (ch.7), The Keeper (ch.8, final).
+Bosses: The Warden (ch.4, built), Echo Guardian (ch.5, built), The Collapsed Core (ch.7), The Keeper (ch.8, final).
 Design rule: encounters are solved primarily with time mechanics, not reflex combat.
 
 ## Collectibles & progression
 Chronari Relics (lore), Memory Fragments (past events), Data Logs (research/truth), Time Shards
-(upgrade the Time Core), Hidden Rooms (optional challenges), Achievement Badges.
+(upgrade the Time Core), Rubies (from Level 12, off the main road; recruit characters in the lobby), Hidden Rooms (optional challenges), Achievement Badges.
 
 ## Ending & replayability
 Multiple endings based on choices; unlocks kept; New Game+; 100 % completion tracking; secret challenges.

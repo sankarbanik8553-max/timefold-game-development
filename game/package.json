@@ -23,6 +23,8 @@
     "smoke:canyons": "node scripts/canyons-test.mjs",
     "smoke:advanced": "node scripts/advanced-test.mjs",
     "smoke:city": "node scripts/city-test.mjs",
+    "smoke:caverns": "node scripts/caverns-test.mjs",
+    "smoke:journey": "node scripts/journey-test.mjs",
     "smoke:skills": "node scripts/skills-test.mjs",
     "smoke:pastself": "node scripts/pastself-test.mjs",
     "smoke:screens": "node scripts/screens-test.mjs",

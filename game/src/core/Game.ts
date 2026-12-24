@@ -97,6 +97,8 @@ export interface DebugHandle {
   /** Where the goal is, and how long the level's road is. */
   goal(): number;
   roadLength(): number;
+  /** Where a fight starts. */
+  fightAt(id: string): number;
   /** Dev inspection only: the live scene. */
   scene: () => THREE.Scene;
   camera: () => THREE.Camera;
@@ -127,11 +129,13 @@ export interface DebugHandle {
   /** Campaign progress for E2E tests: the save's view, never UI state. */
   progress: () => {
     level: number; timeCore: boolean; echoUnlocked: boolean; completed: number[]; achievements: string[];
-    timeShards: number; secrets: [number, number]; found: Record<CollectibleKind, [number, number]>; checkpointLevel: string | null;
+    timeShards: number; rubies: number; secrets: [number, number]; found: Record<CollectibleKind, [number, number]>; checkpointLevel: string | null;
   };
   /** Past Self and stars for E2E tests. */
   past: () => { active: boolean; visible: boolean; opacity: number; x: number; lead: number | null; falls: number; whole: boolean; time: number; record: LevelRecord | null };
   /** Start this level directly (E2E): 'new' resets progress, 'play' keeps it. */
+  /** Phase of the map after a level; null when it is closed. */
+  journey: () => string | null;
   start: (mode: StartMode) => void;
   /** Combat state for E2E tests (enemies, vitality, encounters, HUD banner). */
   combat: () => CombatSnapshot & { banner: string; guardianHud: string; views: number; attackButton: boolean };
@@ -143,7 +147,7 @@ const ABILITY_COLOR: Record<CharacterId, string> = { aaron: '#a9b8ff', aerin: '#
 
 const ECHO_FLAG = STORY_FLAGS.echoSight;
 const COLLECT_HEADING: Record<CollectibleKind, string> = {
-  memory: 'MEMORY FRAGMENT', relic: 'RELIC FOUND', log: 'CHRONARI DATA LOG', shard: 'TIME SHARD',
+  memory: 'MEMORY FRAGMENT', relic: 'RELIC FOUND', log: 'CHRONARI DATA LOG', shard: 'TIME SHARD', ruby: 'RUBY',
 };
 
 export class Game {
@@ -697,6 +701,7 @@ export class Game {
       if (duel) this.tmpV.x += Math.max(-4, Math.min(4, (g.x - p.x) / 2));
       this.cam.update(dt, this.tmpV, duel ? 0 : this.player.facing, duel ? 0 : this.player.move.vx, this.player.move.grounded);
     }
+    if (this.ui.journey.open) return; // the map covers the whole screen
     if (this.post) this.post.render(this.elapsed, this.save.data.settings.reduceMotion);
     else this.renderer.render(this.scene, this.cam.camera);
   }
@@ -1043,12 +1048,13 @@ export class Game {
             const fresh = !this.save.data.collectibles[key];
             this.save.data.collectibles[key] = true;
             if (d.kind === 'shard' && fresh) this.save.data.timeShards++;
+            if (d.kind === 'ruby' && fresh) this.save.data.rubies++;
             void this.save.save();
             this.checkAchievements();
           }
           this.audio.play('collect');
           const kind = d.kind ?? 'memory';
-          this.ui.showLore(COLLECT_HEADING[kind], d.lore.title, d.lore.text, kind === 'relic' || kind === 'shard' ? 'relic' : 'echo');
+          this.ui.showLore(COLLECT_HEADING[kind], d.lore.title, d.lore.text, kind === 'relic' || kind === 'shard' || kind === 'ruby' ? 'relic' : 'echo');
           this.refreshCollectibles();
           break;
         }
@@ -1111,7 +1117,7 @@ export class Game {
     return new Set(Object.keys(this.save.data.collectibles).filter((k) => k.startsWith(prefix) && this.save.data.collectibles[k]).map((k) => k.slice(prefix.length)));
   }
 
-  private collectibleCounts(): { memories: [number, number]; relics: [number, number]; logs: [number, number]; shards: [number, number]; secrets: [number, number] } {
+  private collectibleCounts(): { memories: [number, number]; relics: [number, number]; logs: [number, number]; shards: [number, number]; rubies: [number, number]; secrets: [number, number] } {
     const have = this.collectedIds();
     const all = this.levelDef.collectibles ?? [];
     const count = (kind: CollectibleKind) => {
@@ -1120,7 +1126,7 @@ export class Game {
     };
     const secrets = this.levelDef.triggers.filter((t) => t.kind === 'secret');
     return {
-      memories: count('memory'), relics: count('relic'), logs: count('log'), shards: count('shard'),
+      memories: count('memory'), relics: count('relic'), logs: count('log'), shards: count('shard'), rubies: count('ruby'),
       secrets: [secrets.filter((t) => have.has(`secret:${t.id}`)).length, secrets.length],
     };
   }
@@ -1451,6 +1457,20 @@ export class Game {
         case 'guardianWave':
           this.audio.play('guardianWave');
           break;
+        case 'guardianRecall':
+          this.audio.play('guardianSlam');
+          this.audio.play('guardianWave');
+          if (!calm) this.cam.addShake(0.1);
+          break;
+        case 'falseEcho':
+          this.audio.play('guardianBlock');
+          this.abilityFx.burst(e.x, e.y, 0xb49cff, 22, 2.6, 0.08, 0.7);
+          this.ui.toast(this.combat.guardian!.def.texts.falseEcho ?? '', 'warn');
+          break;
+        case 'echoesFade':
+          this.audio.play('guardianPhase');
+          this.ui.toast('The false ones fade. Only the real one is left.', 'success');
+          break;
         case 'guardianVents':
           this.audio.play('steam');
           if (!calm) this.cam.addShake(0.12);
@@ -1567,6 +1587,7 @@ export class Game {
     this.player.frozen = true;
     this.audio.play('solve');
     let missions: MissionOutcome | undefined;
+    const first = !this.preview && !this.save.data.completedLevels.includes(this.levelDef.number);
     const next = this.preview ? undefined : nextBuiltLevel(CAMPAIGN_LEVELS, this.levelDef.number);
     if (!this.preview) {
       const d = this.save.data;
@@ -1596,12 +1617,31 @@ export class Game {
         number: this.levelDef.number, chapter: ch?.name,
         outro: [this.combat.guardian?.def.lore.text, this.levelDef.outro].filter(Boolean).join(' '), chapterEnding: this.levelDef.chapterEnding,
         nextLabel: next ? `Next · Level ${next.number}: ${next.name}` : undefined,
-        onNext: next ? () => this.goToLevel(next.number, 'play') : undefined,
+        onNext: next ? () => void this.journey(next).then(() => this.goToLevel(next.number, 'play')) : undefined,
         missions,
         onAgain: this.preview ? undefined : () => this.goToLevel(this.levelDef.number, 'play'),
       },
-      () => this.toMenu(),
+      () => {
+        // a level finished for the first time always shows where the road leads
+        if (!first) this.toMenu();
+        else void this.journey(next).then(() => { this.toMenu(); this.ui.journey.close(); });
+      },
     );
+    if (!this.preview) this.ui.journey.preload();
+  }
+
+  /** The world map: the hero walks from this level to the next one. It stays up while that loads. */
+  private journey(next: LevelDef | undefined): Promise<void> {
+    return this.ui.playJourney({
+      from: this.levelDef.number, to: next?.number ?? null, toName: next?.name,
+      character: this.roster.active, completed: this.save.data.completedLevels,
+      calm: this.save.data.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      onPhase: (p) => {
+        if (p === 'stamp') this.audio.play('checkpoint');
+        else if (p === 'unfold') this.audio.play('awaken');
+        else if (p === 'arrive') this.audio.play('solve');
+      },
+    });
   }
 
   /** C / people button: character select (spec §8). Switching only at a reached waystone. */
@@ -1691,6 +1731,7 @@ export class Game {
     const handle: DebugHandle = {
       heal: () => this.combat.vitality.heal(),
       goal: () => this.levelDef.triggers.find((g) => g.kind === 'goal')?.x ?? 0,
+      fightAt: (id) => encountersForLevel(this.levelDef.id).find((e) => e.id === id)?.trigger.x ?? 0,
       roadLength: () => { const r = Object.values(ROADS).find((o) => o.levelId === this.levelDef.id); return r ? roadLength(r) : 0; },
       scene: () => this.scene,
       camera: () => this.cam.camera,
@@ -1720,7 +1761,7 @@ export class Game {
         const lp = levelProgress(this.levelDef, d);
         return {
           level: this.levelDef.number, timeCore: this.hasCore, echoUnlocked: this.echo.unlocked,
-          completed: [...d.completedLevels], achievements: [...d.achievements], timeShards: d.timeShards,
+          completed: [...d.completedLevels], achievements: [...d.achievements], timeShards: d.timeShards, rubies: d.rubies,
           secrets: lp.secrets, found: lp.found, checkpointLevel: d.checkpoint?.level ?? null,
         };
       },
@@ -1732,6 +1773,7 @@ export class Game {
           falls: this.falls, whole: this.wholeRun, time: this.levelTime, record: this.save.data.records[this.levelDef.id] ?? null,
         };
       },
+      journey: () => this.ui.journey.phase,
       start: (mode) => this.startGame(mode),
       combat: () => ({
         ...this.combat.snapshot(),

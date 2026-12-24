@@ -32,6 +32,10 @@ export interface SaveData {
   collectibles: Record<string, boolean>;
   achievements: string[];
   timeShards: number;
+  /** Rubies in the wallet: found from Level 12 on, spent on the website's Characters page. */
+  rubies: number;
+  /** Characters recruited with Rubies there. The game keeps the list; it has no levels for them yet. */
+  recruited: string[];
   /** Per level id. */
   records: Record<string, LevelRecord>;
   storyFlags: Record<string, boolean>;
@@ -69,6 +73,8 @@ export function defaultSave(): SaveData {
     collectibles: {},
     achievements: [],
     timeShards: 0,
+    rubies: 0,
+    recruited: [],
     records: {},
     storyFlags: {},
     levelState: {},
@@ -137,6 +143,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     collectibles: r.collectibles && typeof r.collectibles === 'object' ? { ...r.collectibles } : {},
     achievements: Array.isArray(r.achievements) ? r.achievements.filter((a) => typeof a === 'string') : [],
     timeShards: Math.floor(clamp(r.timeShards, 0, 1e6, 0)),
+    rubies: Math.floor(clamp(r.rubies, 0, 1e6, 0)),
+    recruited: Array.isArray(r.recruited) ? [...new Set(r.recruited.filter((c): c is string => typeof c === 'string'))] : [],
     records: sanitizeRecords(r.records),
     storyFlags: r.storyFlags && typeof r.storyFlags === 'object' ? { ...r.storyFlags } : {},
     levelState: sanitizeLevelState(r.levelState),

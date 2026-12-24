@@ -3,7 +3,7 @@
  *
  * Only the selected character is shown, large in the middle. Another party member's model is
  * downloaded when they are chosen, then kept.
- * The place around them is a painting (public/ui/lobby-bg.webp) behind this transparent canvas, so a
+ * The place around them is a picture (public/ui/lobby-bg.webp) behind this transparent canvas, so a
  * phone only draws the characters, their shadow, their light and some drifting motes.
  *
  * Quality levels: low = no shadows, pixel ratio 1; medium = shadows, ratio 1.5; high = ratio 2.
@@ -68,6 +68,8 @@ export class LobbyStage {
   private keyLight: THREE.DirectionalLight;
   private particles: THREE.Points | null = null;
   private particleSpeed: Float32Array = new Float32Array(0);
+  private mirror: THREE.WebGLRenderTarget | null = null;
+  private mirrorQuad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
   private zoom = 0;
   private zoomTarget = 0;
   private aspect = 1;
@@ -104,22 +106,22 @@ export class LobbyStage {
     host.appendChild(cv);
 
     // ---- lights
-    this.scene.add(new THREE.HemisphereLight(0xe2dcf4, 0x7a6058, 1.9));
-    this.keyLight = new THREE.DirectionalLight(0xffe7c2, 2.3);
+    this.scene.add(new THREE.HemisphereLight(0xdfe9ec, 0x6a6058, 1.75));
+    this.keyLight = new THREE.DirectionalLight(0xffe7c2, 1.75);
     this.keyLight.position.set(3, 7, 7);
     this.keyLight.castShadow = quality !== 'low';
     this.keyLight.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
     Object.assign(this.keyLight.shadow.camera, { left: -8, right: 8, top: 6, bottom: -4, near: 1, far: 25 });
     this.keyLight.shadow.bias = -0.0006;
     this.scene.add(this.keyLight);
-    // the painting's low sun (right) and dusk (left) edge the characters
+    // the picture's warm Past (right) and misty Present (left) edge the characters
     const back = new THREE.DirectionalLight(0xffc27a, 2.6);
     back.position.set(5, 4, -7);
-    const dusk = new THREE.DirectionalLight(0x7f8cff, 2.2);
+    const dusk = new THREE.DirectionalLight(0x8fe0e0, 2.6);
     dusk.position.set(-6, 4, -5);
     this.scene.add(dusk);
     this.scene.add(back);
-    this.heroLight = new THREE.PointLight(0xffe2c4, 7, 9, 1.4); // soft warm light on the face
+    this.heroLight = new THREE.PointLight(0xffe2c4, 4.2, 9, 1.4); // soft warm light on the face
     this.heroLight.position.set(0.8, 2.6, HERO_Z + 2.5);
     this.scene.add(this.heroLight);
     this.buildGround();
@@ -209,14 +211,39 @@ export class LobbyStage {
         mat.dispose();
       }
     });
+    this.mirror?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
 
   // ================================================================== scene
 
-  /** The floor is painted; this only catches the characters' shadows. */
+  /** The floor is in the picture; this only catches the characters' shadows and, on wet stone, their reflection. */
   private buildGround(): void {
+    const contact = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.3), new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0x05080c, transparent: true, opacity: 0.75, depthWrite: false }));
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.set(0, 0.008, HERO_Z);
+    this.scene.add(contact);
+    if (this.quality !== 'low') {
+      this.mirror = new THREE.WebGLRenderTarget(2, 2, { samples: 0 });
+      this.mirrorQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        uniforms: { tex: { value: this.mirror.texture }, feet: { value: 0.2 } }, transparent: true, depthTest: false, depthWrite: false,
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        // stretched a little by the ripples of the wet stone, gone within a short way from the feet
+        fragmentShader: `uniform sampler2D tex; uniform float feet; varying vec2 vUv;
+          void main(){
+            float d = max(0.0, feet - vUv.y);
+            vec2 uv = vUv + vec2(sin(vUv.y * 260.0) * 0.0016 * (1.0 + d * 12.0), 0.0);
+            vec4 c = (texture2D(tex, uv) * 2.0 + texture2D(tex, uv + vec2(0.0, 0.006)) + texture2D(tex, uv - vec2(0.0, 0.006))) * 0.25;
+            gl_FragColor = vec4(c.rgb / max(c.a, 0.001), c.a * 0.5 * (1.0 - smoothstep(0.0, 0.17, d)) * step(vUv.y, feet + 0.05));
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+      }));
+      this.mirrorQuad.frustumCulled = false;
+      this.mirrorQuad.renderOrder = -5;
+      this.scene.add(this.mirrorQuad);
+    }
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 16), new THREE.ShadowMaterial({ color: 0x0a0a1e, opacity: 0.5 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -238,8 +265,8 @@ export class LobbyStage {
     group.add(hit);
 
     // floor aura in the character's colour
-    const aura = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({
-      map: ringTexture(), color: accent, ...additive, opacity: 0.9,
+    const aura = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({
+      map: ringTexture(), color: accent, ...additive, opacity: 0.34,
     }));
     aura.rotation.x = -Math.PI / 2;
     aura.position.y = 0.012;
@@ -344,6 +371,8 @@ export class LobbyStage {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
     this.aspect = w / h;
     this.renderer.setSize(w, h, false);
+    const pr = this.renderer.getPixelRatio() / 2;
+    this.mirror?.setSize(Math.max(2, Math.round(w * pr)), Math.max(2, Math.round(h * pr)));
     this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
   }
@@ -351,10 +380,10 @@ export class LobbyStage {
   /** Camera framing for the current aspect, blended toward a close-up of the hero by `zoom`. */
   private frame(dt: number): void {
     const portrait = this.aspect < 1.05;
-    // The whole character, head just under the top bar and feet on the painted floor. The camera is level, as in the painting.
-    const seen = portrait ? 4.7 : 3.75; // metres of height at the character
+    // The whole character, head just under the top bar and feet on the floor of the picture. The camera is level, as in the painting.
+    const seen = portrait ? 5.5 : 3.75; // metres of height at the character
     const dist = 8;
-    const top = 2.72 + seen * (portrait ? 0.2 : 0.12);
+    const top = 2.72 + seen * (portrait ? 0.19 : 0.12);
     const mid = top - seen / 2;
     const vfov = THREE.MathUtils.radToDeg(2 * Math.atan(seen / 2 / dist));
     const farPos = new THREE.Vector3(0, mid + 0.15, 0.9 + dist);
@@ -405,14 +434,38 @@ export class LobbyStage {
       a.pivot.rotation.y = a.yaw;
       a.group.scale.setScalar(THREE.MathUtils.lerp(a.group.scale.x, HERO_SCALE, lerpK));
       a.sparks.rotation.y += dt * 0.9 * motion;
-      (a.aura.material as THREE.MeshBasicMaterial).opacity = 0.95 + Math.sin(t * 2) * 0.08 * motion;
+      (a.aura.material as THREE.MeshBasicMaterial).opacity = 0.34 + Math.sin(t * 2) * 0.06 * motion;
       a.aura.rotation.z += dt * 0.3 * motion;
       if (a.pillar.visible) (a.pillar.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 3) * 0.2;
     }
 
     this.frame(dt);
+    this.reflect(a);
     this.renderer.render(this.scene, this.camera);
   };
+
+  /** Draws the hero upside down into a half-size picture that the floor shows faintly. */
+  private reflect(a: Actor | undefined): void {
+    const { mirror, mirrorQuad } = this;
+    if (!mirror || !mirrorQuad) return;
+    mirrorQuad.visible = !!a?.model;
+    if (!a?.model) return;
+    const hidden = this.scene.children.filter((o) => o.visible && o !== a.group && !(o as THREE.Light).isLight);
+    const extras = a.group.children.filter((o) => o.visible && o !== a.pivot);
+    for (const o of [...hidden, ...extras]) o.visible = false;
+    a.group.scale.y *= -1;
+    const auto = this.renderer.shadowMap.autoUpdate;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.setRenderTarget(mirror);
+    this.renderer.clear();
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.renderer.shadowMap.autoUpdate = auto;
+    a.group.scale.y *= -1;
+    for (const o of [...hidden, ...extras]) o.visible = true;
+    const feet = new THREE.Vector3(0, 0, HERO_Z).project(this.camera);
+    mirrorQuad.material.uniforms.feet.value = feet.y * 0.5 + 0.5;
+  }
 
   // ================================================================== input
 

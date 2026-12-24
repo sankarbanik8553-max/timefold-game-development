@@ -1,17 +1,17 @@
 # TIMEFOLD — The World That Changes
 
 Cinematic 2.5D adventure-puzzle platformer (Three.js + TypeScript + Vite + Rapier), for web/itch.io and
-Android (Capacitor). Current state: **Chapters 1–4 (Levels 1–11)** are playable: The Ancient Forest,
-Sunken Ruins, Crystal Canyons and Abandoned City. Chapter 1: find the Time Core (L1), learn Echo Sight (L2), recruit Aerin
+Android (Capacitor). Current state: **Chapters 1–5 (Levels 1–13)** are playable: The Ancient Forest,
+Sunken Ruins, Crystal Canyons, Abandoned City and Echo Caverns. Chapter 1: find the Time Core (L1), learn Echo Sight (L2), recruit Aerin
 (L3) and cross the Fracture Rift (L4), with hidden places, memories, relics, data logs and Time Shards.
-Chapters 5–8 (Levels 12–20) are not built yet and are shown as "In development". The **Waystone Trials**
+Chapters 6–8 (Levels 14–20) are not built yet and are shown as "In development". The **Waystone Trials**
 preview (`?level=trials`) still lends Aerin, Kael and Nyra for a session.
 
 ## Run
 ```bash
 npm install
-npm run dev          # http://localhost:5173  (?level=1..8|trials · ?quality=low|medium|high)
-npm test             # Vitest unit + headless physics traversal (179 tests)
+npm run dev          # http://localhost:5173  (?level=1..13|trials · ?quality=low|medium|high)
+npm test             # Vitest unit + headless physics traversal
 npm run build        # typecheck + production build → dist/
 npm run smoke        # Playwright end-to-end playthrough of the built game (needs build first)
 npm run smoke:lag    # Playwright: nothing may freeze the game during play (needs build first)

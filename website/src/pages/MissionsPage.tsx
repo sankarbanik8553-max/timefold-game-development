@@ -45,7 +45,7 @@ export function MissionsPage() {
             <li key={id} className={`frame${open ? '' : ' locked'}`} data-mission-level={n}>
               <span className="ms-n">{n}</span>
               <span className="ms-name"><strong>{title}</strong>
-                <small>{!open ? `Complete Level ${n - 1} first` : rec?.best ? `Past Self ${clock(rec.best)}` : 'No Past Self yet'}</small></span>
+                <small>{!open ? `Complete Level ${n - 1} first` : rec?.best ? <><span className="long">Past Self </span>{clock(rec.best)}</> : <span className="long">No Past Self yet</span>}</small></span>
               <span className="ms-stars" role="img" aria-label={`Stars: ${MISSIONS.filter((m) => rec?.stars.includes(m.id)).map((m) => m.name).join(', ') || 'none yet'}`}>
                 {MISSIONS.map((m) => <ArtIcon key={m.id} name="star" size={30} className={rec?.stars.includes(m.id) ? 'got' : ''} />)}
               </span>

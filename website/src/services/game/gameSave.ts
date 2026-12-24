@@ -18,6 +18,10 @@ export const SAVE_VERSION = 2;
 export const AUTOSTART_KEY = 'timefold:autostart';
 
 import { MISSIONS, type LevelRecord } from '../../data/missions';
+import { recruitWithRubies, stateFromSave, type RecruitBlock } from '../../characters/CharacterUnlockSystem';
+
+/** The Ruby on the road of Level 12: the story event that opens the wallet (game/src/levels/data/answeringDark.ts). */
+export const FIRST_RUBY = 'ch5-answering-dark:ruby-first';
 
 /** Built campaign levels: number → the game's level id (src/levels/campaign.ts CAMPAIGN_LEVELS). */
 export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
@@ -32,6 +36,8 @@ export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
   { number: 9, id: 'ch4-gear-street' },
   { number: 10, id: 'ch4-workshop' },
   { number: 11, id: 'ch4-wardens-works' },
+  { number: 12, id: 'ch5-answering-dark' },
+  { number: 13, id: 'ch5-memory-well' },
 ];
 
 export type GraphicsSetting = 'auto' | 'low' | 'medium' | 'high';
@@ -56,6 +62,10 @@ export interface GameSaveView {
   unlockedCharacters: string[];
   checkpoint: { level: string; id: string } | null;
   timeShards: number;
+  /** Rubies left to spend, whether the wallet is open yet, and who was recruited with them. */
+  rubies: number;
+  wallet: boolean;
+  recruited: string[];
   /** Things found in the levels: memories, relics, logs, shards and hidden rooms. */
   discoveries: number;
   /** Ids of earned badges (game/src/progression/achievements.ts). */
@@ -73,7 +83,7 @@ export function defaultSettings(): GameSettings {
 }
 
 export const NO_SAVE: GameSaveView = {
-  exists: false, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, timeShards: 0, discoveries: 0, achievements: [], records: {},
+  exists: false, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, timeShards: 0, rubies: 0, wallet: false, recruited: [], discoveries: 0, achievements: [], records: {},
   settings: defaultSettings(),
 };
 
@@ -131,6 +141,9 @@ export function sanitizeView(raw: unknown): GameSaveView {
     checkpoint: cp && typeof cp === 'object' && typeof cp.level === 'string' && typeof cp.id === 'string'
       ? { level: cp.level, id: cp.id } : null,
     timeShards: Number.isInteger(r.timeShards) ? Math.max(0, r.timeShards as number) : 0,
+    rubies: Number.isInteger(r.rubies) ? Math.max(0, r.rubies as number) : 0,
+    wallet: Boolean(r.collectibles && typeof r.collectibles === 'object' && (r.collectibles as Record<string, unknown>)[FIRST_RUBY] === true),
+    recruited: Array.isArray(r.recruited) ? [...new Set(r.recruited.filter((c): c is string => typeof c === 'string'))] : [],
     discoveries: r.collectibles && typeof r.collectibles === 'object' ? Object.values(r.collectibles).filter((x) => x === true).length : 0,
     achievements: Array.isArray(r.achievements) ? [...new Set(r.achievements.filter((a): a is string => typeof a === 'string'))] : [],
     records: sanitizeRecords(r.records),
@@ -234,4 +247,31 @@ export async function writeGameSettings(patch: Partial<GameSettings>): Promise<G
   // A v1 save is migrated by the game on its next load; keep its version so that migration still runs.
   await rawWrite({ ...base, settings, updatedAt: Date.now() });
   return sanitizeView({ ...base, settings });
+}
+
+/**
+ * Recruit a character with Rubies. The save is read, checked and written in one database
+ * transaction, so a double tap or a second tab can never pay twice or go below zero.
+ */
+export async function recruitInSave(id: string): Promise<{ ok: true; view: GameSaveView } | { ok: false; reason: RecruitBlock }> {
+  const db = await openDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(GAME_STORE, 'readwrite');
+      const store = tx.objectStore(GAME_STORE);
+      let result: { ok: true; view: GameSaveView } | { ok: false; reason: RecruitBlock };
+      const req = store.get(GAME_SLOT);
+      req.onsuccess = () => {
+        const raw = req.result as Record<string, unknown> | undefined;
+        const r = recruitWithRubies(id, stateFromSave(sanitizeView(raw)));
+        if (!r.ok) { result = r; return; }
+        const next = { ...raw, rubies: r.state.rubies, recruited: r.state.purchased, updatedAt: Date.now() };
+        store.put(next, GAME_SLOT);
+        result = { ok: true, view: sanitizeView(next) };
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
 }

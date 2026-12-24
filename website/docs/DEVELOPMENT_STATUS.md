@@ -8,9 +8,16 @@
 | 4 | Editing, export/import, mobile polish | Not started |
 | 5 | Connect to the game | ✅ Play Game / Play Level open the game at the chosen level |
 
+## New lobby, Rubies, Levels 12–13 (2026-12-24)
+✅ **Lobby**: the hero stands before the Fold Gate, the ruined Present on the left, the living Past on the right (user request, Nano Banana Pro picture).
+Menu in a column on the left, next goal bottom left, party, next level and Play bottom right; stars, Time Shards and Rubies beside the profile.
+✅ **Rubies**: read from the game's save, spent on the Characters page after a clear question. One database transaction checks and pays, so quick taps pay once.
+✅ Levels 12 and 13 on the map, chapters and missions (13 levels, five rows on phones, room for 15).
+- Known limit: if the game is open in a second tab while Rubies are spent here, that tab's next save writes the old amount back. The Android app has one window, so it cannot happen there.
+
 ## Levels 9–11 and the Missions page (2026-12-24)
 ✅ The Abandoned City is playable from the map, chapters and missions. ✅ Missions shows 11 levels in three columns without scrolling;
-the whole card can be tapped. Room for 12 levels: Level 13 will need another layout.
+the whole card can be tapped.
 
 ## Every page on one screen (2026-12-23, user request)
 ✅ Held sideways and on computers, the map, chapters, characters, missions, profile and settings pages are exactly as tall as the screen: no page scrolling (checked at 800×360, 667×375, 1366×768 and 1920×1080). Upright phones keep stacked, scrolling pages.
@@ -89,7 +96,7 @@ touch, and play pauses; turning back to landscape shows the Pause menu with Resu
 - The lobby's choice of centre character is display only; the game picks its own starting character.
 - The talk animation is a body and hand gesture; there is no lip sync. Fingers, hair and cloth do not move on their own.
 - The five new heroes are not playable yet: their moves are shown in the lobby and on the Characters page only.
-- The prompt said Levels 1–4 are built; the game actually has Levels 1–11, so 1–11 are playable.
+- The prompt said Levels 1–4 are built; the game has Levels 1–13 by now, so 1–13 are playable.
 - Rubies and Ruby purchases are not implemented (locked until Level 12; no real-money purchases).
 - Progress lives in this browser only and does not sync between devices. There is no account system.
 - The game is served from the same site only after `npm run game:sync`; without it Play Game says the game build is missing.

@@ -42,7 +42,7 @@ export const REGIONS: readonly Region[] = [
     label: { x: 1030, y: 228, w: 236, h: 52 }, focus: { x: 760, y: 160, w: 520, h: 280 }, image: 'regions/abandoned-city.jpg',
   },
   {
-    id: 'echo-caverns', number: 5, name: 'Echo Caverns', firstLevel: 12, lastLevel: 19, status: 'planned',
+    id: 'echo-caverns', number: 5, name: 'Echo Caverns', firstLevel: 12, lastLevel: 19, status: 'developed',
     identity: ['Deep caves', 'Glowing formations', 'Memory projections', 'Hidden inscriptions'],
     summary: 'Deep caves where memories of the past still echo.',
     accent: '#a77bff',

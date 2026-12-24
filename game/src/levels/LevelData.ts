@@ -47,7 +47,9 @@ export interface DecorDef {
     /** Crystal Canyons: a cluster of glowing crystals; a rock hanging in the air. */
     | 'crystals' | 'floatingRock'
     /** Abandoned City: a great bronze gear, a dead machine with its pipes, a street lamp. */
-    | 'gear' | 'machine' | 'lampPost';
+    | 'gear' | 'machine' | 'lampPost'
+    /** Echo Caverns: a wall of glowing writing, a group of stone teeth. */
+    | 'inscription' | 'stalagmite';
   x: number; y: number; z: number;
   scale?: number;
   presence?: Presence;
@@ -187,12 +189,16 @@ export interface MoverDef extends BoxDef {
  * Things only Echo Sight reveals (spec §9.2):
  *  - symbol: ancient glyph + count marks (puzzle clue),
  *  - path:   invisible pathway platform, solid only while Echo Sight is active,
+ *            With `presence` it belongs to a memory of one age and carries only there,
+ *  - veil:   a wall that was never built: only an echo of one. Solid until Echo Sight sees through it,
  *  - ghost:  replay of a previous event — a Chronari figure walking a route and
  *            touching switches in order (puzzle clue).
  */
 export interface EchoDef {
   id: string;
-  kind: 'symbol' | 'path' | 'ghost';
+  kind: 'symbol' | 'path' | 'ghost' | 'veil';
+  /** path, veil: the age it belongs to (default both). */
+  presence?: 'present' | 'past';
   x: number;
   y: number;
   w?: number;
@@ -208,9 +214,10 @@ export interface EchoDef {
  *  - relic:  Chronari object (§13.1),
  *  - memory: fragment of a past event, Echo Sight only (§13.2),
  *  - log:    Chronari research record about the Engine and the Fracture (§13.3),
+ *  - ruby:   a Ruby (from Level 12): counted once into the wallet; the first one tells its story,
  *  - shard:  rare Time Shard (§13.4) — counted, never needed for progress.
  */
-export type CollectibleKind = 'memory' | 'relic' | 'log' | 'shard';
+export type CollectibleKind = 'memory' | 'relic' | 'log' | 'shard' | 'ruby';
 export interface CollectibleDef {
   id: string;
   kind: CollectibleKind;

@@ -30,7 +30,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const ctx = await browser.newContext({ ...devices['Pixel 7 landscape'] });
 
 /** [level, first fight, comfort steps taken] */
-for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-hall', 5], [10, 'l10-assembly-hall', 0]]) { // light, light, richest picture
+for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-hall', 5], [10, 'l10-assembly-hall', 0], [12, 'l12-whispers', 5], [13, 'l13-old-voices', 5]]) { // light, light, richest picture, light, light
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -53,7 +53,7 @@ for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-h
   const big = await page.evaluate(() => window.__big);
   check(`Level ${level}: no live blur behind the buttons and panels`, await page.evaluate(() => [...document.querySelectorAll('*')].every((e) => ['none', ''].includes(getComputedStyle(e).backdropFilter ?? 'none'))));
   // into the fight
-  const x = { 3: 66, 8: 110.5, 10: 41 }[level];
+  const x = { 3: 66, 8: 110.5, 10: 41 }[level] ?? await tf(`fightAt('${fight}')`);
   await page.evaluate(([x]) => window.__timefold.teleport(x, 0.9), [x]);
   await page.waitForFunction((id) => window.__timefold.combat().encounters.some((e) => e.id === id && e.state === 'active'), fight, { timeout: 30000 });
   await page.waitForFunction(() => window.__timefold.combat().enemies.length > 0, null, { timeout: 30000 });

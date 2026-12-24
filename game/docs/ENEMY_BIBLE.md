@@ -200,6 +200,22 @@ hunt; it holds its ground.*
 - **Era**: both; the ward of phase 3 belongs to one. **Reward**: the Time Spear and the end of Chapter 4. No Rubies.
 - **Look**: sculpted body (`warden-body.glb`), posts, grates and steam made in code. One piece without a skeleton, moved in code.
 
+## The Echo Guardian — implemented (Milestone 8, second boss)
+
+- **Where**: the bottom of the Memory Well, Level 13. It keeps every sound the caverns ever heard. It is not evil: it makes sure nothing is lost.
+- Its core opens only after an attack and closes after two strikes.
+
+| Phase (HP) | Attacks | What is new |
+|---|---|---|
+| 1 It Remembers (3) | slam, **recall** | The places of its last slams (up to three, marked with rings) strike again: stand where it has not struck |
+| 2 False Echoes (4) | wave, slam | Three figures, one real. Echo Sight wipes the false ones away; the real one also has a shadow and marks on the floor |
+| 3 Two Memories (5) | slam, wave, recall | A ward of one age: Time Shift to the other and strike |
+| 4 Every Moment at Once (5) | slam, waves both ways, recall | Faster, no ward, no disguise |
+
+- **Nobody can get stuck**: a strike on a false figure only unmakes it; after a few empty openings the false ones fade by themselves, and so does the ward.
+- **Reward**: the third Time Spear and the end of Chapter 5. No Rubies.
+- **Look**: the Stillwater Guardian's sculpt in violet, with new effects in code. **It has no model of its own.**
+
 ## Elite enemies (planned, cannot spawn)
 
 Four names are reserved in `PLANNED_ENEMIES` for Levels 16 and later. The owner decided on 2026-12-24 that they wait until those

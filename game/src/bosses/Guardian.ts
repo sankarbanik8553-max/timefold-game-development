@@ -16,11 +16,12 @@ export type SpearState = 'sealed' | 'free' | 'claimed';
 export interface Wave { x: number; dir: 1 | -1; era: Era; hit: boolean }
 
 export type GuardianEvent =
-  | { type: 'spearFound' | 'guardianWakes' | 'guardianSlam' | 'guardianWave' | 'guardianOpens' | 'guardianVents' | 'guardianOverload' | 'plateBursts' | 'wardCracks' | 'guardianSleeps' | 'spearFree' }
+  | { type: 'spearFound' | 'guardianWakes' | 'guardianSlam' | 'guardianWave' | 'guardianOpens' | 'guardianVents' | 'guardianRecall' | 'echoesFade' | 'guardianOverload' | 'plateBursts' | 'wardCracks' | 'guardianSleeps' | 'spearFree' }
   | { type: 'guardianWindup'; attack: GuardianAttack }
   | { type: 'guardianPhase'; index: number; phase: GuardianPhase }
   | { type: 'guardianHit'; x: number; y: number }
   | { type: 'guardianBlocked'; reason: 'closed' | 'plated' | 'ward'; x: number; y: number }
+  | { type: 'falseEcho'; x: number; y: number }
   | { type: 'guardianFalls'; x: number };
 
 export interface GuardianContext {
@@ -35,6 +36,10 @@ export interface GuardianContext {
 const CLOSE = 1.9;
 /** It never walks longer than this: a fleeing player still gets the pattern (and an opening). */
 const MAX_WALK = 3.2;
+/** How many of its slams it remembers. */
+const MEMORY = 3;
+/** Which of the three places is the real one, attack after attack. Never the same twice running. */
+const REAL_AT = [1, 2, 0, 2, 1, 0];
 
 /** One guardian fight and its Time Spear. Pure logic; GuardianView and Game mirror it. */
 export class Guardian {
@@ -59,6 +64,15 @@ export class Guardian {
   private plateSoaked = 0;
   /** Which grates blow at the coming 'vents' attack: 0 the even ones, 1 the odd ones. */
   ventSet: 0 | 1 = 1;
+
+  /** Where its last slams fell: the places a 'recall' strikes. */
+  marks: number[] = [];
+  /** The false figures (x of each). They do what the real one does, but nothing they do is real. */
+  decoys: number[] = [];
+  private echoTurn = 0;
+  private struck = 0;
+  private echoSoaked = 0;
+  private echoesGone = false;
 
   constructor(readonly def: GuardianDef) {
     this.x = def.home;
@@ -94,6 +108,7 @@ export class Guardian {
   private openHatch(): void {
     this.go('open');
     this.struckThisOpening = false;
+    this.struck = 0;
     this.plateSoaked = 0;
   }
 
@@ -111,6 +126,9 @@ export class Guardian {
     this.wardCracked = false;
     this.plateSoaked = 0;
     this.ventSet = 1;
+    this.marks = [];
+    this.decoys = [];
+    this.echoTurn = 0;
     this.state = freed ? 'fallen' : 'asleep';
     this.spear = freed ? 'free' : 'sealed';
     this.t = 0;
@@ -128,8 +146,26 @@ export class Guardian {
     return this.phase.ward && this.fighting && !this.wardCracked && !inField && era === this.wardEra;
   }
 
-  hurtbox(): Box2 {
-    return { x0: this.x - this.def.halfWidth, x1: this.x + this.def.halfWidth, y0: this.y, y1: this.y + this.def.height };
+  hurtbox(x = this.x): Box2 {
+    return { x0: x - this.def.halfWidth, x1: x + this.def.halfWidth, y0: this.y, y1: this.y + this.def.height };
+  }
+
+  /** A swing anywhere: on the real one it counts, a false figure it touches comes apart. */
+  strikeBox(box: Box2, damage: number, era: Era, inField: boolean): GuardianEvent[] {
+    if (overlaps(box, this.hurtbox())) return this.hit(damage, era, inField);
+    const x = this.decoys.find((d) => overlaps(box, this.hurtbox(d)));
+    if (x === undefined) return [];
+    this.decoys = this.decoys.filter((d) => d !== x);
+    return [{ type: 'falseEcho', x, y: this.y + 1.4 }];
+  }
+
+  /** The figures of an `echoes` phase take their places; the real one is among them. */
+  private takePlaces(): void {
+    const spots = this.def.echoSpots;
+    if (!this.phase.echoes || !spots || this.echoesGone) { this.decoys = []; return; }
+    const real = REAL_AT[this.echoTurn++ % REAL_AT.length];
+    this.x = spots[real];
+    this.decoys = spots.filter((_, i) => i !== real);
   }
 
   /** The player's swing reached it. */
@@ -141,8 +177,12 @@ export class Guardian {
     this.hp = Math.max(0, this.hp - damage);
     this.struckThisOpening = true;
     const ev: GuardianEvent[] = [{ type: 'guardianHit', ...at }];
-    if (this.hp > 0) return ev;
+    if (this.hp > 0) {
+      if (++this.struck >= (this.phase.flinch ?? Infinity)) this.close(ev);
+      return ev;
+    }
     this.waves = [];
+    this.decoys = [];
     if (this.phaseIndex < this.def.phases.length - 1) this.go('shift');
     else {
       this.go('falling');
@@ -165,12 +205,19 @@ export class Guardian {
 
   /** Damage dealt to a player occupying `body` this step (0 = none). */
   strikeAt(body: Box2, era: Era): { damage: number; fromX: number } | null {
-    const { slam, wave, vents } = this.def;
+    const { slam, wave, vents, recall } = this.def;
     if (this.state === 'strike' && this.attack === 'vents' && vents && !this.slamLanded) {
       const x = this.litVents.find((v) => overlaps({ x0: v - vents.halfWidth, x1: v + vents.halfWidth, y0: this.y, y1: this.y + vents.height }, body));
       if (x !== undefined) {
         this.slamLanded = true;
         return { damage: vents.damage, fromX: x };
+      }
+    }
+    if (this.state === 'strike' && this.attack === 'recall' && recall && !this.slamLanded) {
+      const x = this.marks.find((m) => overlaps({ x0: m - recall.halfWidth, x1: m + recall.halfWidth, y0: this.y, y1: this.y + recall.height }, body));
+      if (x !== undefined) {
+        this.slamLanded = true;
+        return { damage: recall.damage, fromX: x };
       }
     }
     if (this.state === 'strike' && (this.attack === 'slam' || this.attack === 'tidebreak') && !this.slamLanded) {
@@ -264,6 +311,10 @@ export class Guardian {
     this.wardSoaked = 0;
     this.wardCracked = false;
     this.plateSoaked = 0;
+    this.marks = [];
+    this.echoSoaked = 0;
+    this.echoesGone = false;
+    this.takePlaces();
     this.go('approach');
     ev.push({ type: 'guardianPhase', index: this.phaseIndex, phase: this.phase });
   }
@@ -272,12 +323,13 @@ export class Guardian {
     const { arena } = this.def;
     const dx = p.x - this.x;
     if (Math.abs(dx) > 0.1) this.facing = dx < 0 ? -1 : 1;
-    const wants = this.nextAttack === 'wave' ? 6 : this.nextAttack === 'vents' ? Infinity : CLOSE; // the floor does the work
+    const wants = this.nextAttack === 'wave' ? 6 : this.nextAttack === 'vents' || this.nextAttack === 'recall' || this.phase.echoes ? Infinity : CLOSE; // the floor does the work
     if (Math.abs(dx) > wants) {
       this.x += this.facing * Math.min(this.phase.speed * step, Math.abs(dx) - wants);
       this.x = Math.min(arena.maxX - this.def.halfWidth, Math.max(arena.minX + this.def.halfWidth, this.x));
     }
-    if ((this.t >= 0.45 && Math.abs(dx) <= wants + 0.05) || this.t >= MAX_WALK) {
+    const think = this.phase.echoes ? 1 : 0.45; // time to look at all three
+    if ((this.t >= think && Math.abs(dx) <= wants + 0.05) || this.t >= MAX_WALK) {
       this.attack = this.nextAttack;
       this.attackIndex++;
       if (this.attack === 'vents') this.ventSet = this.ventSet ? 0 : 1;
@@ -290,7 +342,11 @@ export class Guardian {
     this.go('strike');
     this.slamLanded = false;
     if (this.attack === 'vents') ev.push({ type: 'guardianVents' });
-    if (this.attack === 'slam' || this.attack === 'tidebreak') ev.push({ type: 'guardianSlam' });
+    if (this.attack === 'recall') ev.push({ type: 'guardianRecall' });
+    if (this.attack === 'slam' || this.attack === 'tidebreak') {
+      ev.push({ type: 'guardianSlam' });
+      this.marks = [...this.marks, this.x].slice(-MEMORY);
+    }
     if (this.attack === 'wave' || this.attack === 'tidebreak') {
       const dirs: (1 | -1)[] = this.attack === 'wave' ? [this.facing] : [-1, 1];
       for (const dir of dirs) this.waves.push({ x: this.x + dir * this.def.halfWidth, dir, era, hit: false });
@@ -309,6 +365,11 @@ export class Guardian {
         ev.push({ type: 'wardCracks' });
       }
     }
+    if (this.phase.echoes && !this.echoesGone && !this.struckThisOpening && ++this.echoSoaked >= WARD_PATIENCE) {
+      this.echoesGone = true;
+      ev.push({ type: 'echoesFade' });
+    }
+    this.takePlaces();
     this.go('approach');
   }
 
@@ -335,7 +396,12 @@ export function validateGuardian(d: GuardianDef, level: LevelDef | undefined): s
     if (ph.health < 1 || ph.open < 1 || !ph.attacks.length) p.push(`${d.id}: ${ph.name} can't be beaten`);
   }
   if (d.phases.some((ph) => ph.attacks.includes('vents')) && (d.vents?.xs.length ?? 0) < 2) p.push(`${d.id}: steam without grates`);
+  for (const ph of d.phases) {
+    const i = ph.attacks.indexOf('recall');
+    if (i >= 0 && (!d.recall || !['slam', 'tidebreak'].includes(ph.attacks[0]))) p.push(`${d.id}: ${ph.name} recalls slams that never fell`);
+    if (ph.echoes && !d.echoSpots) p.push(`${d.id}: ${ph.name} has no places for its echoes`);
+  }
   if (d.phases.some((ph) => ph.plated) && !d.posts?.length) p.push(`${d.id}: sealed, but no post to overload it`);
-  for (const x of [...(d.vents?.xs ?? []), ...(d.posts ?? []).map((c) => c.x)]) if (x < d.arena.minX || x > d.arena.maxX) p.push(`${d.id}: grate or post at ${x} outside the arena`);
+  for (const x of [...(d.vents?.xs ?? []), ...(d.posts ?? []).map((c) => c.x), ...(d.echoSpots ?? [])]) if (x < d.arena.minX || x > d.arena.maxX) p.push(`${d.id}: grate or post at ${x} outside the arena`);
   return p;
 }

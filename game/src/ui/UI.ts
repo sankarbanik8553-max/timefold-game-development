@@ -1,3 +1,4 @@
+import { JourneyMap, type JourneyInfo } from './JourneyMap';
 import { MISSIONS, type MissionOutcome } from '../progression/missions';
 import { goToLobby, openedFromLobby } from '../platform/native';
 import { wordingFor } from './device';
@@ -26,7 +27,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): 
  */
 const uiArt = (file: string): string => new URL(`ui/${file}`, document.baseURI).href;
 /** Painted banner per chapter; chapters without art fall back to the plain card. */
-const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg', 3: 'chapter3-canyons.jpg', 4: 'chapter4-city.jpg' };
+const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg', 3: 'chapter3-canyons.jpg', 4: 'chapter4-city.jpg', 5: 'chapter5-caverns.jpg' };
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -109,6 +110,8 @@ export class UI {
   private charSelect: HTMLDivElement;
   private complete: HTMLDivElement;
   private chapters: HTMLDivElement;
+  /** The world map after a level. */
+  readonly journey: JourneyMap;
   /** HUD tag beside the character name, e.g. "Ch.2" (set per level by the game). */
   chapterLabel = 'Ch.1';
   private hintTimer = 0;
@@ -120,6 +123,7 @@ export class UI {
     this.root = h('div', 'ui-root');
     this.root.style.setProperty('--ui-frame', `url("${uiArt('panel-frame.jpg')}")`);
     parent.appendChild(this.root);
+    this.journey = new JourneyMap(parent, uiArt);
 
     // ---------- HUD
     this.hud = h('div', 'hud hidden');
@@ -368,10 +372,10 @@ export class UI {
     this.echoBox.classList.add('awaken');
   }
   /** Per-level finds in the objective panel; kinds the level does not have are left out. */
-  setCollectibles(c: Record<'memories' | 'relics' | 'logs' | 'shards' | 'secrets', [number, number]>): void {
+  setCollectibles(c: Record<'memories' | 'relics' | 'logs' | 'shards' | 'rubies' | 'secrets', [number, number]>): void {
     const names: [keyof typeof c, string, PaintedIcon][] = [
       ['memories', 'Memories', 'memory'], ['relics', 'Relics', 'relic'], ['logs', 'Logs', 'log'],
-      ['shards', 'Shards', 'shard'], ['secrets', 'Hidden', 'secret'],
+      ['shards', 'Shards', 'shard'], ['rubies', 'Rubies', 'ruby'], ['secrets', 'Hidden', 'secret'],
     ];
     const shown = names.filter(([k]) => c[k][1] > 0);
     const key = shown.map(([k]) => `${k}${c[k][0]}/${c[k][1]}`).join();
@@ -467,6 +471,10 @@ export class UI {
   }
   /** Android Back: press the close button of the panel on top. False if no such panel is open. */
   closeTopPanel(): boolean {
+    if (this.journey.open) {
+      this.journey.finish();
+      return true;
+    }
     for (const panel of [this.settingsPanel, this.credits, this.chapters, this.charSelect, this.complete]) {
       if (panel.classList.contains('hidden')) continue;
       const close = panel.querySelector<HTMLButtonElement>('[data-s="close"], [data-c="close"], [data-x="close"], [data-x="go"]');
@@ -567,7 +575,7 @@ export class UI {
     shifts: number,
     extra: {
       echoUses: number; memories: [number, number]; relics: [number, number];
-      logs?: [number, number]; shards?: [number, number]; secrets?: [number, number];
+      logs?: [number, number]; shards?: [number, number]; rubies?: [number, number]; secrets?: [number, number];
       switches?: number; preview?: boolean;
       number?: number; chapter?: string; outro?: string; chapterEnding?: LoreEntry;
       nextLabel?: string; onNext?: () => void;
@@ -579,10 +587,10 @@ export class UI {
     const ss = Math.floor(seconds % 60).toString().padStart(2, '0');
     const finds: [string, [number, number] | undefined][] = [
       ['Memory Fragments', extra.memories], ['Relics', extra.relics], ['Data Logs', extra.logs],
-      ['Time Shards', extra.shards], ['Hidden Places', extra.secrets],
+      ['Time Shards', extra.shards], ['Rubies', extra.rubies], ['Hidden Places', extra.secrets],
     ];
     const findIcon: Record<string, PaintedIcon> = {
-      'Memory Fragments': 'memory', Relics: 'relic', 'Data Logs': 'log', 'Time Shards': 'shard', 'Hidden Places': 'secret',
+      'Memory Fragments': 'memory', Relics: 'relic', 'Data Logs': 'log', 'Time Shards': 'shard', Rubies: 'ruby', 'Hidden Places': 'secret',
     };
     const findHtml = finds
       .filter(([, v]) => v && v[1] > 0)
@@ -649,6 +657,13 @@ export class UI {
     });
   }
 
+  /** Show the road from the finished level to the next one. */
+  playJourney(info: Omit<JourneyInfo, 'art'>): Promise<void> {
+    const chapter = info.to !== null ? chapterForLevel(info.to)?.id : undefined;
+    const art = chapter ? CHAPTER_ART[chapter] : undefined;
+    return this.journey.play({ ...info, art: art && uiArt(art) });
+  }
+
   /**
    * Level select across all eight chapters (spec §11). Built levels can be
    * played once unlocked; the rest are listed honestly as in development.
@@ -676,7 +691,7 @@ export class UI {
               <div class="lvl-row">${c.levels.map(lvl).join('')}</div>
             </section>`).join('')}
         </div>
-        <p class="muted chapters-msg" role="status">Chapter 1 is playable. Chapters 2–8 are planned and shown here so you can see the whole journey; they are not built yet.</p>
+        <p class="muted chapters-msg" role="status">Chapters 1–${chapters.filter((c) => c.built).length} are playable. The later ones are shown so you can see the whole journey; they are not built yet.</p>
         <button class="btn btn-primary" data-x="close">Back</button>
       </div>`;
     this.show(this.chapters);

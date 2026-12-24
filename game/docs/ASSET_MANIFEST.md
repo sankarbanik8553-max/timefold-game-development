@@ -194,3 +194,17 @@ All from polyhaven.com under **CC0** (free for any use, no credit needed). Shrun
 | Surfaces | forrest_ground_01, forest_ground_04, rocky_terrain_02, mossy_rock, rock_face_03, medieval_blocks_03, monastery_stone_floor, bark_brown_02, rust_coarse_01, old_planks_02 |
 | Models | rock_moss_set_01, rock_moss_set_02, fern_02, weed_plant_02, dandelion_01, tree_stump_01, dead_tree_trunk, street_lamp_01 |
 | Pictures made from models | grass_medium_01, tree_small_02, jacaranda_tree |
+
+## Chapter 5 art and the journey map (2026-12-24)
+
+Nothing was generated for these; they are made from pictures the project already had.
+
+| File | Made from |
+|---|---|
+| `public/environments/caverns-present.jpg` | `website/public/regions/echo-caverns.jpg`, resized |
+| `public/environments/caverns-past.jpg` | the same picture, regraded warm |
+| `public/ui/chapter5-caverns.jpg` | crop of the Present picture |
+| `public/ui/journey-map.jpg` | the website's world map |
+| `public/ui/icons/ruby.png` | the website's `ui/skills/ruby.png` |
+
+The Echo Guardian uses the Stillwater Guardian's sculpts in another colour. Rubies, false walls, inscriptions, rings and light columns are made in code.

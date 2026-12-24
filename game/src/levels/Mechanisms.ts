@@ -103,9 +103,11 @@ interface PathPlatform {
   def: EchoDef;
   rect: Rect;
   collider: RAPIER.Collider;
-  mat: THREE.MeshBasicMaterial;
+  mat: THREE.Material & { opacity: number };
   edge: THREE.LineBasicMaterial;
   solid: boolean;
+  /** veil: solid until seen through, the other way round from a path. */
+  veil?: THREE.Mesh;
 }
 interface Pickup {
   def: CollectibleDef;
@@ -451,8 +453,9 @@ export class Mechanisms {
     this.echoStrength = strength;
     const pr = playerRect(px, py);
     for (const p of this.paths) {
-      const want = active && !rectsOverlap(pr, p.rect, 0.02);
-      const solid = active ? (p.solid || want) : false;
+      const here = !p.def.presence || existsIn(p.def.presence, this.era);
+      const on = here && (p.veil ? !active : active);
+      const solid = on && (p.solid || !rectsOverlap(pr, p.rect, 0.02));
       if (solid !== p.solid) {
         p.solid = solid;
         p.collider.setEnabled(solid);
@@ -466,8 +469,18 @@ export class Mechanisms {
     for (const v of this.echoVisuals) v.mat.opacity = v.base * e;
     for (const p of this.paths) {
       // a faint shimmer hints at hidden paths even without Echo Sight
-      p.mat.opacity = 0.03 + 0.32 * e;
-      p.edge.opacity = 0.05 + 0.85 * e;
+      const here = !p.def.presence || existsIn(p.def.presence, this.era);
+      if (p.veil) {
+        // plain rock until Echo Sight shows that nothing is there; what is left is its outline
+        const see = here ? e : 1;
+        p.veil.visible = here && see < 0.98;
+        p.mat.opacity = 1 - see;
+        p.edge.opacity = here ? 0.75 * e : 0;
+        continue;
+      }
+      // a memory of the other age is only a thin outline
+      p.mat.opacity = here ? 0.03 + 0.32 * e : 0.02 * e;
+      p.edge.opacity = here ? 0.05 + 0.85 * e : 0.16 * e;
     }
     for (const g of this.ghosts) this.updateGhost(g, dt, e);
     for (const s of this.stones.values()) {
@@ -767,6 +780,31 @@ export class Mechanisms {
       this.root.add(m);
       return;
     }
+    if (e.kind === 'veil') {
+      const w = e.w ?? 1.4;
+      const h = e.h ?? 6;
+      const collider = this.physics.addStaticBox({ x: e.x, y: e.y, w, h, d: 4 });
+      const mat = (this.M.rock as THREE.MeshStandardMaterial).clone();
+      mat.transparent = true;
+      const geo = new THREE.BoxGeometry(w, h, 3.4, 2, 6, 3);
+      // a rough face: the same shove for every corner that shares a place, so no gaps open
+      const at = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < at.count; i++) {
+        const k = Math.sin(at.getX(i) * 12.9 + at.getY(i) * 7.3 + at.getZ(i) * 5.1) * 0.13;
+        at.setXYZ(i, at.getX(i) + k, at.getY(i), at.getZ(i) + k);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.position.set(e.x, e.y, 0);
+      const edge = new THREE.LineBasicMaterial({ color: ECHO_COLOR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, 2)), edge);
+      lines.position.copy(mesh.position);
+      lines.renderOrder = 4;
+      this.root.add(mesh, lines);
+      this.paths.push({ def: e, rect: { x: e.x, y: e.y, w, h }, collider, mat, edge, solid: true, veil: mesh });
+      return;
+    }
     if (e.kind === 'path') {
       const w = e.w ?? 1.6;
       const h = e.h ?? 0.3;
@@ -895,6 +933,18 @@ export class Mechanisms {
         group.add(cr);
       }
       mats.push(m);
+    } else if (c.kind === 'ruby') {
+      const m = new THREE.MeshStandardMaterial({ color: 0xff3b5c, emissive: 0xc0082c, emissiveIntensity: 1.5, roughness: 0.08, metalness: 0.15, transparent: true, flatShading: true });
+      // a cut stone: flat table, wide girdle, pointed below
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.31, 0.16, 8), m);
+      crown.position.y = 0.13;
+      const point = new THREE.Mesh(new THREE.ConeGeometry(0.31, 0.38, 8), m);
+      point.position.y = -0.14;
+      point.rotation.x = Math.PI;
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.014, 6, 36), new THREE.MeshBasicMaterial({ color: 0xffb0bd, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.rotation.x = 1.25;
+      group.add(crown, point, halo);
+      mats.push(m, halo.material as THREE.MeshBasicMaterial);
     } else {
       const m = new THREE.MeshStandardMaterial({ color: 0xd4a640, emissive: 0x7a5200, emissiveIntensity: 0.9, metalness: 0.8, roughness: 0.25, transparent: true });
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.07, 28), m);
@@ -924,7 +974,7 @@ export class Mechanisms {
     p.group.visible = vis > 0.01;
     for (const m of p.mats) m.opacity = vis;
     p.group.position.y = p.def.y + Math.sin(time * 2 + p.def.x) * 0.08 + (p.taken ? p.anim * 0.6 : 0);
-    p.group.rotation.y = p.def.kind === 'log' ? Math.sin(time * 0.9 + p.def.x) * 0.5 : time * (p.def.kind === 'relic' ? 1.2 : p.def.kind === 'shard' ? 1.6 : 0.8);
+    p.group.rotation.y = p.def.kind === 'log' ? Math.sin(time * 0.9 + p.def.x) * 0.5 : time * (p.def.kind === 'relic' ? 1.2 : p.def.kind === 'shard' || p.def.kind === 'ruby' ? 1.6 : 0.8);
   }
 
   private refreshStones(): void {

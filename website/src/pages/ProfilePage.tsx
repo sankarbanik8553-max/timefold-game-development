@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CHARACTERS, characterById } from '../characters/CharacterRegistry';
-import { isOwned, stateFromSave } from '../characters/CharacterUnlockSystem';
+import { isOwned, stateFromSave, walletActive } from '../characters/CharacterUnlockSystem';
+import { RUBY_ICON } from '../components/characters/TierBadge';
 import { RUBY_INTRO_LEVEL } from '../characters/CharacterData';
 import { REGIONS } from '../data/regions';
 import { BADGES } from '../data/badges';
@@ -18,7 +19,8 @@ export function ProfilePage() {
   const [status, setStatus] = useState('');
   useEffect(() => setName(profile.name), [profile.name]);
 
-  const party = CHARACTERS.filter((c) => isOwned(c, stateFromSave(view)));
+  const state = stateFromSave(view);
+  const party = CHARACTERS.filter((c) => isOwned(c, state));
   const avatar = party.find((c) => c.id === profile.avatar) ?? characterById('aaron')!;
   const j = journey(view);
   const stars = starCount(view.records);
@@ -66,7 +68,9 @@ export function ProfilePage() {
           <div className="stat"><span>Party</span><strong>{party.map((c) => c.name).join(', ')}</strong></div>
           <div className="stat"><span><ArtIcon name="shard" size={20} /> Time Shards</span><strong>{view.timeShards}</strong></div>
           <div className="stat"><span><ArtIcon name="discoveries" size={20} /> Discoveries</span><strong>{view.discoveries}</strong></div>
-          <div className="stat muted" data-testid="ruby-badge"><span>Rubies</span><strong><LockIcon /> From Level {RUBY_INTRO_LEVEL}</strong></div>
+          {walletActive(state)
+            ? <div className="stat" data-testid="ruby-badge"><span><img src={RUBY_ICON} alt="" width={20} height={20} /> Rubies</span><strong>{view.rubies}</strong></div>
+            : <div className="stat muted" data-testid="ruby-badge"><span>Rubies</span><strong><LockIcon /> From Level {RUBY_INTRO_LEVEL}</strong></div>}
         </section>
 
         <section className="set-group frame pf-badges" aria-labelledby="pf-badges">

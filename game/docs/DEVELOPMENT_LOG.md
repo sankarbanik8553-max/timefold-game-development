@@ -318,3 +318,11 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
 - `EnemySpawner` did not count an enemy in the step it appeared, so "one at a time" fights got two. Found by the Memory Phantom tests; it had been there since Level 8.
 - The Warden's model went over the phone budget; it was slimmed again instead of raising the limit.
 - Steam as plain cylinders looked like white boxes; it is now three soft sheets with moving noise. Brushed-metal lines looked like planks on gears two metres wide; the city's bronze is mottled.
+
+## 2026-12-24 — Milestone 8: Echo Caverns
+- Levels 12 and 13, theme `echoCaverns`, echo kind `veil`, echo paths with a `presence`, collectible kind `ruby`, saved fields `rubies` and `recruited`.
+- Echo Guardian: attack `recall`, phases with `echoes` and `flinch`. A simulated fight of 25 seconds showed that three quick strikes ended a phase before
+  its second attack; two strikes per opening fixed it.
+- The false figures and the real one grow out of the air together: at first the real one was simply there, which gave it away.
+- Journey map: a frame's time can lie a little before the moment the animation started, so its clock ran backwards for one frame and reduced motion showed
+  a piece of the walk. Found by `smoke:journey`, fixed.

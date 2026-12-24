@@ -128,4 +128,40 @@ export const ROADS = {
       steps, walk(14),
     ],
   },
+  l12: {
+    level: 12, levelId: 'ch5-answering-dark', at: 86, top: 0, look: 'cavern',
+    pieces: [
+      walk(6), gap, stones,
+      {
+        kind: 'fight', id: 'l12-whispers', name: 'The Whispers', objective: 'Quiet the hall', enemies: ['memoryPhantom', 'shadowling', 'echoWisp', 'shadowling', 'riftHound'], together: 3, bell: true,
+      },
+      steps, mover, present,
+      {
+        kind: 'fight', id: 'l12-crystal-throat', name: 'The Crystal Throat', objective: 'Break through', enemies: ['crystalStalker', 'thornCrawler', 'memoryPhantom', 'riftHound'], together: 3,
+      },
+      gap, stones, past,
+      {
+        kind: 'fight', id: 'l12-lost-wagons', name: 'The Lost Wagons', objective: 'Clear the tracks', enemies: ['chronariDrone', 'shadowling', 'riftHound', 'memoryPhantom', 'crystalStalker'], together: 3, post: true,
+      },
+      mover, steps, walk(12),
+    ],
+  },
+  l13: {
+    level: 13, levelId: 'ch5-memory-well', at: 91, top: 0, look: 'cavern',
+    pieces: [
+      walk(6), stones, gap,
+      {
+        kind: 'fight', id: 'l13-old-voices', name: 'The Old Voices', objective: 'Answer them', enemies: ['shadowling', 'memoryPhantom', 'riftHound', 'echoWisp', 'memoryPhantom'], together: 3, bell: true,
+      },
+      mover, steps, past,
+      {
+        kind: 'fight', id: 'l13-deep-watch', name: 'The Deep Watch', objective: 'Get past the watch', enemies: ['chronariDrone', 'shadowling', 'thornCrawler', 'memoryPhantom', 'riftHound'], together: 3, post: true,
+      },
+      gap, stones, present, mover,
+      {
+        kind: 'fight', id: 'l13-last-chorus', name: 'The Last Chorus', objective: 'Reach the bottom', enemies: ['riftHound', 'memoryPhantom', 'thornCrawler', 'crystalStalker', 'shadowling'], together: 3, bell: true,
+      },
+      steps, stones, walk(14),
+    ],
+  },
 } satisfies Record<string, RoadDef>;
