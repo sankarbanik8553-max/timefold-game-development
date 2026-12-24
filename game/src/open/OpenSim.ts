@@ -57,6 +57,8 @@ const STRAYS = [['shadowling', 22, -18], ['shadowling', 25, -21], ['thornCrawler
 export class OpenSim {
   /** Does he carry weapons here? */
   readonly armed: boolean = true;
+  /** Has he found the Time Spear yet? */
+  readonly spear: boolean = true;
   world: World = 'aetheria';
   /** Feet. */
   pos: V3 = { x: 0, y: 0, z: 0 };
@@ -137,7 +139,7 @@ export class OpenSim {
     this.vitality.tick(dt);
     this.eraWait = Math.max(0, this.eraWait - dt);
     this.denyWait = Math.max(0, this.denyWait - dt);
-    if (inp.weapon) this.weapon = inp.weapon;
+    if (inp.weapon && (inp.weapon !== 'spear' || this.spear)) this.weapon = inp.weapon;
     this.powers(dt, inp, ev);
     this.stepFold(dt, inp, ev);
     this.stepLock(inp);
@@ -399,7 +401,7 @@ export class OpenSim {
       } else if (v.y === 0) { this.grounded = true; this.airDash = true; this.feather = false; }
     } else this.grounded = false;
     this.safeWait -= dt;
-    if (this.grounded && this.safeWait <= 0 && !this.fold && !around(this.world, p.x, p.z).some((s) => s.era && Math.abs(p.y - s.y1) < 0.05) && (this.world !== 'aetheria' || steepness(p.x, p.z) < 0.8 || p.y > 9)) { this.safe = { ...p }; this.safeWait = 0.6; }
+    if (this.grounded && this.safeWait <= 0 && !this.fold && !around(this.world, p.x, p.z).some((s) => (s.era || s.fleeting) && Math.abs(p.y - s.y1) < 0.05) && (this.world !== 'aetheria' || steepness(p.x, p.z) < 0.8 || p.y > 9)) { this.safe = { ...p }; this.safeWait = 0.6; }
     if (p.y < FALL_Y) this.fall(ev, false);
   }
   private feather = false;

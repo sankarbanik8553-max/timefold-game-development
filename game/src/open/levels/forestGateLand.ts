@@ -58,7 +58,7 @@ for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; round('trunk', 
 // the way up to the Watcher's Ledge
 round('pillar', COLUMN_BASE.x, COLUMN_BASE.z, 1.1, T - 1, COLUMN_BASE.y);
 /** Firm only while Echo Sight is open. */
-export const ECHO_SOLIDS: readonly Solid[] = ECHO_STEPS.map((s) => round('island', s.x, s.z, s.r, s.y - 0.4, s.y));
+export const ECHO_SOLIDS: readonly Solid[] = ECHO_STEPS.map((s) => Object.assign(round('island', s.x, s.z, s.r, s.y - 0.4, s.y), { fleeting: true }));
 // the shrine door, and the shrine
 for (const s of [-1, 1]) box('stone', s * 3, DOOR.z, 0.7, 1.3, T - 1, T + 6);
 export const SHRINE_DOOR = box('terrace', 0, DOOR.z, 2.4, 0.5, T - 1, T + 6);

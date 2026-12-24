@@ -8,7 +8,7 @@ export interface V3 { x: number; y: number; z: number }
 
 export type Look = 'pillar' | 'trunk' | 'rock' | 'dais' | 'island' | 'bridge' | 'terrace' | 'stone';
 /** An upright round body, or a box (`hx`,`hz`: half sizes). Its top can be stood on. */
-export interface Solid { world: World; look: Look; x: number; z: number; y0: number; y1: number; r: number; hx?: number; hz?: number; /** Stands only in this age. */ era?: Era; /** Not there now: an opened door, a step only Echo Sight shows. */ gone?: boolean }
+export interface Solid { world: World; look: Look; x: number; z: number; y0: number; y1: number; r: number; hx?: number; hz?: number; /** Stands only in this age. */ era?: Era; /** Not there now: an opened door, a step only Echo Sight shows. */ gone?: boolean; /** Comes and goes with Echo Sight: no place to come back to after a fall. */ fleeting?: boolean }
 
 export const HALF_SIZE = 96, CELL = 1.25;
 const N = Math.round((HALF_SIZE * 2) / CELL) + 1;

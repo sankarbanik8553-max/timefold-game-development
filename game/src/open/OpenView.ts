@@ -100,7 +100,7 @@ export class OpenView {
 
   private live: ReturnType<OpenStory['build']> | null = null;
 
-  constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private preset: GraphicsPreset, private story: OpenStory | null = null) {
+  constructor(readonly scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private preset: GraphicsPreset, private story: OpenStory | null = null) {
     this.env = new AncientForest(scene, story?.level ?? OPEN_LEVEL, preset);
     this.inner = this.env as unknown as Inner;
     // out in the open there is real daylight: clear blue above, a pale warm haze far off

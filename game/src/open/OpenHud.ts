@@ -170,6 +170,7 @@ export class OpenHud {
     this.armed = sim.armed;
     for (const b of ['attack', 'guard', 'lock'] as const) this.btn[b].classList.toggle('gone', !sim.armed);
     for (const e of ['.o-weapons', '[data-c="bag"]']) this.el(e).classList.toggle('gone', !sim.armed);
+    this.el('[data-w="spear"]').classList.toggle('gone', !sim.spear);
     for (const b of ['timeShift', 'fold', 'sight'] as const) this.btn[b].classList.toggle('gone', sim.locked(b) !== null);
     const fly = sim.mode === 'fly';
     if (fly !== this.flying) {

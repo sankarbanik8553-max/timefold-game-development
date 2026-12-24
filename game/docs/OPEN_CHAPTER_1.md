@@ -44,9 +44,25 @@ No enemies, as before: the first fight is in Level 3.
 | Watcher's Ledge | (−18.6, −27.4) | Secret: steps that are firm only while Echo Sight is open |
 | Shrine door and Time Shrine | (0, −56), (0, −70) | The door sinks when all three are lit. Goal |
 
+## Level 3: the land (metres; start in the south)
+| Place | Where | What happens |
+|---|---|---|
+| Thorn path | (0, 66) | Start |
+| Key-stone, grove gate | (7, 54), (0, 46) | The stone answers only in the Past; thorns fill the gateway in the Present |
+| Aerin's grove | (0, 27) | Aerin joins |
+| Bramble gap, 12 m wide | z = 14 … 2 | Aerin's root bridge, or four steps that Echo Sight makes firm (x = −7), or the fold |
+| Root-bound door | (0, −12) | Aerin moves the roots, or old stairs at x = 13 over the wall (Past; a Time Shard on top) |
+| Root yard | (0, −29) | First fight: two Shadowlings, then three |
+| Nest | (28, −30) | Secret: Aerin grows leaf steps. Seed Lantern and survey log |
+| Sinkhole, 12 m wide | z = −45 … −57 | The fallen tree at x = −9 (Present), or the fold |
+| Edge of the wood | (0, −70) | Goal, once the yard is safe |
+
+Decision made here (small, can be changed): Aerin walks with Aaron and wakes the seeds herself when asked, instead of the player switching to her.
+
 ## State
 | Level | Rules (unit tests) | Picture | Browser test | In the campaign |
 |---|---|---|---|---|
 | 1 | done, `tests/openWakingGrove.test.ts` | done, `?level=1&open` | `npm run smoke:open1` | no |
 | 2 | done, `tests/openForestGate.test.ts` | written, `?level=2&open`, not yet checked | no | no |
-| 3, 4 | no | no | no | no |
+| 3 | done, `tests/openThornwood.test.ts` | written, `?level=3&open`, not yet checked | no | no |
+| 4 | no | no | no | no |

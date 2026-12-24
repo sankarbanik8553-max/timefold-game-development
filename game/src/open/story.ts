@@ -1,3 +1,4 @@
+import type { CharacterId } from '../config/characters';
 import type { LevelDef } from '../levels/LevelData';
 import type { LandPlan, V3 } from './land';
 import type { OpenSim } from './OpenSim';
@@ -13,6 +14,8 @@ export interface OpenStory {
   /** What a save may contain as done. */
   flags: readonly string[];
   places: Record<string, string>;
+  /** Companions whose models must be loaded. */
+  cast?: readonly CharacterId[];
   sim(): OpenSim;
   /** Builds the scenery that belongs to this level alone, and returns what happens to it every frame. */
   build(v: OpenView): (sim: OpenSim, f: StoryFrame) => void;

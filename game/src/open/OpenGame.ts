@@ -193,7 +193,7 @@ export class OpenGame {
 
   async assetsReady(): Promise<void> {
     await Promise.all([
-      this.settings.characterStyle === 'sculpted' ? SculptedModel.prepare('aaron', this.renderer).catch(() => undefined) : null,
+      ...(this.settings.characterStyle === 'sculpted' ? (['aaron', ...(this.story?.cast ?? [])] as const).map((c) => SculptedModel.prepare(c, this.renderer).catch(() => undefined)) : []),
       ...KINDS.filter((id) => (SCULPT_IDS as readonly string[]).includes(id)).map((id) => loadSculpt(id as SculptId).catch(() => undefined)),
     ]);
     const need = new Map<EnemyConfig, number>();

@@ -26,8 +26,8 @@ export interface Foe {
 }
 
 let n = 0;
-export function makeFoe(id: string, x: number, z: number, y: number, group: string): Foe {
-  const cfg = scaledEnemy(getEnemy(id)!, THREAT);
+export function makeFoe(id: string, x: number, z: number, y: number, group: string, threat = THREAT): Foe {
+  const cfg = scaledEnemy(getEnemy(id)!, threat);
   // those of the ring came for the hero: they never lose sight of him
   const enemy = new Enemy(group === 'ring' ? { ...cfg, detectRange: 30, detectHeight: 6, loseRange: 60 } : cfg);
   enemy.spawn(0, 0, { minX: -Infinity, maxX: Infinity }, 1, group);
