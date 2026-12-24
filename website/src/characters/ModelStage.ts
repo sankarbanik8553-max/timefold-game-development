@@ -12,7 +12,7 @@ interface Framing { target: THREE.Vector3; dist: number; height: number }
 const FRAMING: Record<ViewMode, Framing> = {
   default: { target: new THREE.Vector3(0, 0.78, 0), dist: 4.6, height: 1.0 },
   turntable: { target: new THREE.Vector3(0, 0.78, 0), dist: 4.6, height: 1.0 },
-  closeup: { target: new THREE.Vector3(0, 1.4, 0), dist: 1.7, height: 1.5 },
+  closeup: { target: new THREE.Vector3(0, 1.5, 0), dist: 1.15, height: 1.58 },
 };
 
 export class ModelStage {
@@ -54,14 +54,14 @@ export class ModelStage {
 
     this.scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x1a1408, 1.1));
     const key = new THREE.DirectionalLight(0xfff1d6, 2.4);
-    key.position.set(2.2, 3.6, 2.8);
+    key.position.set(1.7, 2.9, 3.6);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.left = -1.5; key.shadow.camera.right = 1.5; key.shadow.camera.top = 2.2; key.shadow.camera.bottom = -0.5;
     key.shadow.bias = -0.0005;
     this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0x9ec3ff, 0.7);
-    fill.position.set(-3, 1.6, 1.5);
+    const fill = new THREE.DirectionalLight(0xd6e0ff, 1.7); // soft light on the shaded side of the face
+    fill.position.set(-2, 1.7, 3.2);
     this.scene.add(fill);
     this.rim = new THREE.PointLight(0xffffff, 6, 8, 1.6);
     this.rim.position.set(0, 2.1, -1.6);

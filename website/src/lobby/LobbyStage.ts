@@ -42,7 +42,6 @@ interface Actor {
   actions: Map<string, THREE.AnimationAction>;
   idle: THREE.AnimationAction | null;
   /** Per clip: the turn that makes it face the player on average. */
-  turn: Map<string, number>;
   current: THREE.AnimationAction | null;
   yaw: number;
   loading: boolean;
@@ -249,7 +248,7 @@ export class LobbyStage {
 
     this.scene.add(group);
     return {
-      c, group, pivot, hit, aura, sparks, pillar, model: null, mixer: null, actions: new Map(), turn: new Map(), idle: null, current: null,
+      c, group, pivot, hit, aura, sparks, pillar, model: null, mixer: null, actions: new Map(), idle: null, current: null,
       yaw: 0, loading: false,
     };
   }
@@ -276,13 +275,11 @@ export class LobbyStage {
       a.mixer = new THREE.AnimationMixer(root);
       for (const clip of gltf.animations) {
         a.actions.set(clip.name.toLowerCase(), a.mixer.clipAction(clip));
-        a.turn.set(clip.name, -meanYaw(clip));
       }
       a.idle = a.actions.get('idle') ?? a.mixer.clipAction(gltf.animations[0]) ?? null;
       if (a.idle) {
         a.idle.play();
         a.current = a.idle;
-        root.rotation.y = a.turn.get(a.idle.getClip().name) ?? 0;
       }
       a.mixer.addEventListener('finished', () => { if (a.idle) this.fadeTo(a, a.idle); });
       this.events.onModel(id, true, [...a.actions.keys()]);
@@ -382,10 +379,6 @@ export class LobbyStage {
       a.mixer?.update(dt);
       if (!this.dragging) { a.yaw += this.yawVel; this.yawVel *= 0.92; }
       a.pivot.rotation.y = a.yaw;
-      if (a.model && a.current) {
-        const turn = a.turn.get(a.current.getClip().name) ?? 0;
-        a.model.rotation.y += (turn - a.model.rotation.y) * Math.min(1, dt * 6);
-      }
       a.group.scale.setScalar(THREE.MathUtils.lerp(a.group.scale.x, HERO_SCALE, lerpK));
       a.sparks.rotation.y += dt * 0.9 * motion;
       (a.aura.material as THREE.MeshBasicMaterial).opacity = 0.95 + Math.sin(t * 2) * 0.08 * motion;
@@ -494,20 +487,6 @@ function pillarTexture() {
     grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grd; g.fillRect(0, 0, 64, 256);
   });
-}
-
-/** The recorded clips look around: their hips swing about 80 degrees to one side. The middle of that swing, in radians. */
-function meanYaw(clip: THREE.AnimationClip): number {
-  const track = clip.tracks.find((t) => /hips\.quaternion$/i.test(t.name));
-  if (!track) return 0;
-  const v = track.values;
-  let sin = 0, cos = 0;
-  for (let i = 0; i + 3 < v.length; i += 4) {
-    const [x, y, z, w] = [v[i], v[i + 1], v[i + 2], v[i + 3]];
-    const yaw = Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
-    sin += Math.sin(yaw); cos += Math.cos(yaw);
-  }
-  return Math.atan2(sin, cos);
 }
 
 function disposeTree(root: THREE.Object3D): void {

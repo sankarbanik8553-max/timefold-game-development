@@ -297,3 +297,10 @@ User requests: "Build Levels 7 and 8", "Design the models of monsters using fore
 - Logo: a first painted hero looked like a cartoon beside other games' icons. The second is realistic, on one colour, with plain white letters.
   The letters are set by script, not drawn by the image model, so they stay sharp and spelled right at every size.
 - The menu logo was sized by height for a round badge; a wide wordmark filled the screen. It is sized by width now.
+
+## 2026-12-23: New character models, posture and running (user request)
+- **Cause of the "dislocated" faces:** in the old skins the jaw was only half tied to the head bone, and the old idle clip swung the head up to 90 degrees. Now every vertex from the jaw up belongs to the head, and every clip keeps the head level.
+- All nine heroes were modelled again from realistic full-body pictures with a normal expression; portraits are cut from the same pictures, so picture and model match.
+- Pale crack lines on the clothes came from texture seams after simplifying; the detail is now baked onto a new texture layout with extra room for the face.
+- Running: new clip with a long stride and driving arms, played at its true ground speed; walk and run change over in step; the body leans into a start and back into a stop, and turns further toward where it runs. The jump is a leap with an arms-out landing (the old clip ran in mid-air).
+- The heroes get a little of their own colour as fill light, because the forest is lit from behind.

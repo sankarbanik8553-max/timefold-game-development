@@ -1,5 +1,11 @@
 # Development Status
 
+## New character models, posture and running (2026-12-23, user request)
+✅ All nine heroes made again from realistic reference pictures with normal expressions; portraits cut from the same pictures.
+✅ The face is one piece with the head (checked for every model by `website/tests/models.test.ts`), and every movement keeps the head level.
+✅ New run (long stride, driving arms, lean into the start, feet in step with the ground) and a new jump.
+- Still true: mouths do not move when a character speaks; hair and cloth are part of the body and do not swing; Solaris, Vexa, Orion, Lyra and Darius are in the lobby only.
+
 ## Enemies hold the road, longer levels (2026-12-23, user request)
 ✅ From Level 3 on, a wall of light seals the way until the enemies in front of it are beaten, and enemies stand in the player's way.
 ✅ Number of enemies: 5 in Levels 3 and 4, then 7, 8, 9 and 10. They chase and attack faster, and grow stronger with every level.

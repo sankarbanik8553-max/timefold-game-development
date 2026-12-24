@@ -34,7 +34,7 @@ fonts are bundled. No asset is presented as final.
 | Loading-screen key art `public/ui/loading/key-art-1280.webp` (+ `key-art-960.webp` for phones): Aaron leaping between the ruined Present and the golden Past; text-free, everything on it is live | 1280×720 WebP (205 KB) and 960×540 WebP (123 KB) from a 1280×720 PNG | ElevenLabs `gpt-image-2.5-sunburst`, flow `U0zfK4c4RupqmAQ5eGVM`, generation `OA2qUZs8KXyRt6wCVHmG` (433 credits), 2026-12-23, with Aaron's portrait generation as reference; source sha256 `0109cddf77ba…` | AI-generated on the user's ElevenLabs Starter plan — **check ElevenLabs' terms for commercial use before publishing** | interim |
 | Completion seal `public/ui/seal-complete.png` | 231×256 PNG with alpha (black background flood-filled out with ImageMagick, trimmed) | ElevenLabs `gpt-image-2.5-sunburst`, generation `H0BfaPuaDAWS2lhHhvVl`; source sha256 `f29d6faa…67c0` | as above | interim |
 | Chapter 1 banner `public/ui/chapter1-forest.jpg` (Chapters header, complete-screen header) | 960×540 JPEG q80 from a 1280×720 PNG | ElevenLabs `gpt-image-2.5-sunburst`, generation `QGdjynTMEytM8GrhbLmJ`; source sha256 `7f728cfc…7e7` | as above | interim |
-| Character portraits `public/ui/portraits/{aaron,aerin,kael,nyra}.jpg` (HUD profile, Character Select; the SVG portraits stay underneath as the fallback) | 320×320 JPEG q84, face crop 720×720+152+10 of a 1024×1024 PNG | ElevenLabs `gpt-image-2.5-sunburst`, flow `CsY3qeFuDkvKxUlL7X3M`, 2026-12-17 — Aaron `zTmL16BAalQSxNhGiWiM` (src `93de4133…88ba`), Aerin `7vdFUl0knX1kMslQPAl0` (`31e719cb…5ad2`), Kael `XBSuPv02Ku9heOSrhmIC` (`1741e5f9…def6`), Nyra `bKY7fFxy07K2pBFzo6wB` (`5f5de5c8…ff17`); prompts written from `CHARACTER_BIBLE.md` | as above | interim — the 3D models are still procedural and look simpler than these paintings |
+| Character portraits `public/ui/portraits/{aaron,aerin,kael,nyra}.jpg` (since 2026-12-23 cut from the reference pictures in `branding/characters/`, so they match the 3D models; before that, painted) (HUD profile, Character Select; the SVG portraits stay underneath as the fallback) | 320×320 JPEG q84, face crop 720×720+152+10 of a 1024×1024 PNG | ElevenLabs `gpt-image-2.5-sunburst`, flow `CsY3qeFuDkvKxUlL7X3M`, 2026-12-17 — Aaron `zTmL16BAalQSxNhGiWiM` (src `93de4133…88ba`), Aerin `7vdFUl0knX1kMslQPAl0` (`31e719cb…5ad2`), Kael `XBSuPv02Ku9heOSrhmIC` (`1741e5f9…def6`), Nyra `bKY7fFxy07K2pBFzo6wB` (`5f5de5c8…ff17`); prompts written from `CHARACTER_BIBLE.md` | as above | interim — the 3D models are still procedural and look simpler than these paintings |
 | Painted icons `public/ui/icons/*.png` — gameplay: time-shift, echo-sight, nature, temporal, technology, interact, jump, characters, lock; finds: memory, relic, log, shard, secret, objective (touch buttons, HUD, prompts, locks, finds; the SVG icons stay underneath as the fallback; pause and fullscreen stay SVG) | 128×128 PNG with alpha. Sliced from two icon sheets on black: alpha from brightness (glows fade out), colour un-premultiplied (`slice_icons.py` method in DEVELOPMENT_LOG) | ElevenLabs `gpt-image-2`, flow `CsY3qeFuDkvKxUlL7X3M`, 2026-12-17 — sheet A (3×3) `zWNAsLOsJsSM1z4VzeF6` (src `1c2ddc31…f745`), sheet B (3×2) `I08zEAmFr9Sj9mlvyVU5` (src `33b6eae1…f9c5`) | as above | interim — made for dark backgrounds |
 | Sunken Ruins backdrops `public/environments/ruins-present.jpg`, `ruins-past.jpg` | 1376×768 JPEG from 16:9 PNGs | ElevenLabs `gpt-image-2.5-sunburst`, flow `LqOXp31H3v53Xkd2wqGC`, 2026-12-17; source sha256 present `bcee6b38…75c4`, past `0dec4302…ef96` (~190 credits for both) | as above | interim |
 | Chapter 2 banner `public/ui/chapter2-ruins.jpg` | 960×540 crop of the Present ruins backdrop | as above | as above | interim |
@@ -83,17 +83,29 @@ three (MIT), @dimforge/rapier3d-compat (Apache-2.0), vite/vitest/typescript (MIT
 2. Only original, commissioned, or clearly licensed (e.g. CC0) assets.
 3. Put files under `public/{models,textures,audio,environments,animations}`; GLB preferred for models.
 
-## Sculpted character models (Meshy)
+## Sculpted character models (Meshy, replaced 2026-12-23)
 
 | File | Source | Notes |
 |---|---|---|
-| `public/models/characters/aaron.glb` | Meshy image-to-3D + auto-rig + animation library, from the project's own portrait | 13,175 tris, clips idle/walk/run/jump, WebP 1024 textures |
-| `public/models/characters/aerin.glb` | same | same |
-| `public/models/characters/kael.glb` | same | same |
-| `public/models/characters/nyra.glb` | same | same |
+| `public/models/characters/{aaron,aerin,kael,nyra}.glb` (all nine in `website/public/models/characters/`) | reference picture (Nano Banana Pro, through ElevenLabs) → Meshy image-to-3D → auto-rig → shared movement clips → `scripts/characters/` | about 26,000 triangles (11,000 the head), textures 2048 px colour and 1024 px normal and roughness (WebP), 1.7–2.2 MB each; clips idle, walk, run, jump, talk |
+| `branding/characters/*.jpg` | Nano Banana Pro | the nine full-body reference pictures; the profile portraits are cut from them |
 
-Generated with the user's paid Meshy account (140 credits). Usage is governed by Meshy's terms of service for paid-plan outputs.
-Check those terms before commercial release.
+Meshy credits: **327** (nine models 270, nine rigs 45, four movement clips 12). How they are finished: `scripts/characters/README.md`.
+
+| Character | Model task | Rig task |
+|---|---|---|
+| Aaron | `01a2a459-be4d-701f-8ab1-c0646ba0d956` | `01a2a45f-0c51-703d-8892-b37f81d33f7f` |
+| Aerin | `01a2a45b-e06a-7684-a68d-b8a40334f141` | `01a2a45f-0c57-741a-91b1-526d6ca4cfaf` |
+| Kael | `01a2a45b-fdff-7358-9c70-ee0b1b983c1b` | `01a2a45f-0c9d-72fc-8334-232a5e85670e` |
+| Nyra | `01a2a45c-0fa7-7575-a16f-c8bd0ad1a59a` | `01a2a45f-0c68-7477-922f-74ff4090628a` |
+| Solaris | `01a2a45b-ded7-713e-a75a-f3f524fd4ca6` | `01a2a45f-2a22-7204-8558-0587506e0c04` |
+| Vexa | `01a2a45b-ee57-70cb-a9e3-c8b0faaabc76` | `01a2a45f-2a6e-77d9-881d-f62a96fe35b8` |
+| Orion | `01a2a45b-fd6a-7037-8459-884b57bd7404` | `01a2a45f-2c5c-714a-a290-5fc956b94974` |
+| Lyra | `01a2a459-d155-73fe-a57f-eb3d573f914d` | `01a2a45f-2cfe-7476-8667-5748690b9608` |
+| Darius | `01a2a45c-0dec-77f0-997e-b4fb7b2bd874` | `01a2a45f-4a1d-735d-bfb6-4bab30f75406` |
+
+The first set (140 credits, made from the painted portraits) is replaced: its faces were only half attached to the head bone, so they came apart when the head turned.
+Usage is governed by Meshy's terms of service for paid-plan outputs. Check those terms before commercial release.
 
 ## Sculpted monster models (Meshy, 2026-12-23)
 

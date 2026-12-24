@@ -29,7 +29,7 @@ ElevenLabs art and sound, code animations respecting reduced motion, tests and d
 |---|---|---|
 | 1 | Characters page, nine records, roster/filters, showcase, tabs, recruitment box | ✅ Done |
 | 2 | Reusable 3D viewer (GLB) + Meshy doc | ✅ Done — three.js viewer, drag to rotate, Full body / Close-up / Turntable, portrait fallback |
-| 3 | Meshy models for Solaris, Vexa, Orion, Lyra, Darius | ✅ Done — rigged, idle + talk (175 Meshy credits) |
+| 3 | Meshy models for Solaris, Vexa, Orion, Lyra, Darius | ✅ Done — replaced on 2026-12-23 together with the original four: idle, walk, run, jump, talk (327 Meshy credits for all nine) |
 | 4 | Dialogue scripts + ElevenLabs voice guide | ✅ Done — 15 lines each for the five new characters |
 | 5 | Voice audio | ✅ Done for the five new characters (75 clips, 2,351.5 ElevenLabs credits); Aaron, Aerin, Kael, Nyra not recorded |
 | 6 | Ruby wallet, recruitment, ownership, saving | Ownership from the game save ✅; Ruby wallet not started |

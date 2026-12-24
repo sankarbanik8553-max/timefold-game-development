@@ -101,6 +101,8 @@ export class CharacterModel {
   private coreMat: THREE.MeshPhysicalMaterial;
   private baseGlow = 2.2;
   private sculpt: SculptedModel | null = null;
+  /** How far the figure turns toward the camera (radians). */
+  private quarter = 0.55;
   private sculptLoading = false;
   private weapon: Held | null = null;
   /** Seconds since the last swing began. */
@@ -449,7 +451,10 @@ export class CharacterModel {
   animate(dt: number, s: CharacterAnimState): void {
     // Facing: turn smoothly; keep a 3/4 angle toward the camera so the face reads.
     this.facingCurrent += (this.facing - this.facingCurrent) * Math.min(1, dt * 14);
-    this.root.rotation.y = lerpAngle(-0.55, -Math.PI + 0.55, (1 - this.facingCurrent) / 2);
+    // Running, the sculpted hero turns further into the direction of travel, so the stride does not look sideways.
+    const goal = this.sculpt && this.body.visible === false ? 0.55 - 0.27 * Math.min(1, s.speed / 5) : 0.55;
+    this.quarter += (goal - this.quarter) * Math.min(1, dt * 8);
+    this.root.rotation.y = lerpAngle(-this.quarter, -Math.PI + this.quarter, (1 - this.facingCurrent) / 2);
     if (this.sculpt && this.body.visible === false) {
       this.sculpt.update(dt, s.speed, s.grounded);
       if (this.swingT < this.swingTime) {

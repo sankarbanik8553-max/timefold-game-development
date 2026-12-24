@@ -1,13 +1,13 @@
 # Testing checklist
 
-Only results that were actually executed are recorded. Last run: 2026-12-18.
+Only results that were actually executed are recorded. Last run: 2026-12-24.
 
 ## Automated
 | Check | Command | Result |
 |---|---|---|
 | Type-check + production build | `npm run build` | ✅ passed |
-| Unit tests (data, level state, router, characters, game save) | `npm test` | ✅ 46 / 46 |
-| End-to-end, desktop 1440×900 + Pixel 7 (with the game synced into `public/game`) | `npm run e2e` | ✅ 115 / 115 (lobby, settings, Play Game, full screen) |
+| Unit tests (data, level state, router, characters, game save) | `npm test` | ✅ 70 / 70 |
+| End-to-end, desktop 1440×900 + Pixel 7 (with the game synced into `public/game`) | `npm run e2e` | ✅ 153 / 153 |
 
 ### What e2e covers
 Lobby (2026-12-18): full screen button enters and leaves full screen, Settings › Display › Full screen On/Off does the same, the phone logo stays clear of the two top-right buttons; home is the 3D lobby; menu is exactly Settings, Chapters, Characters as a thin

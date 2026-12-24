@@ -11,10 +11,11 @@ export function modelUrl(id: CharacterId): string {
 }
 
 /**
- * Sculpted, rigged character models (Meshy: portrait → full-body reference →
- * textured mesh → auto-rig + clips). One GLB per character in
- * `public/models/characters/<id>.glb`, ~13k triangles, 1024² WebP PBR textures,
- * clips `idle`, `walk`, `run`, `jump` (root motion already removed).
+ * Sculpted, rigged character models (realistic full-body reference → textured mesh
+ * → auto-rig + clips, finished by `scripts/characters/`: the whole face is welded to
+ * the head bone and every clip keeps the head level). One GLB per character in
+ * `public/models/characters/<id>.glb`, ~26k triangles (11k of them the head), WebP PBR
+ * textures, clips `idle`, `walk`, `run`, `jump`, `talk` (root motion already removed).
  *
  * Exported in metres, Y-up, feet at y = 0, facing +Z.
  */
@@ -42,9 +43,19 @@ function load(id: CharacterId): Promise<GLTF> {
   return p;
 }
 
+/** The forest is dim and lit from behind: a little of the model's own colour keeps faces and clothes readable. */
+function fillLight(mat: THREE.MeshStandardMaterial): void {
+  if (!mat.map || mat.emissiveMap) return; // shared by every copy of the model, so set once
+  mat.emissiveMap = mat.map;
+  mat.emissive.set(0xffffff);
+  mat.emissiveIntensity = 0.32;
+  mat.metalness = 0.35; // no reflections to mirror here, so full metal would only turn black
+  mat.needsUpdate = true;
+}
+
 /** Walk/run clip speeds (m/s) the source animations were authored at. */
 const WALK_SPEED = 1.5;
-const RUN_SPEED = 4.2;
+const RUN_SPEED = 5.4;
 
 export class SculptedModel {
   readonly root = new THREE.Group();
@@ -54,6 +65,9 @@ export class SculptedModel {
   private mixer: THREE.AnimationMixer;
   private actions = new Map<SculptClip, THREE.AnimationAction>();
   private current: SculptClip | null = null;
+  private readonly model: THREE.Object3D;
+  /** Speed a moment ago; the gap to the speed now is how hard the hero is pushing off or braking. */
+  private trailing = 0;
 
   private constructor(gltf: GLTF) {
     const model = cloneSkinned(gltf.scene);
@@ -64,10 +78,12 @@ export class SculptedModel {
         m.receiveShadow = false;
         // skinned bounds come from the bind pose; animated limbs can leave them
         m.frustumCulled = false;
+        fillLight(m.material as THREE.MeshStandardMaterial);
       }
       if (o.name === 'LeftHand') this.wrist = o;
       if ((o as THREE.Bone).isBone) this.bones.set(o.name, o);
     });
+    this.model = model;
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) {
@@ -94,6 +110,10 @@ export class SculptedModel {
     if (!next) return;
     const prev = this.current ? this.actions.get(this.current) : undefined;
     next.reset().setEffectiveWeight(1).play();
+    // walk and run carry on in step: the same foot stays forward through the change
+    if (prev && (name === 'run' || name === 'walk') && (this.current === 'run' || this.current === 'walk')) {
+      next.time = (prev.time / prev.getClip().duration) * next.getClip().duration;
+    }
     if (prev && fade > 0) prev.crossFadeTo(next, fade, false);
     else prev?.stop();
     this.current = name;
@@ -107,7 +127,11 @@ export class SculptedModel {
     const walk = this.actions.get('walk');
     const run = this.actions.get('run');
     if (walk) walk.timeScale = THREE.MathUtils.clamp(speed / WALK_SPEED, 0.6, 2);
-    if (run) run.timeScale = THREE.MathUtils.clamp(speed / RUN_SPEED, 0.7, 1.6);
+    if (run) run.timeScale = THREE.MathUtils.clamp(speed / RUN_SPEED, 0.75, 1.5);
+    // lean into the start of a run and back when stopping
+    this.trailing += (speed - this.trailing) * Math.min(1, dt * 5);
+    const lean = grounded ? THREE.MathUtils.clamp((speed - this.trailing) * 0.045, -0.12, 0.2) : 0;
+    this.model.rotation.x += (lean - this.model.rotation.x) * Math.min(1, dt * 12);
     this.mixer.update(dt);
   }
 

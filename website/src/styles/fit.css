@@ -227,8 +227,11 @@
   .app .char-screen .stage-nav { width: 40px; height: 40px; left: 4px; }
   .app .char-screen .stage-nav.next { left: auto; right: 4px; }
   .app .char-screen .model-status { display: none; }
-  .app .char-screen .subtitle { padding: 4px 8px; line-height: 1.2; }
-  .app .char-screen .subtitle q { font-size: 11.5px; }
+  /* a slim strip across the whole stage at the feet, so the words do not cover the character */
+  .app .char-screen .stage-foot { width: calc(100% + 80px); margin: 0 -40px; }
+  .app .char-screen .subtitle { width: 100%; max-width: none; padding: 3px 8px; line-height: 1.25; background: rgba(4, 9, 23, 0.6); }
+  .app .char-screen .subtitle-who { display: none; }
+  .app .char-screen .subtitle q { display: block; font-size: 11.5px; line-height: 1.25; }
   .app .char-screen .stage-controls { flex-wrap: nowrap; padding: 4px; gap: 4px; }
   .app .char-screen .view-modes { flex-wrap: nowrap; gap: 3px; }
   .app .char-screen .view-modes button, .app .char-screen .voice-btn { min-height: 36px; padding: 2px 6px; font-size: 11px; line-height: 1.15; }

@@ -4,7 +4,19 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-23, Combat Milestone 5, new music, long roads (all executed here)
+## Latest full run — 2026-12-24, new character models, posture and running (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 431 / 431 |
+| smoke 42 · skills 37 · combat 30 · touch 27 · campaign 27 · loading 25 · canyons 24 · advanced 22 · guardian 16 · screens 16 · pastself 15 · combat2 14 · sculpted 12 | ✅ all passed |
+| trials 27 | ✅ 27/27 alone. Beside another suite 3 checks had failed (the player was not at the waystone in time) |
+| Speed against the previous version, same machine, Levels 2 and 6 | 3.2–3.3 new, 3.2–3.4 old frames a second (software rendering, medium quality) |
+| Website | ✅ 70 / 70 unit (9 new: every face is one piece with the head, all five movements present), 153 / 153 end-to-end alone. Beside another suite one check had failed (title sound 0.33 s from the picture) |
+| Android app | ✅ built, signature verified (debug) |
+| Real Android phone | ❌ not done |
+
+## Earlier full run — 2026-12-23, Combat Milestone 5, new music, long roads (all executed here)
 
 | Check | Result |
 |---|---|
@@ -37,6 +49,7 @@ rates there (10–15 fps) say nothing about real-device performance.
 | trials, combat, combat2, guardian, canyons, advanced | not run again: only the loading screen changed in the game. Last results below |
 | Website | ✅ 55 / 55 unit, 135 / 135 end-to-end |
 | Known unsteady check | "drag pans the map" failed in 3 full website runs in which other work shared the machine, then passed in 7 logged replays and the final full run. The cause was not found; the suite now prints the pointer events if it fails again |
+| Android app | ✅ built, signature verified (debug) |
 | Real Android phone | ❌ not done |
 
 ## Full run — 2026-12-23, Enemy Milestone 4 (all executed here, on the code of commit `dc9f0d3`)
@@ -47,6 +60,7 @@ rates there (10–15 fps) say nothing about real-device performance.
 | New: `smoke:advanced` (Crystal Stalker, Chronari Drone, the loading hall) | ✅ 22/22 |
 | Other browser suites | ✅ smoke 42/42 · touch 27/27 · loading 25/25 · trials 27/27 · campaign 27/27 · sculpted 12/12 · combat 25/25 · combat2 14/14 · guardian 16/16 · screens 16/16 · canyons 24/24 |
 | Website | ✅ 48 / 48 unit, 118 / 118 end-to-end |
+| Android app | ✅ built, signature verified (debug) |
 | Real Android phone | ❌ not done |
 | Difficulty for a person | ❌ not play-tested; only simulated players |
 
@@ -73,6 +87,7 @@ rates there (10–15 fps) say nothing about real-device performance.
 | After the last change (no optional fight once the guardian falls) | ✅ unit tests, guardian, combat and combat2 repeated; the other suites were not |
 | Website | ✅ 48 / 48 unit, 118 / 118 end-to-end (3 new checks at 2560×1440) |
 | `./gradlew assembleDebug` | ✅ debug APK built, signature verified |
+| Android app | ✅ built, signature verified (debug) |
 | Real Android phone | ❌ not done |
 | Difficulty of the guardian for a person | ❌ not play-tested; only simulated players |
 
@@ -88,6 +103,7 @@ rates there (10–15 fps) say nothing about real-device performance.
 | Lobby in the app (browser with a simulated Android bridge, 915×412 and 640×360) | ✅ opens on the lobby, Play Game, Back to Lobby, saved level shown; Back steps checked at 915×412 |
 | After the lobby change | ✅ website 46 / 46 unit, 115 / 115 end-to-end; game 271 / 271 unit, smoke 42/42, touch 27/27, loading 25/25 (the other game suites were not repeated) |
 | Android 14 emulator (no hardware acceleration here) | ⚠️ installs, starts, logo splash shown full screen in landscape. The emulator's WebView then crashes; a plain text page in the same shell crashes identically, so the lobby and game could not be seen running on Android |
+| Android app | ✅ built, signature verified (debug) |
 | Real Android phone | ❌ not done |
 
 ## Earlier full run — 2026-12-23, Enemy Milestone 2 (all executed here, SwiftShader Chromium)
@@ -98,6 +114,7 @@ rates there (10–15 fps) say nothing about real-device performance.
 | `npm test` (Vitest): 19 files, **271 / 271** | ✅ new `combatM2.test.ts` (16): Crawler leash, both-sides burst, steady wind-up, punish window; Wisp hover, fade / reappear outside its reach, untouchable while faded, Echo Sight reveal, one attacker at a time; L4–L6 encounters valid, optional, clear of puzzle mechanisms; real L4, L5 and L6 simulated from the arena through the active fight to the goal |
 | `npm run smoke:combat2` (new), **14 / 14** | ✅ L4: Crawlers appear, reach strip on both sides, cleared with real F presses. L5: wisp fades (opacity 0.07) with a return marker, Echo Sight reveals it (0.6), cleared with real F presses. L6: mixed group appears, never two attackers at once during a 40 s watch. No page errors |
 | Existing suites re-run | ✅ smoke 42/42 · touch 27/27 · trials 27/27 · campaign 27/27 · sculpted 12/12 · loading 25/25 · combat 25/25 |
+| Android app | ✅ built, signature verified (debug) |
 | Real Android phone | ❌ not done |
 
 Not covered by an automated check: clearing the Level 6 fight with key presses, and the new enemies on

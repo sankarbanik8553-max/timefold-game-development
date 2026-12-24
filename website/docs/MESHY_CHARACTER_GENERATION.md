@@ -1,4 +1,8 @@
-# Meshy character generation — Solaris, Vexa, Orion, Lyra, Darius
+# Meshy character generation
+
+> **2026-12-23: all nine characters were made again** from new realistic reference pictures (Nano Banana Pro). Faces are now fully attached to the head, posture is upright, and all nine have idle, walk, run, jump and talk. Pipeline: `game/scripts/characters/README.md`. Task IDs and the 327 credits spent: `game/docs/ASSET_MANIFEST.md`. `tests/models.test.ts` checks that every face is one piece with the head. Everything below describes the **earlier** models and is kept as a record.
+
+## Earlier models — Solaris, Vexa, Orion, Lyra, Darius
 
 The five new characters were turned into rigged, animated 3D models with **Meshy** (meshy-cli 0.4.0). Every model below was really generated; the task IDs are listed so each one can be found again in the Meshy account. Raw downloads (reference images, previews, the separate idle and talk GLBs) are in `meshy_output/`, which git ignores.
 

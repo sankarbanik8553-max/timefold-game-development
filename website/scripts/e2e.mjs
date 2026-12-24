@@ -61,9 +61,9 @@ try {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
-  // leaving a page cuts off its music download: that one is expected, any other failure is not
-  const cutMusic = (r) => r.url().endsWith('lobby-theme.mp3') && r.failure()?.errorText === 'net::ERR_ABORTED';
-  page.on('requestfailed', (r) => { if (!ignorable(r.url()) && !cutMusic(r)) errors.push(`request failed: ${r.url()}`); });
+  // leaving a page cuts off its music or sound downloads: that is expected, any other failure is not
+  const cutSound = (r) => r.url().endsWith('.mp3') && r.failure()?.errorText === 'net::ERR_ABORTED';
+  page.on('requestfailed', (r) => { if (!ignorable(r.url()) && !cutSound(r)) errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`); });
 
   // The app opens on the title screen: real progress, then "Tap to begin".
   await page.addInitScript(() => { // the last pointer events, printed if a drag check fails
