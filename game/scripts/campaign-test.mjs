@@ -90,7 +90,7 @@ try {
     playable: document.querySelectorAll('button.lvl-card:not(.locked)').length,
     chapters: document.querySelectorAll('.chapter').length,
   }));
-  check('Chapters lists 8 chapters and 20 levels; 9 are "in development"', cards.chapters === 8 && cards.all === 20 && cards.off === 9, JSON.stringify(cards));
+  check('Chapters lists 8 chapters and 20 levels; 7 are "in development"', cards.chapters === 8 && cards.all === 20 && cards.off === 7, JSON.stringify(cards));
   check('Only Level 1 is playable on a fresh save', cards.playable === 1);
   await shot('m4-01-chapters-fresh');
   await page.locator('.overlay:not(.hidden) [data-x="close"]').click();
@@ -131,7 +131,7 @@ try {
   await press('KeyT');
   await sleep(900);
   check('Time Shift → Past', (await tf('era()')) === 'past');
-  const passed = await holdUntil('KeyD', (q) => q.x > 33, 4000);
+  const passed = await holdUntil('KeyD', (q) => q.x > 33, 12000);
   check('In the Past the path past the rockfall is clear', passed, `x=${(await pos()).x.toFixed(2)}`);
 
   // --- Finish Level 1 (the rest is played in tests/wakingGrove.test.ts)
@@ -184,12 +184,13 @@ try {
   const lv = await page.evaluate(() => [...document.querySelectorAll('button.lvl-card')].map((b) => ({
     n: Number(b.dataset.lv), done: b.classList.contains('done'), locked: b.classList.contains('locked'),
   })));
-  check('Chapters: Level 1 done, Level 2 open, Levels 3–11 locked', JSON.stringify(lv) === JSON.stringify([
+  check('Chapters: Level 1 done, Level 2 open, Levels 3–13 locked', JSON.stringify(lv) === JSON.stringify([
     { n: 1, done: true, locked: false }, { n: 2, done: false, locked: false },
     { n: 3, done: false, locked: true }, { n: 4, done: false, locked: true },
     { n: 5, done: false, locked: true }, { n: 6, done: false, locked: true },
     { n: 7, done: false, locked: true }, { n: 8, done: false, locked: true },
     { n: 9, done: false, locked: true }, { n: 10, done: false, locked: true }, { n: 11, done: false, locked: true },
+    { n: 12, done: false, locked: true }, { n: 13, done: false, locked: true },
   ]), JSON.stringify(lv));
   await shot('m4-05-chapters-progress');
   // a locked level explains itself instead of starting

@@ -160,7 +160,7 @@ try {
   await sleep(1300);
   check('Aerin grows the vine bridge (Q)', (await tf('mech()')).used.includes('seed-bridge'), JSON.stringify((await tf('mech()')).used));
   await shot('m3-04-aerin-vine-bridge');
-  const crossed = await holdUntil('KeyD', (p) => p.x > 28.5, 8000);
+  const crossed = await holdUntil('KeyD', (p) => p.x > 28.5, 16000);
   await settle();
   check('Walked across the vine bridge in the Present', crossed && (await pos()).y > 0.5 && (await tf('era()')) === 'present', await diag());
 
@@ -208,7 +208,7 @@ try {
   await sleep(1500);
   check('Nyra repairs the generator and the gate opens', (await tf('mech()')).doors['works-gate'] === true, JSON.stringify(await tf('mech()')));
   await shot('m3-06-nyra-generator');
-  await holdUntil('KeyD', (p) => p.x > 84.5, 8000);
+  await holdUntil('KeyD', (p) => p.x > 84.5, 16000);
   await settle();
   await sleep(300);
 
@@ -223,7 +223,7 @@ try {
   check('Returning to Aaron is free', (await who()).active === 'aaron' && (await who()).switchesLeft === 0, await diag());
 
   // --- Finish
-  await holdUntil('KeyD', (p) => p.x > 91.5, 8000);
+  await holdUntil('KeyD', (p) => p.x > 91.5, 16000);
   await sleep(900);
   check('Trials complete screen shown', (await tf('state()')) === 'complete'
     && (await page.evaluate(() => document.querySelector('.complete h2')?.textContent)) === 'Trials Complete', await diag());

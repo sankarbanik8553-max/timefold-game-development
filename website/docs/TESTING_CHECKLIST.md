@@ -6,10 +6,11 @@ Only results that were actually executed are recorded. Last run: 2026-12-24.
 | Check | Command | Result |
 |---|---|---|
 | Type-check + production build | `npm run build` | ✅ passed |
-| Unit tests (data, level state, router, characters, game save) | `npm test` | ✅ 70 / 70 |
-| End-to-end, desktop 1440×900 + Pixel 7 (with the game synced into `public/game`) | `npm run e2e` | ✅ 147 / 147 |
+| Unit tests (data, level state, router, characters, game save) | `npm test` | ✅ 77 / 77 |
+| End-to-end, desktop 1440×900 + Pixel 7 (with the game synced into `public/game`) | `npm run e2e` | ✅ 157 / 157 |
 
 ### What e2e covers
+Rubies (2026-12-24): too few Rubies cannot pay; Unlock asks first; Not now spends nothing; three quick taps pay once; the rest of the save is untouched; the lobby shows what is left.
 Lobby (2026-12-18): full screen button enters and leaves full screen, Settings › Display › Full screen On/Off does the same, the phone logo stays clear of the two top-right buttons; home is the 3D lobby; menu is exactly Settings, Chapters, Characters as a thin
 icon-only rail; logo image loads; World Map tile top-left opens the map and Close map returns to the lobby;
 Rubies locked until Level 12; 9 names; Aaron in the centre; Play Game names Level 1; the scene animates;
@@ -19,7 +20,7 @@ locked; Play Game opens `game/index.html?level=1`, the game starts Level 1 witho
 consumes the start request, no page errors; map states for a new player (Level 1 current, 2–6 locked);
 mobile lobby: no overflow, 3 rail icons, name strip above Play Game, name plate above the strip; a tap on the hero makes them speak and the words fit the width.
 Earlier checks (map, characters, sounds) are unchanged except where the layout changed:
-8 region labels; exactly 50 markers; states (1–11 available, 12–50 planned,
+8 region labels; exactly 50 markers; states (1–13 available, 14–50 planned,
 no completed/current/locked without progress); 6/50 counter; region panel + URL + map focus;
 level panel (built and unbuilt — unbuilt never claims to be playable); panel Back and browser Back;
 zoom buttons, drag, wheel; drag does not select; every nav route; Coming Soon pages for

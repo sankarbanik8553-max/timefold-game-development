@@ -142,7 +142,7 @@ try {
   // to be unable to walk back (wall check zeroed his speed every step).
   await tf('teleport(23.35, 1.2)');
   await sleep(600);
-  const unstuck = await holdUntil('KeyA', (p) => p.x < 21.2, 5000);
+  const unstuck = await holdUntil('KeyA', (p) => p.x < 21.2, 10000);
   check('Can walk back off the bridge-stub corner', unstuck, await diag());
   await settle();
 
@@ -159,7 +159,7 @@ try {
   // Past bridge would materialise; the game then (correctly) refuses the shift.
   // Step back onto solid ground first, like a player reading the warning would.
   if ((await pos()).x > 21.3) {
-    await holdUntil('KeyA', (p) => p.x < 21.2, 5000);
+    await holdUntil('KeyA', (p) => p.x < 21.2, 10000);
     await settle();
   }
 
@@ -198,7 +198,7 @@ try {
   await sleep(300);
   check('Shift blocked when stairs would overlap Aaron', (await tf('era()')) === 'present');
   // step back clear of the stairs, then shift
-  await holdUntil('KeyA', (p) => p.x < 47.4, 5000);
+  await holdUntil('KeyA', (p) => p.x < 47.4, 10000);
   await settle();
   await sleep(1000);
   await page.keyboard.press('KeyT');
@@ -215,7 +215,7 @@ try {
     const el = document.querySelector('.interact-prompt');
     return el && !el.classList.contains('hidden') ? el.textContent.trim() : '';
   });
-  const waitEcho = async (phase, ms = 30000) => {
+  const waitEcho = async (phase, ms = 75000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) { if ((await echo()).phase === phase) return true; await sleep(100); }
     return false;
@@ -236,11 +236,11 @@ try {
   const e1 = await echo();
   check('Echo Sight activates (Q)', e1.phase === 'active' && e1.strength > 0.5, JSON.stringify(e1));
   if (SHOTS) await page.screenshot({ path: `${shotDir}/07-echo-sight-mural.png` });
-  await holdUntil('KeyD', (p) => p.x > 66, 6000);
+  await holdUntil('KeyD', (p) => p.x > 66, 12000);
   check('Echo-only memory fragment collected', (await mech()).collected.includes('memory-awakening'), JSON.stringify(await mech()));
 
   // The giant tree bars the way in the Past
-  await holdUntil('KeyD', (p) => p.x > 70.9, 4000);
+  await holdUntil('KeyD', (p) => p.x > 70.9, 8000);
   const pt = await pos();
   check('Ancient tree blocks in the Past', pt.x < 70.9, `x=${pt.x.toFixed(2)}`);
   await sleep(300);
@@ -249,7 +249,7 @@ try {
   check('Shift to Present (the tree has fallen)', (await tf('era()')) === 'present', await diag());
 
   // Echo Sight shows the priestess's echo and the order marks above the stones
-  await holdUntil('KeyD', (p) => p.x > 79.2, 8000);
+  await holdUntil('KeyD', (p) => p.x > 79.2, 16000);
   await settle();
   check('Echo Sight recharges', await waitEcho('ready'));
   await page.keyboard.press('KeyQ');
@@ -280,7 +280,7 @@ try {
 
   // 6. Reach the Time Shrine, gathering the last memory with Echo Sight
   check('Echo Sight ready again', await waitEcho('ready'));
-  await holdUntil('KeyD', (p) => p.x > 92.5, 8000);
+  await holdUntil('KeyD', (p) => p.x > 92.5, 16000);
   await page.keyboard.press('KeyQ');
   await sleep(400);
   await holdUntil('KeyD', (p) => p.x > 97, 15000);

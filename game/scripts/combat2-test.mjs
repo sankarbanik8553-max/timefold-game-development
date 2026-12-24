@@ -97,7 +97,8 @@ async function fight(encounter, arenaMin, budgetMs, opts = {}) {
     const dir = t.x >= p.x ? 'ArrowRight' : 'ArrowLeft';
     const away = dir === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
     const d = Math.abs(t.x - p.x);
-    if ((t.state === 'prepareAttack' || t.state === 'attack') && d < 2.3) await press(away, 260);
+    if ((t.state === 'prepareAttack' || t.state === 'attack') && d < 1.75) await press(away, 160); // the reach is 1.35: no further back than needed, or a slow computer walks to and fro for ever
+    else if (t.state === 'prepareAttack' || t.state === 'attack') await sleep(60);
     else if (d > 1.4) await press(dir, Math.min(450, 60 + (d - 1.2) * 170)); // one stride, as a player would
     else {
       await press(dir, 25);

@@ -4,7 +4,24 @@ Results below are from real runs in the cloud container on 2026-12-16/17. **No p
 has been tested.** Browser runs use headless Chromium with SwiftShader (CPU software rendering), so frame
 rates there (10–15 fps) say nothing about real-device performance.
 
-## Latest full run — 2026-12-24, Milestone 7: smooth play, scenery, balance (all executed here)
+## Latest full run — 2026-12-24, Milestone 8: Echo Caverns, Echo Guardian, Rubies, journey map (all executed here)
+
+| Check | Result |
+|---|---|
+| Typecheck, `npm test` | ✅ 576 / 576. New: `echoCaverns`, `journey` |
+| `smoke:caverns` 20 (new) | ✅ Levels 12 and 13 with real key presses, all four phases of the Echo Guardian, a phone |
+| `smoke:journey` 11 (new) | ✅ the walk on the map, a chapter unfolding, tap to skip, reduced motion, phone and desktop |
+| `smoke:lag` 25 | ✅ after a fix, now also Levels 12 and 13. The sparkle of a pickup was built during play; it is now prepared while loading |
+| smoke 42 · skills 38 · combat 30 · touch 27 · campaign 27 · trials 27 · loading 25 · canyons 24 · city 23 · advanced 22 · guardian 16 · screens 16 · pastself 15 · sculpted 15 · combat2 14 | ✅ all passed, five of them in a second or later run (below) |
+| Website | ✅ 77 / 77 unit, 157 / 157 end-to-end |
+| Middle frame time, Milestone 7 → 8 (software rendering, only for comparison) | Level 2: 87 → 87 ms; Level 5: 62 → 61 ms |
+| Real Android phone, a person judging the difficulty | ❌ not done |
+
+First run: `smoke`, `trials` and `campaign` gave the hero a fixed number of seconds to walk, too few on a slow computer, and `campaign` still expected 11 levels;
+`combat2` had a test player that stepped back too far and never struck. Those four were faults of the tests. `lag` found a real one, fixed.
+After that small fix the unit tests and these five suites were run again; the other browser suites ran on the build just before it.
+
+## Earlier full run — 2026-12-24, Milestone 7: smooth play, scenery, balance (all executed here)
 
 | Check | Result |
 |---|---|

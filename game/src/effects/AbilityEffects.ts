@@ -7,6 +7,9 @@ interface Burst {
   max: number;
 }
 
+const burstMaterial = (color: number, size: number) =>
+  new THREE.PointsMaterial({ color, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
 /**
  * In-world visuals for the companions' abilities (spec §7 colour identities):
  *  - Kael's temporal field: a slowly turning purple bubble that follows him,
@@ -30,6 +33,11 @@ export class AbilityEffects {
     this.ringMat = new THREE.MeshBasicMaterial({ color: 0xd9c2ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.06, 6, 96), this.ringMat);
     this.root.add(this.field, this.ring);
+    // One burst that is never shown: its program is built behind the loading screen and stays built
+    // (each real burst throws its material away, and the program would go with the last of them).
+    const spare = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), burstMaterial(0xffffff, 0.1));
+    spare.visible = false;
+    this.root.add(spare);
     this.root.visible = true;
     scene.add(this.root);
   }
@@ -76,7 +84,7 @@ export class AbilityEffects {
       v.set([Math.cos(a) * sp, Math.abs(Math.sin(a)) * sp + 1, (Math.random() - 0.5) * 1.5], k * 3);
     }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const mat = new THREE.PointsMaterial({ color, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const mat = burstMaterial(color, size);
     const points = new THREE.Points(geo, mat);
     this.root.add(points);
     this.bursts.push({ points, vel: v, life: 0, max: life });
