@@ -4,9 +4,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright'); // preinstalled globally; not a project dependency
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 
-const PORT = 4179;
+const PORT = 4279; // not one of the game suites' ports, so both can run at once
 const BASE = `http://localhost:${PORT}/`;
 const SHOTS = 'docs/screenshots';
 mkdirSync(SHOTS, { recursive: true });
@@ -26,7 +26,13 @@ const says = (p, words) => p.waitForFunction((w) => document.querySelector('[dat
 const check = (name, ok, extra = '') => {
   if (ok) { pass++; console.log(`  PASS  ${name}  (${Math.round(performance.now() / 1000)} s)`); } else { fail++; console.log(`  FAIL  ${name} ${extra}`); }
 };
-const transformOf = (page) => page.$eval('.map-content', (e) => e.style.transform);
+/** Where the 3D map's camera is: "centre x,centre y,zoom" on the map. */
+const viewOf = (page) => page.$eval('.map-land', (e) => e.dataset.at ?? '');
+const mapReady = (page) => page.waitForFunction(() => document.querySelector('.map-land')?.classList.contains('ready') && document.querySelector('.map-land').dataset.at, null, { timeout: 60000 });
+/** The camera has arrived (software drawing in this test is slow, so a fixed wait would guess). */
+const arrived = async (page) => { await page.waitForTimeout(250); await page.waitForFunction(() => document.querySelector('.map-land')?.dataset.still === 'true', null, { timeout: 30000 }); };
+const BUILT = Number(/BUILT = (\d+)/.exec(readFileSync('../game/src/progression/journey.ts', 'utf8'))[1]);
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 // The title screen waits for a tap the first time the app opens in a tab.
 const enter = async (page) => {
@@ -53,7 +59,13 @@ const putSave = (page, save) => page.evaluate((v) => new Promise((res, rej) => {
 }), save);
 
 // Software WebGL so the three.js character viewer renders headless.
-const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// this machine draws 3D in software: the pages are told it is a weak device, so Auto picks Low graphics
+const launch = async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const plain = browser.newContext.bind(browser);
+  browser.newContext = async (o) => { const c = await plain(o); await c.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 })); return c; };
+  return browser;
+};
 const ignorable = (u) => /\/audio\/characters\//.test(u); // a voice line cut short by the next one aborts its request
 try {
   // Two lanes at once: the desktop walk, and the phone and special cases. Each has its own browser (full screen belongs to one window).
@@ -172,7 +184,8 @@ try {
   await page.waitForTimeout(300);
   check('World Map opens the full map', page.url().endsWith('#/map'));
   await page.waitForSelector('[data-level="50"]');
-  await page.waitForFunction(() => document.querySelector('.map-art')?.complete);
+  await mapReady(page);
+  check('the map is the 3D land, not the painted picture', await page.$eval('.map-land', (e) => e.dataset.mode) === '3d' && !(await page.$('.map-art')));
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/01-world-map.png` });
 
@@ -180,33 +193,33 @@ try {
   check('exactly 50 level markers', (await page.$$('[data-level]')).length === 50);
   const states = await page.$$eval('[data-level]', (els) => els.map((e) => [Number(e.dataset.level), e.dataset.state]));
   const byState = (s) => states.filter(([, st]) => st === s).map(([n]) => n);
-  check('new player: Level 1 is current, built Levels 2–13 locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
-    && JSON.stringify(byState('locked')) === JSON.stringify([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]), JSON.stringify({ c: byState('current'), l: byState('locked') }));
-  check('No level is marked coming soon: 1–13 are built, the rest planned', byState('comingSoon').length === 0);
-  check('Levels 14–50 planned', byState('planned').length === 37 && byState('planned')[0] === 14);
+  check('new player: Level 1 is current, the other built levels locked (game unlock rule)', JSON.stringify(byState('current')) === '[1]'
+    && JSON.stringify(byState('locked')) === JSON.stringify(range(2, BUILT)), JSON.stringify({ c: byState('current'), l: byState('locked') }));
+  check('No level is marked coming soon: some are built, the rest planned', byState('comingSoon').length === 0);
+  check('the levels not built yet are planned', JSON.stringify(byState('planned')) === JSON.stringify(range(BUILT + 1, 50)));
   check('nothing completed without a saved game', byState('completed').length === 0);
-  check('journey overview shows 13/50 built', (await page.textContent('[data-testid="built-count"]'))?.includes('13'));
+  check('journey overview shows how many are built', (await page.textContent('[data-testid="built-count"]'))?.includes(String(BUILT)));
   check('world intro panel shown', !!(await page.$('[data-panel="world"]')));
 
   // Region selection
-  const before = await transformOf(page);
+  const before = await viewOf(page);
   await page.click('[data-region="echo-caverns"]');
   await page.waitForSelector('[data-panel="region"]');
-  await page.waitForTimeout(900);
+  await arrived(page);
   check('region click → region panel', (await page.textContent('[data-panel="region"]'))?.includes('Echo Caverns'));
   check('region click → URL #/map/region/echo-caverns', page.url().endsWith('#/map/region/echo-caverns'));
-  check('region focus moves the map', (await transformOf(page)) !== before);
+  check('region focus moves the map', (await viewOf(page)) !== before);
   check('region panel lists 8 level chips (12–19)', (await page.$$('[data-panel="region"] .level-chips button')).length === 8);
   await page.screenshot({ path: `${SHOTS}/02-region-echo-caverns.png` });
 
   // Level selection (developed). The forest is off-screen while Echo Caverns is focused: zoom out first.
   await page.click('button[aria-label="Show the whole map"]');
-  await page.waitForTimeout(700);
+  await arrived(page);
   await page.click('[data-region="ancient-forest"]');
-  await page.waitForTimeout(800);
+  await arrived(page);
   await page.click('[data-level="3"]');
   await page.waitForSelector('[data-panel="level"]');
-  await page.waitForTimeout(800);
+  await arrived(page);
   const l3 = await page.textContent('[data-panel="level"]');
   check('level 3 panel shows name and reward', l3.includes('The Thornwood') && l3.includes('Aerin joins the party'), l3.slice(0, 200));
   check('level URL', page.url().endsWith('#/map/level/3'));
@@ -215,7 +228,7 @@ try {
   // Undeveloped level
   await page.goto(`${BASE}#/map/level/30`);
   await page.waitForSelector('[data-panel="level"]');
-  await page.waitForTimeout(800);
+  await arrived(page);
   const l30 = await page.textContent('[data-panel="level"]');
   check('level 30 panel says not designed / planned', /Not designed yet/i.test(l30) && /Planned/i.test(l30));
   check('level 30 does not claim to be playable', !/playable in the game/i.test(l30));
@@ -231,28 +244,29 @@ try {
 
   // Drag + zoom
   await page.goto(`${BASE}#/map`);
-  await page.waitForTimeout(900);
+  await mapReady(page);
+  await arrived(page);
   const vp = await page.$('[data-testid="map-viewport"]');
   const box = await vp.boundingBox();
   await page.click('button[aria-label="Zoom in"]');
-  await page.waitForTimeout(500);
-  const z1 = await transformOf(page);
-  const scaleOf = (t) => Number(/scale\(([\d.]+)\)/.exec(t)?.[1]);
+  await arrived(page);
+  const z1 = await viewOf(page);
+  const scaleOf = (t) => Number(t.split(',')[2]);
   check('zoom in increases scale', scaleOf(z1) > scaleOf(before), `${before} → ${z1}`);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height / 2 - 80, { steps: 8 });
   await page.mouse.up();
-  await page.waitForFunction((t) => document.querySelector('.map-content').style.transform !== t, z1, { timeout: 3000 }).catch(() => {});
-  const d1 = await transformOf(page);
+  await page.waitForFunction((t) => document.querySelector('.map-land').dataset.at !== t, z1, { timeout: 3000 }).catch(() => {});
+  const d1 = await viewOf(page);
   check('drag pans the map', d1 !== z1, `${z1} → ${d1}\n${await page.evaluate(() => window.__ev.join('\n'))}`);
   check('drag does not select anything', page.url().endsWith('#/map'));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 400);
-  await page.waitForTimeout(300);
-  check('wheel zooms out', scaleOf(await transformOf(page)) < scaleOf(d1));
+  await arrived(page);
+  check('wheel zooms out', scaleOf(await viewOf(page)) < scaleOf(d1));
   await page.click('button[aria-label="Show the whole map"]');
-  await page.waitForTimeout(700);
+  await arrived(page);
 
   await page.click('[data-testid="minimap-close"]');
   await page.waitForTimeout(300);
@@ -457,10 +471,10 @@ try {
   await page.reload();
   await page.waitForSelector('.pf-badges li.got');
   const pf = await page.textContent('.profile-page');
-  check('profile shows the real save', /3 of 13/.test(pf) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
+  check('profile shows the real save', pf.includes(`3 of ${BUILT}`) && /Aaron, Aerin/.test(pf) && (await page.$$('.pf-badges li.got')).length === 2, pf.slice(0, 300));
   await page.waitForFunction(() => document.getElementById('boot').hidden);
   await page.screenshot({ path: `${SHOTS}/19-profile.png` });
-  check('profile shows the rank and stars', /Trailfinder/.test(await page.textContent('[data-testid="pf-rank"]')) && /4 of 39/.test(pf), pf.slice(0, 200));
+  check('profile shows the rank and stars', /Trailfinder/.test(await page.textContent('[data-testid="pf-rank"]')) && pf.includes(`4 of ${BUILT * 3}`), pf.slice(0, 200));
 
   // Rubies: found from Level 12 on, spent once, after a clear question
   const RICH = { ...SAVE, completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], rubies: 4, collectibles: { 'ch5-answering-dark:ruby-first': true }, keepMe: 'untouched' };
@@ -497,9 +511,11 @@ try {
   await page.click('[data-testid="lobby-missions"]');
   await page.waitForSelector('.missions-page');
   const row = (n) => page.locator(`[data-mission-level="${n}"]`);
-  check('missions: rank and stars from the real save', (await page.textContent('[data-testid="ms-rank"]')) === 'Trailfinder' && /4 of 39 stars · 6 more for Timekeeper/.test(await page.textContent('[data-testid="ms-stars"]')));
+  check('missions: rank and stars from the real save', (await page.textContent('[data-testid="ms-rank"]')) === 'Trailfinder' && (await page.textContent('[data-testid="ms-stars"]')) === `4 of ${BUILT * 3} stars · 6 more for Timekeeper`);
   check('missions: Level 1 shows three stars and its time', await row(1).locator('.ms-stars .got').count() === 3 && /Past Self 1:23\.4/.test(await row(1).innerText()), await row(1).innerText());
-  check('missions: a level without a run says so; a locked one cannot be started', /No Past Self yet/.test(await row(3).innerText()) && /Complete Level 4 first/.test(await row(5).innerText()) && await row(5).locator('button').count() === 0);
+  const third = await row(3).innerText();
+  await page.click('[data-chapter="2"]'); // Chapter 2 has its own tab
+  check('missions: a level without a run says so; a locked one cannot be started', /No Past Self yet/.test(third) && /Complete Level 4 first/.test(await row(5).innerText()) && await row(5).locator('button').count() === 0);
   await page.screenshot({ path: `${SHOTS}/21-missions.png` });
   await page.goto(`${BASE}#/`);
   await page.waitForSelector('[data-testid="lobby"][data-stage="ready"]', { timeout: 90000 });
@@ -550,20 +566,20 @@ try {
   check('profile: nothing runs off the side on mobile', await m.evaluate(() => [...document.querySelectorAll('.profile-page .frame')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5)));
   await m.goto(`${BASE}#/map`);
   await m.waitForSelector('[data-level="50"]');
-  await m.waitForFunction(() => document.querySelector('.map-art')?.complete);
+  await mapReady(m);
   await m.waitForTimeout(600);
   await m.screenshot({ path: `${SHOTS}/07-mobile-map.png` });
   const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check('no horizontal page overflow on mobile', overflow <= 1, `overflow ${overflow}px`);
   await m.goto(`${BASE}#/map`);
-  await m.waitForSelector('[data-level="50"]');
+  await mapReady(m);
   await m.tap('[data-region="sunken-ruins"]');
   await m.waitForSelector('[data-panel="region"]');
-  await m.waitForTimeout(800);
+  await arrived(m);
   check('tap region on mobile → panel', (await m.textContent('[data-panel="region"]')).includes('Sunken Ruins'));
   await m.tap('[data-level="6"]');
   await m.waitForSelector('[data-panel="level"]');
-  await m.waitForTimeout(800);
+  await arrived(m);
   check('tap level on mobile → panel', (await m.textContent('[data-panel="level"]')).includes('Kael'));
   await m.screenshot({ path: `${SHOTS}/08-mobile-level-6.png`, fullPage: true });
   // Marker hit-size at default zoom
@@ -653,23 +669,23 @@ try {
   // ---- a 1440p monitor: the interface grows with the window
   const big = await (await browser.newContext({ viewport: { width: 2560, height: 1440 } })).newPage();
   await big.goto(BASE + '#/map');
-  await big.waitForSelector('[data-testid="map-viewport"]');
+  await mapReady(big);
   await big.waitForTimeout(800);
   const nav = await big.locator('.nav-item').first().boundingBox();
   check('1440p: buttons are enlarged', nav.width > 75, `${Math.round(nav.width)} px`);
   const mapBox = await big.locator('[data-testid="map-viewport"]').boundingBox();
-  const marker = big.locator('[data-testid="map-viewport"] button').first();
+  const marker = big.locator('[data-level="15"]'); // the level nearest the middle of the map
   const m0 = await marker.boundingBox();
-  await big.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + 30);
+  await big.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2);
   await big.mouse.wheel(0, -600);
-  await big.waitForTimeout(700);
+  await arrived(big);
   const m1 = await marker.boundingBox();
   await big.mouse.down();
-  await big.mouse.move(mapBox.x + mapBox.width / 2 - 120, mapBox.y + 30, { steps: 6 });
+  await big.mouse.move(mapBox.x + mapBox.width / 2 - 120, mapBox.y + mapBox.height / 2, { steps: 6 });
   await big.mouse.up();
-  await big.waitForTimeout(500);
+  await arrived(big);
   const m2 = await marker.boundingBox();
-  check('1440p: the map zooms, and follows the pointer one to one when dragged', m1.width >= m0.width - 1 && Math.abs(m2.x - m1.x + 120) < 6, `moved ${Math.round(m2.x - m1.x)} px`);
+  check('1440p: the map zooms, and follows the pointer when dragged', m1.width >= m0.width - 1 && Math.abs(m2.x - m1.x + 120) < 12, `moved ${Math.round(m2.x - m1.x)} px`);
   check('1440p: nothing runs off the side', await big.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await browser.close();
   };

@@ -41,3 +41,26 @@ SVG over the art. Segments between built levels are solid flowing gold; future s
 ## Motion
 Flowing path, pulsing markers, drifting light motes, panel rise. All turned off under
 `prefers-reduced-motion`. No video is used on the map.
+
+## The map in 3D (2026-12-25)
+
+The map page shows a real landscape (three.js, `src/components/world-map/`):
+
+- `mapLand.ts`: ground, clouds and lake. The ground is a height field worn by simulated rain (`scripts/map/bake.py`), covered with the game's own scanned rock, grass, snow and paving.
+- `mapSights.ts`: what stands and moves on each land.
+- `MapStage.ts`: camera, light, roads, and the level buttons pinned to the ground. Panning still comes from `usePanZoom`.
+
+| Chapter | Land | Live effects |
+|---|---|---|
+| 1 Ancient Forest | dense wood, mossy arches | fireflies, morning mist, birds, waterfalls |
+| 2 Sunken Ruins | lake with temple, arches, colonnade | moving water, mist, waterfalls, birds |
+| 3 Crystal Canyons | purple cliffs, quartz clusters | rising sparks, soft crystal light |
+| 4 Abandoned City | ruined houses, towers | chimney smoke, two turning gears, dust |
+| 5 Echo Caverns | mountain with a cave mouth | violet mist and crystals |
+| 6 Temporal Peaks | snow mountain | blown snow, storm cloud, lightning (off with reduced motion) |
+| 7 Time Lab | towers round a time core | turning rings, light beam |
+| 8 Final Timeline | broken dark land | dark star, floating stones, embers |
+
+Low graphics: half the ground points, no shadows, fewer clouds, about 30 pictures a second. If WebGL or a file is missing, the painted map (`public/map/world-map.jpg`) is shown as before.
+
+After moving a level or changing the land: `python3 scripts/map/bake.py`, `npm run build`, `node scripts/map/travel.mjs` (the game's travel map), then the tests.

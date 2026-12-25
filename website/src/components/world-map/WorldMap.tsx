@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MAP_HEIGHT, MAP_WIDTH, REGIONS, regionById, regionOfLevel } from '../../data/regions';
 import { LEVELS } from '../../data/levels';
 import { markerState, STATE_LABEL } from '../../services/progression/levelState';
-import { useProgress } from '../../services/game/useGameSave';
+import { useGameSave, useProgress } from '../../services/game/useGameSave';
+import { currentScale } from '../../services/display/scale';
+import { stageQuality } from '../../services/display/quality';
 import { usePanZoom } from '../../utils/usePanZoom';
+import type { MapStage } from './MapStage';
 import { LockIcon, CheckIcon } from '../navigation/icons';
 
 interface Props {
@@ -33,6 +36,55 @@ export function WorldMap({ selectedRegion, selectedLevel, onSelectRegion, onSele
   const progress = useProgress();
   const { viewportRef, view, focus, reset, zoomBy } = usePanZoom(MAP_WIDTH, MAP_HEIGHT);
 
+  const { view: save, ready } = useGameSave();
+  const { graphics, reduceMotion } = save.settings;
+  const hostRef = useRef<HTMLDivElement>(null), stageRef = useRef<MapStage | null>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  // the land in 3D; 'painted' is the flat picture, for devices that cannot draw it
+  const [mode, setMode] = useState<'loading' | '3d' | 'painted'>('loading');
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !ready) return;
+    let gone = false, stage: MapStage | null = null, ro: ResizeObserver | null = null;
+    void (async () => {
+      try {
+        const { MapStage } = await import('./MapStage');
+        if (gone) return;
+        stage = stageRef.current = new MapStage(host, stageQuality(graphics), reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches, LEVELS.filter((l) => l.developed).length);
+        const fit = () => { stage!.resize(host.clientWidth, host.clientHeight, devicePixelRatio * currentScale()); stage!.setView({ ...viewRef.current, animate: false }); };
+        stage.canvas.addEventListener('webglcontextlost', () => { if (!gone) setMode('painted'); });
+        ro = new ResizeObserver(fit);
+        ro.observe(host);
+        await stage.load();
+        if (gone) return;
+        fit();
+        setMode('3d');
+      } catch (err) {
+        console.warn('[map] 3D land unavailable; showing the painted map', err);
+        if (!gone) setMode('painted');
+      }
+    })();
+    return () => { gone = true; ro?.disconnect(); stage?.dispose(); stageRef.current = null; };
+  }, [ready, graphics, reduceMotion]);
+
+  useEffect(() => { stageRef.current?.setView(view); }, [view]);
+
+  const land = mode === '3d';
+  // on the land they keep their own size on screen
+  const pinScale = Math.min(1.05, Math.max(0.75, 0.4 + view.s * 0.45)), nameScale = Math.min(0.92, Math.max(0.46, 0.26 + view.s * 0.5));
+  useLayoutEffect(() => {
+    const host = hostRef.current?.parentElement;
+    if (!land || !host) return;
+    stageRef.current?.setPins([...host.querySelectorAll<HTMLElement>('[data-level], .region-label')].map((el) => {
+      const l = el.dataset.level && LEVELS[Number(el.dataset.level) - 1];
+      if (l) return { el, x: l.pos.x, y: l.pos.y, lift: 5 };
+      const r = regionById(el.dataset.region!)!;
+      return { el, ...r.place, lift: 12, half: (r.label.w / 2) * nameScale };
+    }));
+  }, [land, nameScale]);
+
   // Focus the map on whatever is selected (also when arriving by URL or Back).
   useEffect(() => {
     const region = selectedLevel !== undefined ? regionOfLevel(selectedLevel) : selectedRegion ? regionById(selectedRegion) : undefined;
@@ -48,22 +100,24 @@ export function WorldMap({ selectedRegion, selectedLevel, onSelectRegion, onSele
   return (
     <div className="map-frame frame">
       <div className="map-viewport" ref={viewportRef} data-testid="map-viewport">
-        <div
-          className={`map-content${view.animate ? ' animate' : ''}${view.s < 0.45 ? ' far' : ''}`}
-          style={{ width: MAP_WIDTH, height: MAP_HEIGHT, transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, ['--marker-scale' as string]: markerScale, ['--label-scale' as string]: labelScale }}
+        <div className={`map-land${land ? ' ready' : ''}`} ref={hostRef} aria-hidden="true" data-mode={mode} hidden={mode === 'painted'} />
+        {mode === 'loading' && <p className="map-wait" role="status">The land is rising…</p>}
+        {mode !== 'loading' && <div
+          className={`map-content${land ? ' pinned' : ''}${land && view.s < 0.6 ? ' dots' : ''}${view.animate ? ' animate' : ''}${view.s < 0.45 ? ' far' : ''}`}
+          style={land ? { ['--marker-scale' as string]: pinScale, ['--label-scale' as string]: nameScale } : { width: MAP_WIDTH, height: MAP_HEIGHT, transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, ['--marker-scale' as string]: markerScale, ['--label-scale' as string]: labelScale }}
         >
-          <img className="map-art" src="map/world-map.jpg" alt="Painted world map of TIMEFOLD: eight floating regions joined by a glowing path" draggable={false} />
+          {!land && <><img className="map-art" src="map/world-map.jpg" alt="Painted world map of TIMEFOLD: eight floating regions joined by a glowing path" draggable={false} />
           <div className="map-motes" aria-hidden="true" />
           <svg className="map-path" viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} aria-hidden="true">
             {SEGMENTS.map((s, i) => <path key={i} d={s.d} className={s.built ? 'built' : 'future'} />)}
-          </svg>
+          </svg></>}
 
           {REGIONS.map((r) => (
             <button
               key={r.id}
               type="button"
               className={`region-label status-${r.status}${activeRegion === r.id ? ' selected' : ''}`}
-              style={{ left: r.label.x, top: r.label.y, width: r.label.w, height: r.label.h, ['--accent' as string]: r.accent }}
+              style={{ ...(land ? { marginLeft: -r.label.w / 2, marginTop: -r.label.h / 2 } : { left: r.label.x, top: r.label.y }), width: r.label.w, height: r.label.h, ['--accent' as string]: r.accent }}
               onClick={() => onSelectRegion(r.id)}
               data-region={r.id}
               aria-pressed={activeRegion === r.id}
@@ -86,7 +140,7 @@ export function WorldMap({ selectedRegion, selectedLevel, onSelectRegion, onSele
                 key={l.number}
                 type="button"
                 className={`level-marker state-${st}${selectedLevel === l.number ? ' selected' : ''}`}
-                style={{ left: l.pos.x, top: l.pos.y, ['--accent' as string]: region.accent }}
+                style={{ ...(land ? {} : { left: l.pos.x, top: l.pos.y }), ['--accent' as string]: region.accent }}
                 onClick={() => onSelectLevel(l.number)}
                 data-level={l.number}
                 data-state={st}
@@ -99,7 +153,7 @@ export function WorldMap({ selectedRegion, selectedLevel, onSelectRegion, onSele
               </button>
             );
           })}
-        </div>
+        </div>}
       </div>
 
       <div className="map-controls" role="group" aria-label="Map zoom">

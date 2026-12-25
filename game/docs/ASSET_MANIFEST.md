@@ -204,7 +204,7 @@ Nothing was generated for these; they are made from pictures the project already
 | `public/environments/caverns-present.jpg` | `website/public/regions/echo-caverns.jpg`, resized |
 | `public/environments/caverns-past.jpg` | the same picture, regraded warm |
 | `public/ui/chapter5-caverns.jpg` | crop of the Present picture |
-| `public/ui/journey-map.jpg` | the website's world map |
+| `public/ui/journey-map.jpg` | the website's painted world map (kept; since 2026-12-25 the travel map uses `journey-land.jpg`) |
 | `public/ui/icons/ruby.png` | the website's `ui/skills/ruby.png` |
 
 The Echo Guardian uses the Stillwater Guardian's sculpts in another colour. Rubies, false walls, inscriptions, rings and light columns are made in code.
@@ -235,3 +235,15 @@ All CC0, 0 credits. Workshop: `scripts/scenery/hd/` (run from `game/` with a fol
 
 The earlier `.webp` pictures stay: devices whose graphics chip cannot keep pictures packed use them.
 
+
+## World map in 3D, hero cards and the logo line (2026-12-25)
+
+Made in code from what the project already had; no credits were used for these files. One ElevenLabs reference picture of an island was made first (609 credits) and not used: it looked like a toy.
+
+| File | Made by | From |
+|---|---|---|
+| `website/public/map/{height.bin,normal,cover,land,noise,roads}` | `website/scripts/map/bake.py` | computed land (rain erosion), no outside source |
+| surfaces on the 3D map | read at run time | the game's own CC0 scans in `public/scenery/hd` |
+| `public/ui/journey-land.jpg`, `src/progression/journeyView.ts` | `website/scripts/map/travel.mjs` | a picture of the 3D map |
+| `public/ui/heroes/*.webp` | `scripts/make-hero-art.py` | the approved `branding/characters/*.jpg`, background removed |
+| `branding/logo-tagline.png` and every logo size | `scripts/make-logo.py` | the approved logo plus the line BEYOND THE TIME (Saira Condensed, OFL) |

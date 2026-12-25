@@ -4,7 +4,7 @@ import { isOwned, stateFromSave, walletActive } from '../characters/CharacterUnl
 import { modelUrl } from '../characters/modelUrl';
 import { levelByNumber } from '../data/levels';
 import { useGameSave } from '../services/game/useGameSave';
-import { BUILT_GAME_LEVELS, playTarget, type GraphicsSetting } from '../services/game/gameSave';
+import { BUILT_GAME_LEVELS, playTarget } from '../services/game/gameSave';
 import { launchGame, LAUNCH_ERROR } from '../services/game/launcher';
 import { navigate, type Route } from '../utils/router';
 import { play } from '../services/audio/sfx';
@@ -18,15 +18,8 @@ import { useHeroSpeech } from '../characters/useHeroSpeech';
 import { lobbyHero, setLobbyHero } from '../services/lobbyHero';
 import { RUBY_ICON } from '../components/characters/TierBadge';
 import { SpokenLine } from '../components/characters/SpokenLine';
-import type { LobbyStage, Quality } from '../lobby/LobbyStage';
-
-/** Lobby graphics follow the game's own Graphics setting; Auto picks Medium on phones and Low on weak devices. */
-export function lobbyQuality(g: GraphicsSetting): Quality {
-  if (g !== 'auto') return g;
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  if ((nav.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4) return 'low';
-  return matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'medium' : 'high';
-}
+import type { LobbyStage } from '../lobby/LobbyStage';
+import { stageQuality } from '../services/display/quality';
 
 type StageState = 'loading' | 'ready' | 'nowebgl';
 
@@ -89,7 +82,7 @@ export function LobbyPage() {
       setBoot(STAGE.scene, 'Entering the Chrono Sanctum');
       const startHero = owned.has(heroId) ? heroId : 'aaron';
       try {
-        stage = new LobbyStage(hostRef.current, lobbyQuality(view.settings.graphics), reduced, {
+        stage = new LobbyStage(hostRef.current, stageQuality(view.settings.graphics), reduced, {
           onPick: () => speakRef.current(),
           onModel: (id) => {
             if (id === startHero) { setStageState('ready'); open(); }

@@ -184,7 +184,7 @@ export class UI {
       <div class="menu-bg"></div>
       <div class="menu-inner">
         <div class="logo">
-          <h1><img src="./ui/loading/timefold-logo.webp" alt="TIMEFOLD" width="900" height="196" /></h1>
+          <h1><img src="./ui/loading/timefold-logo.webp" alt="TIMEFOLD, Beyond the Time" width="900" height="276" /></h1>
         </div>
         <nav class="menu-buttons">
           <button data-m="new" class="btn btn-primary">New Game</button>
@@ -500,31 +500,41 @@ export class UI {
    */
   showCharacterSelect(info: CharacterSelectInfo, onPick: (id: CharacterId) => string | null, onClose: () => void): void {
     const msg = info.atCheckpoint
-      ? `Pick a character. Switches left in this level: ${info.switchesLeft} / ${info.maxSwitches}. Returning to Aaron is always free.`
+      ? `${this.touch ? 'Tap a hero to switch' : 'Click a hero to switch, or press 1 to 4'}. Going back to Aaron is always free.`
       : 'Switching is only possible at a waystone (checkpoint). Walk back to one and ' + (this.touch ? 'tap the characters button again.' : 'press C again.');
     this.charSelect.innerHTML = `
-      <div class="panel modal wide ornate char-select">
-        <h2>Characters</h2>
+      <div class="modal char-select">
+        <header class="char-head">
+          <h2>Choose your hero</h2>
+          <div class="char-left" role="img" aria-label="Switches left in this level: ${info.switchesLeft} of ${info.maxSwitches}">
+            <span>Switches left</span>${Array.from({ length: info.maxSwitches }, (_, i) => `<i class="${i < info.switchesLeft ? 'on' : ''}"></i>`).join('')}
+          </div>
+          <button class="btn char-close" data-x="close" aria-label="Close">${this.touch ? '' : '<kbd>Esc</kbd> '}Close</button>
+        </header>
         <div class="char-grid">
           ${CHARACTER_ORDER.map((id, n) => {
             const c = CHARACTERS[id];
             const locked = !info.unlocked.includes(id);
-            const lent = info.lent.includes(id);
-            const state = locked ? `Joins in Level ${c.unlockLevel} · ${c.unlockRegion}` : id === info.active ? 'Active' : lent ? 'Trial companion' : 'Available';
-            return `<button class="char-card ${locked ? 'locked' : ''} ${id === info.active ? 'active' : ''}" data-id="${id}" style="--c:${hex(c.color)}" ${locked ? 'aria-disabled="true"' : ''}>
-              <span class="char-key">${n + 1}</span>
-              <div class="char-portrait">${portraitHTML(id)}${locked ? `<span class="char-lock">${paintedIcon('lock')}</span>` : ''}</div>
-              <div class="char-name">${c.name}</div>
-              <div class="char-title">${c.title}</div>
-              <div class="char-ab">${c.abilities.map((a) => ABILITIES[a].name).join(' · ')}</div>
-              ${info.combat ? `<div class="char-weapon">${WEAPONS[id].name}<span>${learnedSkills(id, info.combat.reached) || 'No combat skills yet'}</span></div>` : ''}
-              <div class="char-unlock">${state}</div>
+            const active = id === info.active;
+            const state = locked ? `Joins in Level ${c.unlockLevel}` : active ? 'Playing now' : info.atCheckpoint ? 'Switch' : 'Ready';
+            return `<button class="char-card ${locked ? 'locked' : ''} ${active ? 'active' : ''} ${info.atCheckpoint ? 'open' : ''}" data-id="${id}" style="--c:${hex(c.color)};--n:${n}" ${locked ? 'aria-disabled="true"' : ''}>
+              <span class="char-art">${portraitHTML(id)}<img class="char-hero" src="ui/heroes/${id}.webp" alt="" draggable="false" decoding="async" onerror="this.remove()"></span>
+              ${this.touch ? '' : `<span class="char-key">${n + 1}</span>`}
+              ${locked ? `<span class="char-lock">${paintedIcon('lock')}</span>` : info.lent.includes(id) ? '<span class="char-tag">Trial</span>' : ''}
+              <span class="char-info">
+                <span class="char-name">${c.name}</span>
+                <span class="char-title">${c.title}</span>
+                <span class="char-ab">${c.abilities.map((a) => `<span>${paintedIcon(ABILITY_ICON[a])}${ABILITIES[a].name}</span>`).join('')}</span>
+                ${info.combat ? `<span class="char-weapon"><b>${WEAPONS[id].name}</b><span>${learnedSkills(id, info.combat.reached) || 'No combat skills yet'}</span></span>` : ''}
+                <span class="char-unlock">${state}</span>
+              </span>
             </button>`;
           }).join('')}
         </div>
-        ${info.combat?.upgrades.length ? `<p class="muted char-upgrades">Upgrades for every weapon: ${info.combat.upgrades.map((u) => UPGRADES[u].name).join(' · ')}</p>` : ''}
-        <p class="muted char-msg" role="status">${msg}</p>
-        <button class="btn btn-primary" data-x="close">Close</button>
+        <footer class="char-foot">
+          <p class="char-msg" role="status">${msg}</p>
+          ${info.combat?.upgrades.length ? `<p class="muted char-upgrades">Upgrades for every weapon: ${info.combat.upgrades.map((u) => UPGRADES[u].name).join(' · ')}</p>` : ''}
+        </footer>
       </div>`;
     this.show(this.charSelect);
     const close = () => {

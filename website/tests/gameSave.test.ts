@@ -121,11 +121,10 @@ describe('the Ruby wallet in the save', () => {
 
 describe('the journey map in the game', () => {
   it('stands on the same spots as the map here', () => {
-    const f = '../game/src/progression/journey.ts';
+    const f = '../game/src/progression/journeyView.ts'; // made by scripts/map/travel.mjs: run it again when this fails
     if (!existsSync(f)) return;
-    const list = /LEVEL_SPOTS[^=]*= \[([\s\S]*?)\];/.exec(readFileSync(f, 'utf8'))![1];
+    const list = /MAP_SPOTS[^=]*= \[([\s\S]*?)\];/.exec(readFileSync(f, 'utf8'))![1];
     const spots = [...list.matchAll(/x: (\d+), y: (\d+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
-    expect(spots).toHaveLength(BUILT_GAME_LEVELS.length);
-    expect(spots).toEqual(MARKER_POSITIONS.slice(0, spots.length));
+    expect(spots).toEqual(MARKER_POSITIONS);
   });
 });

@@ -18,6 +18,8 @@ export function usePanZoom(W: number, H: number) {
   viewRef.current = view;
   const size = useRef({ w: 1, h: 1 });
   const dragged = useRef(false);
+  /** Asked for before the window had a size (arriving by a link straight to a region). */
+  const early = useRef<Rect | null>(null);
 
   const limits = useCallback(() => {
     const { w, h } = size.current;
@@ -49,6 +51,7 @@ export function usePanZoom(W: number, H: number) {
 
   const focus = useCallback((r: Rect) => {
     const { w, h } = size.current;
+    if (w <= 1) { early.current = r; return; }
     const s = Math.min(w / r.w, h / r.h) * 0.92;
     centreOn(r.x + r.w / 2, r.y + r.h / 2, Math.max(s, limits().initial), true);
   }, [centreOn, limits]);
@@ -72,12 +75,12 @@ export function usePanZoom(W: number, H: number) {
     let first = true;
     const ro = new ResizeObserver(() => {
       size.current = { w: el.clientWidth || 1, h: el.clientHeight || 1 };
-      if (first) { first = false; reset(false); }
+      if (first) { first = false; reset(false); if (early.current) focus(early.current); }
       else { const v = viewRef.current; setView(clampView(v.s, v.x, v.y, false)); }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [reset, clampView]);
+  }, [reset, clampView, focus]);
 
   // Pointer drag + pinch, wheel zoom
   useEffect(() => {

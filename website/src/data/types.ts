@@ -6,6 +6,8 @@ export interface Point { x: number; y: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 
 export interface Region {
+  /** Where the name stands on the 3D land (centre), in front of the region. */
+  place: Point;
   id: string;
   number: number;
   name: string;

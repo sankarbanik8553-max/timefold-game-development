@@ -1,45 +1,34 @@
 import { chapterForLevel } from '../config/levels';
+import { PICTURE_SPOTS, PICTURE_WAYS } from './journeyView';
 
 /**
- * The journey after a level: where each level stands on the painted world map and what happens
- * when. Pure data and maths; ui/JourneyMap.ts draws it. Positions are those of the lobby's map
- * (website/src/data/levels.ts); a website test keeps the two the same.
+ * The journey after a level: where each level stands on the world map's picture and what happens
+ * when. Pure data and maths; ui/JourneyMap.ts draws it. The picture and the places on it are made
+ * from the lobby's 3D map (journeyView.ts).
  */
 export const MAP = { w: 1280, h: 720 } as const;
 export interface Spot { x: number; y: number }
 
-export const LEVEL_SPOTS: readonly Spot[] = [
-  { x: 215, y: 515 }, { x: 290, y: 505 }, { x: 370, y: 500 }, { x: 445, y: 512 },
-  { x: 620, y: 578 }, { x: 760, y: 582 },
-  { x: 1000, y: 535 }, { x: 1120, y: 470 },
-  { x: 1090, y: 385 }, { x: 990, y: 345 }, { x: 935, y: 275 },
-  { x: 745, y: 320 }, { x: 690, y: 352 }, { x: 630, y: 360 }, { x: 570, y: 366 },
-  { x: 515, y: 363 }, { x: 470, y: 345 }, { x: 445, y: 310 }, { x: 400, y: 318 },
-  { x: 345, y: 322 }, { x: 292, y: 306 },
-];
+/** Levels that are built. */
+export const BUILT = 21;
+export const LEVEL_SPOTS: readonly Spot[] = PICTURE_SPOTS.slice(0, BUILT);
 export const spotOf = (level: number): Spot | undefined => LEVEL_SPOTS[level - 1];
 
 /** The islands that lie in mist until their chapter begins (centre and half size on the map). */
 export const ISLANDS: Record<number, { x: number; y: number; rx: number; ry: number }> = {
-  2: { x: 840, y: 555, rx: 290, ry: 175 },
-  3: { x: 1140, y: 430, rx: 190, ry: 190 },
-  4: { x: 920, y: 265, rx: 215, ry: 130 },
-  5: { x: 585, y: 335, rx: 215, ry: 155 },
-  6: { x: 210, y: 265, rx: 220, ry: 150 },
-  7: { x: 1050, y: 105, rx: 200, ry: 130 },
-  8: { x: 315, y: 95, rx: 190, ry: 120 },
+  2: { x: 795, y: 580, rx: 275, ry: 150 },
+  3: { x: 1100, y: 485, rx: 175, ry: 175 },
+  4: { x: 955, y: 300, rx: 200, ry: 135 },
+  5: { x: 588, y: 315, rx: 210, ry: 145 },
+  6: { x: 262, y: 230, rx: 170, ry: 165 },
+  7: { x: 945, y: 120, rx: 200, ry: 115 },
+  8: { x: 375, y: 95, rx: 155, ry: 110 },
 };
 
-/** Where the painting already shows the road between two islands, the walk follows it (by level it leads to). */
-const PAINTED: Record<number, string> = {
-  5: 'C 470 555 520 578', 7: 'C 850 590 850 545', 8: 'C 1080 525 1122 505', 9: 'C 1168 455 1155 392',
-};
-
-/** The way from level `to - 1` to level `to`: the painted road, a straight step, or an arc through the air. */
+/** The way from level `to - 1` to level `to`: along the road, or through the air between two lands. */
 export function legPath(to: number): string {
   const a = LEVEL_SPOTS[to - 2], b = LEVEL_SPOTS[to - 1];
-  const via = PAINTED[to] ?? (Math.hypot(b.x - a.x, b.y - a.y) > 150 ? `Q ${(a.x + b.x) / 2} ${(a.y + b.y) / 2 - 40}` : 'L');
-  return `M ${a.x} ${a.y} ${via} ${b.x} ${b.y}`;
+  return `M ${a.x} ${a.y} ${PICTURE_WAYS[to] ?? 'L'} ${b.x} ${b.y}`;
 }
 
 export type JourneyPhase = 'stamp' | 'travel' | 'unfold' | 'arrive' | 'done';

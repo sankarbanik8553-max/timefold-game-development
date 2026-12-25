@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { levelByNumber } from '../data/levels';
+import { REGIONS, regionOfLevel } from '../data/regions';
 import { clock, MISSIONS, rank, starCount } from '../data/missions';
 import { ArtIcon, LockIcon, PlayIcon } from '../components/navigation/icons';
-import { BUILT_GAME_LEVELS, canPlayLevel } from '../services/game/gameSave';
+import { BUILT_GAME_LEVELS, canPlayLevel, playTarget } from '../services/game/gameSave';
 import { useGameSave } from '../services/game/useGameSave';
 import { launchGame, LAUNCH_ERROR } from '../services/game/launcher';
 import { play } from '../services/audio/sfx';
@@ -11,6 +12,10 @@ import { play } from '../services/audio/sfx';
 export function MissionsPage() {
   const { view } = useGameSave();
   const [msg, setMsg] = useState<string | null>(null);
+  const chapters = REGIONS.filter((r) => BUILT_GAME_LEVELS.some((l) => l.number >= r.firstLevel && l.number <= r.lastLevel));
+  // opens on the chapter the player is in, until they pick another
+  const [picked, setPicked] = useState<string | null>(null);
+  const chapter = chapters.find((r) => r.id === picked) ?? regionOfLevel(playTarget(view).level) ?? chapters[0];
   const stars = starCount(view.records);
   const total = BUILT_GAME_LEVELS.length * MISSIONS.length;
   const { name, next } = rank(stars);
@@ -36,8 +41,20 @@ export function MissionsPage() {
       <p className="muted small ms-note">Finish a level and the game remembers your best run. When you play it again from the start, that run appears beside you as your Past Self. Stars are for pride only: they buy nothing and lock nothing.</p>
       </div>
       {msg && <p className="note" role="alert">{msg}</p>}
+      <div className="ms-main">
+      <div className="ms-tabs" role="group" aria-label="Chapter">
+        {chapters.map((r) => {
+          const own = BUILT_GAME_LEVELS.filter((l) => l.number >= r.firstLevel && l.number <= r.lastLevel);
+          const got = own.reduce((k, l) => k + (view.records[l.id]?.stars.length ?? 0), 0);
+          return (
+            <button key={r.id} type="button" aria-pressed={r.id === chapter.id} data-chapter={r.number} style={{ ['--accent' as string]: r.accent }} onClick={() => { play('tap'); setPicked(r.id); }}>
+              <b>{r.number}</b><span>{r.name}<small>{got} / {own.length * MISSIONS.length} stars</small></span>
+            </button>
+          );
+        })}
+      </div>
       <ol className="ms-list">
-        {BUILT_GAME_LEVELS.map(({ number: n, id }) => {
+        {BUILT_GAME_LEVELS.filter((l) => l.number >= chapter.firstLevel && l.number <= chapter.lastLevel).map(({ number: n, id }) => {
           const rec = view.records[id];
           const open = canPlayLevel(n, view);
           const title = levelByNumber(n)?.name ?? `Level ${n}`;
@@ -56,6 +73,7 @@ export function MissionsPage() {
           );
         })}
       </ol>
+      </div>
     </main>
   );
 }

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate every logo / icon size from two masters in branding/.
+"""Generate every logo / icon size from three masters in branding/.
 
 logo-hero.jpg      Aaron, realistic, on teal (made with Nano Banana Pro through ElevenLabs)
 logo-wordmark.png  TIMEFOLD in white: Saira Condensed Black (SIL Open Font License), with a broken
                    clock for the O (also Nano Banana Pro)
+logo-tagline.png   BEYOND THE TIME, the line under the name (Saira Condensed SemiBold)
 App icons are the hero with the wordmark across the chest; screens that already show Aaron full
 size (title, loading, menu) use the wordmark alone. timefold-logo.png is the owner's first picture
 and timefold-logo-ingame.png the emblem used until December 2026: both kept, not used.
@@ -29,7 +30,20 @@ def load_hero():
 
 
 HERO = load_hero()
-WORD = Image.open(ROOT / 'branding/logo-wordmark.png').convert('RGBA')
+
+
+def title():
+    """The name with its line below, as one picture."""
+    name = Image.open(ROOT / 'branding/logo-wordmark.png').convert('RGBA')
+    line = Image.open(ROOT / 'branding/logo-tagline.png').convert('RGBA')
+    line = line.resize((name.width, round(line.height * name.width / line.width)), Image.LANCZOS)
+    out = Image.new('RGBA', (name.width, name.height + 44 + line.height), (255, 255, 255, 0))
+    out.paste(name, (0, 0))
+    out.paste(line, (0, name.height + 44))
+    return out
+
+
+WORD = title()
 
 
 def shade(im, start, end, strength=0.74):
@@ -61,7 +75,7 @@ def adaptive():
     fade = Image.new('L', (size, size), 0)
     ImageDraw.Draw(fade).rectangle((14, 14, size - 14, size - 14), fill=255)
     canvas.paste(HERO.resize((size, size), Image.LANCZOS), (off, off), fade.filter(ImageFilter.GaussianBlur(6)))
-    return letter(shade(canvas, 0.55, 0.78), 560, 768)
+    return letter(shade(canvas, 0.52, 0.74), 560, 800)
 
 
 def cut(im, shape):
@@ -75,7 +89,7 @@ def cut(im, shape):
     return out
 
 
-SQUARE = letter(shade(HERO, 0.58, 0.92), 920, 950)
+SQUARE = letter(shade(HERO, 0.55, 0.88), 920, 968)
 LAYER = adaptive()
 ROUND = LAYER.crop((180, 180, 900, 900))
 FACE = HERO.crop((250, 20, 770, 540))  # browser-tab sizes: letters would be a smear, so just the face

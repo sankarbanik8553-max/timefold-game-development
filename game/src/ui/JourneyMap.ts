@@ -33,7 +33,7 @@ export class JourneyMap {
   get open(): boolean { return this.el !== null; }
   get phase(): string | null { return this.el?.dataset.phase ?? null; }
   /** The browser fetches the map while the results are read, so it is there at once. */
-  preload(): void { new Image().src = this.art('journey-map.jpg'); }
+  preload(): void { new Image().src = this.art('journey-land.jpg'); }
   finish(): void { this.skip?.(); }
 
   play(info: JourneyInfo): Promise<void> {
@@ -131,7 +131,7 @@ export class JourneyMap {
       : `<small>${opens ? `Chapter ${opens.id} · ${opens.name}` : `Level ${info.from} complete`}</small><strong>Level ${plan.to} · <span></span></strong>`;
     el.innerHTML = `
       <div class="jm-stage" style="width:${MAP.w}px;height:${MAP.h}px">
-        <img src="${this.art('journey-map.jpg')}" alt="" draggable="false">
+        <img src="${this.art('journey-land.jpg')}" alt="" draggable="false">
         ${mist}
         <svg viewBox="0 0 ${MAP.w} ${MAP.h}"></svg>
         ${marks}
