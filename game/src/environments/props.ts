@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import type { BlockDef, DecorDef } from '../levels/LevelData';
 import type { Materials } from './materials';
+import { ROAD } from '../config/road';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bakeWorldUVs, canopyGeometry, mergeByMaterial, trunkGeometry } from './realism';
 import { scenery, type ScanModel } from './scenery';
 import { card, foliageMaterial, type LeafMaterial } from './foliage';
+
+const S = ROAD.slab, RAIL = S / 2 - 0.12;
 
 /** Deterministic PRNG so environments look identical on every load. */
 export function rng(seed: number) {
@@ -72,7 +75,6 @@ export function leafCrown(n: number, radius: number, size: number, r: () => numb
 export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group {
   const g = new THREE.Group();
   g.position.set(b.x, b.y, 0);
-  const d = b.d ?? 4;
   const r = rng(seed);
   switch (b.style) {
     case 'ground': {
@@ -121,25 +123,23 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       break;
     }
     case 'ruinStone': {
-      g.add(box(b.w, b.h, Math.min(d, 2.4), M.ruin));
-      g.add(box(b.w * 0.92, 0.12, 2.5, M.moss, 0, b.h / 2 + 0.02, 0));
-      const glyph = box(b.w * 0.5, 0.08, 0.02, M.rockDark, 0, 0, 1.21);
+      g.add(box(b.w, b.h, S, M.ruin));
+      g.add(box(b.w * 0.92, 0.12, S * 0.96, M.moss, 0, b.h / 2 - 0.02, 0));
+      const glyph = box(b.w * 0.5, 0.08, 0.02, M.rockDark, 0, 0, S / 2 + 0.01);
       g.add(glyph);
       break;
     }
     case 'bridge': {
       const isPast = b.presence === 'past';
-      const deck = box(b.w, b.h, 2.2, isPast ? M.ruinPast : M.ruin);
+      const deck = box(b.w, b.h, S, isPast ? M.ruinPast : M.ruin);
       g.add(deck);
       if (isPast) {
         // railings + Chronari gold trim + under-arches
         for (let x = -b.w / 2 + 0.3; x <= b.w / 2 - 0.2; x += 1.35) {
-          g.add(box(0.18, 0.75, 0.18, M.ruinPast, x, 0.55, -1));
-          g.add(box(0.18, 0.75, 0.18, M.ruinPast, x, 0.55, 1));
+          g.add(box(0.18, 0.75, 0.18, M.ruinPast, x, 0.55, -RAIL));
         }
-        g.add(box(b.w, 0.1, 0.12, M.gold, 0, 0.95, -1));
-        g.add(box(b.w, 0.1, 0.12, M.gold, 0, 0.95, 1));
-        g.add(box(b.w, 0.08, 2.24, M.gold, 0, -b.h / 2 + 0.04, 0));
+        g.add(box(b.w, 0.1, 0.12, M.gold, 0, 0.95, -RAIL));
+        g.add(box(b.w, 0.08, S + 0.04, M.gold, 0, -b.h / 2 + 0.04, 0));
         const arch = new THREE.Mesh(new THREE.TorusGeometry(b.w / 2.4, 0.25, 4, 14, Math.PI), M.ruinPast);
         arch.rotation.z = Math.PI;
         arch.position.y = -0.2;
@@ -148,26 +148,26 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       } else {
         // broken, jagged end
         const side = b.x < 26 ? 1 : -1;
-        const chunk = box(0.6, 0.3, 1.6, M.ruin, side * (b.w / 2 + 0.2), -0.15, 0.2);
+        const chunk = box(0.6, 0.3, 4.4, M.ruin, side * (b.w / 2 + 0.2), -0.15, 0.2);
         chunk.rotation.z = side * -0.5;
         g.add(chunk);
-        g.add(box(0.15, 0.4, 0.15, M.ruin, -side * 0.5, 0.4, -1));
+        g.add(box(0.15, 0.4, 0.15, M.ruin, -side * 0.5, 0.4, -RAIL));
       }
       break;
     }
     case 'gate': {
-      g.add(box(b.w, b.h, 2.6, M.ruinPast));
-      g.add(box(b.w + 0.3, 0.4, 2.9, M.gold, 0, b.h / 2 - 0.2, 0));
-      g.add(box(b.w + 0.3, 0.3, 2.9, M.ruinPast, 0, -b.h / 2 + 0.15, 0));
+      g.add(box(b.w, b.h, S, M.ruinPast));
+      g.add(box(b.w + 0.3, 0.4, S + 0.3, M.gold, 0, b.h / 2 - 0.2, 0));
+      g.add(box(b.w + 0.3, 0.3, S + 0.3, M.ruinPast, 0, -b.h / 2 + 0.15, 0));
       // glowing Chronari ring glyph facing camera
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 6, 24), M.chronariGlow);
-      ring.position.set(0, 0.6, 1.32);
+      ring.position.set(0, 0.6, S / 2 + 0.02);
       g.add(ring);
       const inner = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 3), M.chronariGlow);
-      inner.position.set(0, 0.6, 1.33);
+      inner.position.set(0, 0.6, S / 2 + 0.03);
       g.add(inner);
       // flanking pylons
-      for (const z of [-1.7, 1.7]) g.add(box(1.6, b.h + 0.6, 0.8, M.ruinPast, 0, 0.3, z));
+      g.add(box(1.6, b.h + 0.6, 0.9, M.ruinPast, 0, 0.3, -S / 2 - 0.4));
       break;
     }
     case 'rubble': {
@@ -175,15 +175,15 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
         // a rockfall that seals a passage: a boulder pile filling the whole
         // collider (wide at the foot, narrower at the top) around a stone core,
         // so the blocked space reads as solid rock, never as an invisible wall
-        g.add(box(b.w * 0.8, b.h * 0.96, 1.1, M.rock, 0, -b.h * 0.02, 0));
-        const n = Math.round(10 + b.h * 7);
+        g.add(box(b.w * 0.8, b.h * 0.96, S - 0.4, M.rock, 0, -b.h * 0.02, 0));
+        const n = Math.round((10 + b.h * 7) * 2.2);
         for (let i = 0; i < n; i++) {
           const t = i / (n - 1); // 0 = foot, 1 = top
           const s = (0.55 - t * 0.25) * (0.8 + r() * 0.5);
           const spread = (b.w + 1.2) * (1 - t * 0.55);
           // scanned rocks are wider than the coded ones: keep them inside the block, or they hide a hero leaning on it
           const size = scenery() ? Math.min(s * 2.2, b.w * 0.95) : s;
-          const px = (r() - 0.5) * (scenery() ? Math.max(0, b.w * 1.05 - size) : spread), pz = (r() - 0.5) * (scenery() ? 1.3 : 2.6);
+          const px = (r() - 0.5) * (scenery() ? Math.max(0, b.w * 1.05 - size) : spread), pz = (r() - 0.5) * S;
           const real = scanned(anyRock(r), size, px, -b.h / 2 + t * (b.h - s * 1.5), pz, r);
           const rock = real ?? new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), r() > 0.35 ? M.rock : M.ruin);
           if (real) {
@@ -198,9 +198,9 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
         }
         break;
       }
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 14; i++) {
         const s = 0.25 + r() * 0.35;
-        const px = (r() - 0.5) * b.w, pz = (r() - 0.5) * 2.4;
+        const px = (r() - 0.5) * b.w, pz = (r() - 0.5) * S;
         const real = scanned(anyRock(r), s * 2.2, px, -b.h / 2, pz, r);
         const rock = real ?? new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), r() > 0.4 ? M.ruin : M.rock);
         if (!real) {
@@ -210,34 +210,44 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
         g.add(rock);
       }
       // stumps of the ruined gate pylons
-      for (const z of [-1.7, 1.7]) g.add(box(1.4, 0.9 + r() * 0.6, 0.7, M.ruin, 0, 0.2, z));
+      g.add(box(1.4, 0.9 + r() * 0.6, 0.7, M.ruin, 0, 0.2, -S / 2 - 0.3));
       break;
     }
     case 'stairs': {
-      g.add(box(b.w, b.h, 2.4, M.ruinPast));
-      g.add(box(b.w + 0.04, 0.12, 2.44, M.gold, 0, b.h / 2 - 0.06, 0));
+      g.add(box(b.w, b.h, S, M.ruinPast));
+      g.add(box(b.w + 0.04, 0.12, S + 0.04, M.gold, 0, b.h / 2 - 0.06, 0));
       break;
     }
     case 'log': {
-      const fallen = scanned('log', [b.w, b.h * 1.15, b.h * 1.3], 0, -b.h / 2 - 0.05, 0, r);
-      if (fallen) {
-        fallen.rotation.y = 0;
-        g.add(fallen);
-        break;
+      // fallen trunks side by side, as wide as the road
+      const n = Math.max(3, Math.round((S - 0.6) / Math.max(1, b.h * 1.2))), gap = (S - 0.6) / n;
+      for (let i = 0; i < n; i++) {
+        const z = (i - (n - 1) / 2) * gap;
+        const fallen = scanned('log', [b.w + r() * 0.7, b.h * 1.15, gap * 1.18], (r() - 0.5) * 0.4, -b.h / 2 - 0.05, z, r);
+        if (fallen) {
+          fallen.rotation.y = i % 2 ? Math.PI : 0;
+          g.add(fallen);
+          continue;
+        }
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(b.h / 2, b.h / 2 + 0.05, b.w, 8), M.bark);
+        log.rotation.z = Math.PI / 2;
+        log.scale.x = 1;
+        log.position.z = z;
+        g.add(log);
       }
-      const log = new THREE.Mesh(new THREE.CylinderGeometry(b.h / 2, b.h / 2 + 0.05, b.w, 8), M.bark);
-      log.rotation.z = Math.PI / 2 + 0.08;
-      g.add(log);
-      g.add(box(b.w * 0.7, 0.12, 0.5, M.moss, -0.2, b.h / 2 - 0.02, 0));
       break;
     }
     case 'trunk': {
       // an ancient giant tree (Past) — trunk rises past the top of its collider into a canopy
       const h = b.h + 5;
-      const trunk = new THREE.Mesh(trunkGeometry(14), M.bark);
-      trunk.scale.set(b.w / 1.1, h, b.w / 1.1);
-      trunk.position.y = -b.h / 2;
-      g.add(trunk);
+      // it fills the road: one great stem and two that grew into it
+      for (const [z, wide, tall] of [[0, 1, 1], [-2.1, 0.86, 0.8], [2.1, 0.9, 0.88]] as const) {
+        const trunk = new THREE.Mesh(trunkGeometry(14), M.bark);
+        trunk.scale.set(b.w * wide / 1.1, h * tall, Math.max(b.w, 2.5) * wide / 1.1);
+        trunk.rotation.y = z;
+        trunk.position.set(0, -b.h / 2, z);
+        g.add(trunk);
+      }
       const crown = leafCrown(26, 3.6, 4.4, r);
       if (crown) {
         crown.position.set(0, -b.h / 2 + h + 0.4, -1.2);
@@ -261,10 +271,11 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
     case 'thorns': {
       // Fracture-twisted brambles: dark woody coils bristling with spines
       const spine = new THREE.ConeGeometry(0.05, 0.32, 4);
-      for (let i = 0; i < Math.ceil(b.h * 2.4); i++) {
-        const y = -b.h / 2 + (i + r()) * (b.h / Math.ceil(b.h * 2.4));
+      for (let i = 0; i < Math.ceil(b.h * 5.4); i++) {
+        const y = -b.h / 2 + (i + r()) * (b.h / Math.ceil(b.h * 5.4));
         const coil = new THREE.Mesh(new THREE.TorusGeometry(0.35 + r() * 0.35, 0.09 + r() * 0.05, 5, 10, Math.PI * (1.2 + r())), r() > 0.5 ? M.bark : M.woodDark);
-        coil.position.set((r() - 0.5) * b.w, y, (r() - 0.5) * 2.2);
+        coil.position.set((r() - 0.5) * b.w, y, (r() - 0.5) * (S - 0.4));
+        coil.scale.setScalar(1.2);
         coil.rotation.set(r() * 3, r() * 3, r() * 3);
         g.add(coil);
         for (let k = 0; k < 3; k++) {
@@ -274,24 +285,24 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
           g.add(sp);
         }
       }
-      g.add(box(b.w * 0.6, b.h, 1.6, M.woodDark));
+      g.add(box(b.w * 0.6, b.h, S - 0.6, M.woodDark));
       break;
     }
     case 'crystal': {
       // Fracture crystal: a jagged wall of frozen time, glowing from within
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 16; i++) {
         const hgt = b.h * (0.55 + r() * 0.5);
         const shard = new THREE.Mesh(new THREE.ConeGeometry(0.25 + r() * 0.3, hgt, 5), M.fracture);
-        shard.position.set((r() - 0.5) * b.w * 1.4, -b.h / 2 + hgt / 2, (r() - 0.5) * 2.4);
+        shard.position.set((r() - 0.5) * b.w * 1.4, -b.h / 2 + hgt / 2, (r() - 0.5) * (S - 0.3));
         shard.rotation.set((r() - 0.5) * 0.3, r() * 3, (r() - 0.5) * 0.35);
         g.add(shard);
       }
-      g.add(box(b.w * 0.7, b.h, 1.2, M.fracture));
+      g.add(box(b.w * 0.7, b.h, S - 0.8, M.fracture));
       break;
     }
     case 'shrine': {
-      g.add(box(b.w, b.h, 3, M.ruinPast));
-      g.add(box(b.w + 0.2, 0.1, 3.2, M.gold, 0, b.h / 2, 0));
+      g.add(box(b.w, b.h, S, M.ruinPast));
+      g.add(box(b.w + 0.2, 0.1, S + 0.2, M.gold, 0, b.h / 2, 0));
       break;
     }
   }
@@ -340,9 +351,30 @@ export function gearGeometry(): THREE.BufferGeometry {
   return gear;
 }
 
+/** A stone pier from the underside of a slab (`half` below its middle) down `drop` to what carries it. */
+export function buildPier(w: number, half: number, drop: number, M: Materials, past: boolean): THREE.Group {
+  const g = new THREE.Group(), mat = past ? M.ruinPast : M.ruin;
+  const len = drop - half + 0.3, legs = w > 4.5 ? [-w * 0.32, w * 0.32] : [0];
+  for (const x of legs) {
+    const s = Math.min(0.95, Math.max(0.5, w * 0.36));
+    // set back, so nobody walking under it runs into it
+    g.add(box(s * 1.45, 0.24, 1.15, mat, x, -half - 0.1, 0.55 - S / 2));
+    g.add(box(s, len, 0.8, mat, x, -half - len / 2, 0.5 - S / 2));
+    g.add(box(s * 1.35, 0.4, 1.1, mat, x, -half - len + 0.35, 0.5 - S / 2));
+  }
+  return g;
+}
+
+/** Things to look at stand behind the three paths or in front of them, never on one. */
+function besideRoad(d: DecorDef): number {
+  const wide = 0.45 * (d.scale ?? 1);
+  if (d.kind === 'vines' || d.z <= -3 - wide) return d.z;
+  return d.z > 0.6 ? Math.max(d.z, 3.2 + wide) : -3.1 - wide;
+}
+
 export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group {
   const g = new THREE.Group();
-  g.position.set(d.x, d.y, d.z);
+  g.position.set(d.x, d.y, besideRoad(d));
   g.scale.setScalar(d.scale ?? 1);
   const r = rng(seed);
   const past = d.presence === 'past';

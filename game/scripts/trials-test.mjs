@@ -230,7 +230,7 @@ try {
   await shot('m3-07-trials-complete');
 
   // --- Nothing was saved: the campaign has no checkpoint to continue from
-  await page.goto(`${BASE}?side&quality=${QUALITY}&noadapt`);
+  await page.goto(`${BASE}?quality=${QUALITY}&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 60000 });
   await sleep(400);
   const contDisabled = await page.locator('[data-m="continue"]').isDisabled();

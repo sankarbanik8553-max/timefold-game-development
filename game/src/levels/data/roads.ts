@@ -141,7 +141,7 @@ export const ROADS = {
       },
       gap, stones, past,
       {
-        kind: 'fight', id: 'l12-lost-wagons', name: 'The Lost Wagons', objective: 'Clear the tracks', enemies: ['chronariDrone', 'shadowling', 'riftHound', 'memoryPhantom', 'crystalStalker'], together: 3, post: true,
+        kind: 'fight', id: 'l12-lost-wagons', name: 'The Lost Wagons', objective: 'Clear the tracks', enemies: ['chronariDrone', 'shadowling', 'riftHound', 'memoryPhantom', 'crystalStalker'], together: 2, post: true,
       },
       mover, steps, walk(12),
     ],

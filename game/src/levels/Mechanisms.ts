@@ -14,6 +14,10 @@ import { CHARACTERS, type CharacterId } from '../config/characters';
 import { CharacterModel } from '../characters/CharacterModel';
 import { recruitmentProblem } from '../characters/CharacterRoster';
 import { Platforms, type TemporalFieldState } from './Platforms';
+import { ROAD } from '../config/road';
+
+/** Doors, veils and light bridges reach across all three paths. */
+const S = ROAD.slab;
 
 /** Gameplay events produced by mechanisms; Game turns them into UI, audio and save. */
 export type MechEvent =
@@ -640,9 +644,9 @@ export class Mechanisms {
       return;
     }
     const group = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, 1.6), this.M.ruinPast);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, S), this.M.ruinPast);
     slab.castShadow = slab.receiveShadow = true;
-    const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.12, d.h, 1.7), this.M.gold);
+    const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.12, d.h, S + 0.1), this.M.gold);
     trimL.position.x = -d.w / 2 + 0.06;
     const trimR = trimL.clone();
     trimR.position.x = d.w / 2 - 0.06;
@@ -652,14 +656,14 @@ export class Mechanisms {
       const tex = glyphTexture(k);
       const m = new THREE.MeshStandardMaterial({ color: 0x1b2328, emissive: 0x5fe8ff, emissiveIntensity: 0.5, map: tex, emissiveMap: tex, transparent: !!tex, alphaTest: tex ? 0.2 : 0 });
       const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), m);
-      p.position.set(0, d.h / 2 - 0.8 - n * 0.85, 0.81);
+      p.position.set(0, d.h / 2 - 0.8 - n * 0.85, S / 2 + 0.01);
       group.add(p);
     });
     // stone frame that stays when the door sinks
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(d.w + 1.2, 0.5, 2), this.M.ruinPast);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(d.w + 1.2, 0.5, S + 0.2), this.M.ruinPast);
     lintel.position.set(d.x, d.y + d.h / 2 + 0.25, 0);
-    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.45, d.h, 2), this.M.ruinPast);
-    postL.position.set(d.x - d.w / 2 - 0.4, d.y, -0.15);
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.45, d.h, 0.7), this.M.ruinPast);
+    postL.position.set(d.x - d.w / 2 - 0.4, d.y, -S / 2 - 0.3);
     const postR = postL.clone();
     postR.position.x = d.x + d.w / 2 + 0.4;
     for (const m of [lintel, postL, postR]) m.castShadow = m.receiveShadow = true;
@@ -674,28 +678,28 @@ export class Mechanisms {
     const metal = new THREE.MeshStandardMaterial({ color: 0x6a5a48, metalness: 0.75, roughness: 0.42 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x2b2622, metalness: 0.6, roughness: 0.55 });
     const group = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, 1.4), metal);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, S - 0.1), metal);
     slab.castShadow = slab.receiveShadow = true;
     group.add(slab);
     // horizontal shutter ribs
     for (let y = -d.h / 2 + 0.35; y < d.h / 2 - 0.2; y += 0.55) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.04, 0.12, 1.46), dark);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.04, 0.12, S - 0.04), dark);
       rib.position.y = y;
       group.add(rib);
     }
     const lamp = new THREE.MeshStandardMaterial({ color: 0x220a06, emissive: 0xff3b2f, emissiveIntensity: 1.6 });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), lamp);
-    bulb.position.set(0, d.h / 2 - 0.35, 0.75);
+    bulb.position.set(0, d.h / 2 - 0.35, S / 2);
     group.add(bulb);
     const frameMat = this.M.ruinPast;
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(d.w + 1.2, 0.5, 2), frameMat);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(d.w + 1.2, 0.5, S + 0.2), frameMat);
     lintel.position.set(d.x, d.y + d.h / 2 + 0.25, 0);
-    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.45, d.h, 2), frameMat);
-    postL.position.set(d.x - d.w / 2 - 0.4, d.y, -0.15);
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.45, d.h, 0.7), frameMat);
+    postL.position.set(d.x - d.w / 2 - 0.4, d.y, -S / 2 - 0.3);
     const postR = postL.clone();
     postR.position.x = d.x + d.w / 2 + 0.4;
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, d.h + 0.5, 8), this.M.gold);
-    pipe.position.set(d.x - d.w / 2 - 0.75, d.y + 0.25, -0.6);
+    pipe.position.set(d.x - d.w / 2 - 0.75, d.y + 0.25, -S / 2 - 0.2);
     for (const m of [lintel, postL, postR]) m.castShadow = m.receiveShadow = true;
     this.root.add(group, lintel, postL, postR, pipe);
     const door: Door = { def: d, group, collider, open: false, anim: 0, lamp };
@@ -709,7 +713,7 @@ export class Mechanisms {
     const foot = -d.h / 2;
     const light = (opacity: number) => new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     for (const [h, o] of [[2, 0.3], [3.4, 0.22], [5, 0.14]] as const) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, 3.4), light(o));
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, S), light(o));
       m.position.y = foot + h / 2;
       group.add(m);
     }
@@ -717,7 +721,7 @@ export class Mechanisms {
     ring.position.set(-0.12, foot + 1.7, 0);
     ring.rotation.y = 1.1;
     group.add(ring);
-    for (const z of [-1.75, 1.75]) {
+    for (const z of [-S / 2 - 0.1, S / 2 + 0.1]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, z < 0 ? 4.4 : 0.7, 6), this.M.ruinPast);
       post.position.set(d.x, d.y + foot + (z < 0 ? 2.2 : 0.35), z);
       this.root.add(post);
@@ -786,7 +790,7 @@ export class Mechanisms {
       const collider = this.physics.addStaticBox({ x: e.x, y: e.y, w, h, d: 4 });
       const mat = (this.M.rock as THREE.MeshStandardMaterial).clone();
       mat.transparent = true;
-      const geo = new THREE.BoxGeometry(w, h, 3.4, 2, 6, 3);
+      const geo = new THREE.BoxGeometry(w, h, S, 2, 6, 6);
       // a rough face: the same shove for every corner that shares a place, so no gaps open
       const at = geo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < at.count; i++) {
@@ -798,7 +802,7 @@ export class Mechanisms {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.position.set(e.x, e.y, 0);
       const edge = new THREE.LineBasicMaterial({ color: ECHO_COLOR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, 2)), edge);
+      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, S)), edge);
       lines.position.copy(mesh.position);
       lines.renderOrder = 4;
       this.root.add(mesh, lines);
@@ -811,7 +815,7 @@ export class Mechanisms {
       const collider = this.physics.addStaticBox({ x: e.x, y: e.y, w, h, d: 4 });
       collider.setEnabled(false);
       const mat = new THREE.MeshBasicMaterial({ color: ECHO_COLOR, transparent: true, opacity: 0.03, depthWrite: false, blending: THREE.AdditiveBlending });
-      const geo = new THREE.BoxGeometry(w, h, 1.6);
+      const geo = new THREE.BoxGeometry(w, h, S);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(e.x, e.y, 0);
       const edge = new THREE.LineBasicMaterial({ color: ECHO_COLOR, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -1030,7 +1034,7 @@ export class Mechanisms {
       const collider = this.physics.addStaticBox({ x: box.x, y: box.y, w: box.w, h: box.h, d: 4 });
       collider.setEnabled(false);
       // where the vines will grow: a faint green outline (the puzzle is readable before Aerin joins)
-      const ghost = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(box.w, box.h, 1.2)), outline);
+      const ghost = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(box.w, box.h, S)), outline);
       ghost.position.set(box.x, box.y, 0);
       this.root.add(ghost);
       // the vine itself grows out from the side nearest the seed
@@ -1051,18 +1055,18 @@ export class Mechanisms {
   private buildVineMesh(w: number, h: number, seed: number): THREE.Group {
     const g = new THREE.Group();
     const thick = Math.max(0.12, h * 0.42);
-    for (let k = 0; k < 3; k++) {
-      const strand = new THREE.Mesh(new THREE.CylinderGeometry(thick * (1 - k * 0.25), thick * (1 - k * 0.25), w, 7), k === 0 ? this.M.bark : this.M.moss);
+    for (let k = 0; k < 8; k++) {
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(thick * (1 - (k % 3) * 0.2), thick * (1 - ((k + 1) % 3) * 0.2), w, 7), k === 0 ? this.M.bark : this.M.moss);
       strand.rotation.z = Math.PI / 2;
-      strand.position.set(0, (k - 1) * h * 0.18, (k - 1) * 0.35);
+      strand.position.set(0, ((k % 3) - 1) * h * 0.1, (k - 3.5) * 0.76);
       strand.castShadow = true;
       g.add(strand);
     }
-    const n = Math.max(3, Math.round(w * 2.2));
+    const n = Math.max(8, Math.round(w * 6));
     for (let k = 0; k < n; k++) {
       const leaf = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), k % 2 ? this.M.leaf : this.M.leafLight);
       const t = (k + 0.5) / n;
-      leaf.position.set(-w / 2 + t * w, h * 0.35 + Math.sin(seed + k * 2.1) * 0.06, Math.cos(seed + k * 1.7) * 0.6);
+      leaf.position.set(-w / 2 + t * w, h * 0.35 + Math.sin(seed + k * 2.1) * 0.06, Math.cos(seed + k * 1.7) * 2.6);
       leaf.scale.set(1.3, 0.35, 0.8);
       leaf.rotation.y = seed + k;
       leaf.userData.noEcho = true;

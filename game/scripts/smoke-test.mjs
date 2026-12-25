@@ -14,7 +14,7 @@ const PORT = 4179;
 const QUALITY = (process.argv.find((a) => a.startsWith("--quality=")) ?? "--quality=low").split("=")[1];
 // Level 2 (The Forest Gate). Since Milestone 4, New Game starts Level 1; the
 // campaign test (scripts/campaign-test.mjs) covers that path.
-const URL = `http://localhost:${PORT}/?side&level=2&quality=${QUALITY}`;
+const URL = `http://localhost:${PORT}/?level=2&quality=${QUALITY}`;
 const SHOTS = process.argv.includes('--shots');
 const shotDir = 'docs/screenshots';
 if (SHOTS) mkdirSync(shotDir, { recursive: true });

@@ -5,6 +5,7 @@ import type { Materials } from '../environments/materials';
 import { existsIn, type Era } from '../time/TimeState';
 import { DIR_VEC, dirBetween, traceBeam, type BeamTrace, type Dir, type Point, type SolidRect } from '../puzzles/LightBeam';
 import { prismHead, type BeamDef, type InteractableDef, type LevelDef } from './LevelData';
+import { ROAD } from '../config/road';
 
 const LIGHT = 0x8ff4ff;
 const CHARGED = 0xd58cff;
@@ -310,7 +311,7 @@ export class Beams {
       const collider = this.physics.addStaticBox({ x: r.x, y: r.y, w: r.w, h: r.h, d: 4 });
       collider.setEnabled(false);
       const bm = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.6, depthWrite: false });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(r.w, r.h, 2), bm);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(r.w, r.h, ROAD.slab), bm);
       mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0xffffff })));
       mesh.position.set(r.x, r.y, 0);
       mesh.visible = false;

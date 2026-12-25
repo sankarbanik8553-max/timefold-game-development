@@ -54,7 +54,7 @@ async function finish(level, { size = VIEW, calm = false } = {}) {
   await page.close();
   page = await browser.newPage({ viewport: size, ...(calm ? { reducedMotion: 'reduce' } : {}) });
   watch(page);
-  await page.goto(`${BASE}?side&level=${level}&quality=low&noadapt`);
+  await page.goto(`${BASE}?level=${level}&quality=low&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await tf(`start('play')`);
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });

@@ -58,7 +58,7 @@ function tools(page) {
   }, name, ms);
   /** Write a save, as if these levels were finished, and open a level with it. */
   async function open(level, save = null, mode = 'play') {
-    await page.goto(`${BASE}?side&level=${level}&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
+    await page.goto(`${BASE}?level=${level}&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
     await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
     if (save) {
       await page.evaluate((data) => new Promise((res, rej) => {

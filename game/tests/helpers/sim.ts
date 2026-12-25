@@ -16,9 +16,10 @@ import { ABILITIES, TEMPORAL_FIELD } from '../../src/config/abilities';
 /** Scriptable input source for headless simulation. */
 export class ScriptInput implements InputSource {
   x = 0;
+  y = 0;
   down = new Set<Action>();
   axisX() { return this.x; }
-  axisY() { return 0; }
+  axisY() { return this.y; }
   isDown(a: Action) { return this.down.has(a); }
 }
 

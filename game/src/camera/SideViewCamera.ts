@@ -10,6 +10,8 @@ export class SideViewCamera {
   private pos = new THREE.Vector3();
   private look = new THREE.Vector3();
   private lead = 0;
+  /** Follows a little when he changes path, so he keeps his size. */
+  private side = 0;
   private groundY = 0;
   private shake = 0;
   distance = 11.5;
@@ -30,8 +32,9 @@ export class SideViewCamera {
 
   snap(target: THREE.Vector3): void {
     this.groundY = target.y;
-    this.look.set(target.x, target.y + 0.8, 0);
-    this.pos.set(target.x, target.y + this.height, this.distance);
+    this.side = target.z * 0.45;
+    this.look.set(target.x, target.y + 0.8, this.side);
+    this.pos.set(target.x, target.y + this.height, this.distance + this.side);
     this.apply(0);
   }
 
@@ -49,7 +52,9 @@ export class SideViewCamera {
     x = Math.min(this.bounds.maxX, Math.max(this.bounds.minX, x));
     this.look.x += (x - this.look.x) * k(5);
     this.look.y += (this.groundY + 0.9 - this.look.y) * k(4);
-    this.pos.set(this.look.x - this.lead * 0.15, this.look.y + this.height - 0.6, this.distance);
+    this.side += (target.z * 0.45 - this.side) * k(5);
+    this.look.z = this.side;
+    this.pos.set(this.look.x - this.lead * 0.15, this.look.y + this.height - 0.6, this.distance + this.side);
     this.apply(dt);
   }
 

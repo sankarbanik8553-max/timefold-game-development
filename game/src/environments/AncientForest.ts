@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { landAt, RAVINE } from './footing';
 import { Backdrop } from './Backdrop';
 import type { GraphicsPreset } from '../config/graphics';
 import type { LevelDef } from '../levels/LevelData';
@@ -171,17 +172,17 @@ export class AncientForest {
     const minX = level.bounds.minX - 30;
     const maxX = level.bounds.maxX + 30;
     const crown = this.kit?.cards.get('leaves');
-    if (this.theme.scenery === 'trees' && crown) this.buildScannedTrees(crown, minX, maxX, preset.foliageDensity);
-    else if (this.theme.scenery === 'trees') this.buildTreeLayer(minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
+    if (this.theme.scenery === 'trees' && crown) this.buildScannedTrees(level, crown, minX, maxX, preset.foliageDensity);
+    else if (this.theme.scenery === 'trees') this.buildTreeLayer(level, minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
     else if (this.stony) this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
-    else if (this.theme.scenery === 'city') this.buildCity(minX, maxX, preset.foliageDensity);
-    else this.buildColonnade(minX, maxX, preset.foliageDensity);
+    else if (this.theme.scenery === 'city') this.buildCity(level, minX, maxX, preset.foliageDensity);
+    else this.buildColonnade(level, minX, maxX, preset.foliageDensity);
     // With the painted backdrop (browser only) the distant forest is in the painting; the 3D mid and
     // far tree layers only fogged into flat grey slabs in front of it.
     const painted = typeof document !== 'undefined';
     if (!painted && this.theme.scenery === 'trees') {
-      this.buildTreeLayer(minX, maxX, -16, -26, 8, 1.7, 23, preset.foliageDensity);
-      this.buildTreeLayer(minX - 20, maxX + 20, -34, -48, 9, 2.4, 37, preset.foliageDensity * 0.8);
+      this.buildTreeLayer(level, minX, maxX, -16, -26, 8, 1.7, 23, preset.foliageDensity);
+      this.buildTreeLayer(level, minX - 20, maxX + 20, -34, -48, 9, 2.4, 37, preset.foliageDensity * 0.8);
     }
     if (this.kit) this.buildScannedPlants(level, minX, maxX, preset);
     else {
@@ -245,7 +246,7 @@ export class AncientForest {
   }
 
   /** Trees near the road: real bark, crowns of photographed leaves. Behind them whole photographed trees. */
-  private buildScannedTrees(leaves: THREE.Texture, minX: number, maxX: number, density: number) {
+  private buildScannedTrees(level: LevelDef, leaves: THREE.Texture, minX: number, maxX: number, density: number) {
     const r = rng(11);
     const trunks: THREE.Matrix4[] = [], boughs: THREE.Matrix4[] = [], limbs: THREE.Matrix4[] = [];
     const q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -255,17 +256,20 @@ export class AncientForest {
     for (let x = minX; x < maxX; x += 5.6 * (0.7 + r() * 0.6) / Math.max(0.6, density)) {
       const z = -5.6 - r() * 6;
       const h = 9 + r() * 6, girth = 0.62 + r() * 0.5;
+      // rooted in the ground that is really there, or at the bottom of the chasm; never on thin air
+      const land = landAt(level, x, 1.3 * girth);
+      if (land === null) continue;
       const lean = (r() - 0.5) * 0.12;
       q.setFromEuler(e.set(0, r() * 6, lean));
-      put(trunks, x, -0.4, z, girth, h + 2, girth);
+      put(trunks, x, land - 0.4, z, girth, h + 2, girth);
       const top = (y: number) => x - Math.sin(lean) * y;
       // limbs reach out from the trunk and carry the leaves
       const n = full ? 6 : 5;
       for (let k = 0; k < n; k++) {
         const y = h * (0.42 + 0.5 * (k / n)), side = k % 2 ? 1 : -1, len = 2.2 + r() * 1.6;
         q.setFromEuler(e.set((r() - 0.5) * 0.7, 0, -side * (0.85 + r() * 0.4)));
-        put(limbs, top(y), y, z, 0.13, len, 0.13);
-        const bx = top(y) + side * len * 0.8, by = y + len * 0.45;
+        put(limbs, top(y), land + y, z, 0.13, len, 0.13);
+        const bx = top(y) + side * len * 0.8, by = land + y + len * 0.45;
         for (let c = 0; c < (full ? 4 : 2); c++) {
           const s = 3.1 + r() * 1.9;
           q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.2, (r() - 0.5) * 0.8));
@@ -275,7 +279,7 @@ export class AncientForest {
       for (let c = 0; c < (full ? 6 : 4); c++) {
         const s = 3.6 + r() * 1.8;
         q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.2, (r() - 0.5) * 0.8));
-        put(boughs, top(h) + (r() - 0.5) * 4.4, h + r() * 2.6, z + (r() - 0.4) * 2, r() < 0.5 ? -s : s, s * 0.8, s);
+        put(boughs, top(h) + (r() - 0.5) * 4.4, land + h + r() * 2.6, z + (r() - 0.4) * 2, r() < 0.5 ? -s : s, s * 0.8, s);
       }
     }
     const tint = new THREE.Color();
@@ -386,7 +390,9 @@ export class AncientForest {
         for (let x = minX - 20; x < maxX + 20; x += gap * (0.6 + r() * 0.8) / k) {
           const s = 9 + r() * 6;
           q.identity();
-          trees.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.4, z0 + (z1 - z0) * r()), q, new THREE.Vector3(r() < 0.5 ? -s : s, s * (0.9 + r() * 0.25), s)));
+          const land = landAt(level, x, 1.2);
+          if (land === null) continue;
+          trees.push(new THREE.Matrix4().compose(new THREE.Vector3(x, land - 0.4, z0 + (z1 - z0) * r()), q, new THREE.Vector3(r() < 0.5 ? -s : s, s * (0.9 + r() * 0.25), s)));
         }
       }
       const mat = foliageMaterial({ map: far, color: new THREE.Color(1, 1, 1), tiles: [2, 1], time: this.grassTime, sway: 0.03, light: 'flat' });
@@ -397,11 +403,12 @@ export class AncientForest {
     }
   }
 
-  private buildTreeLayer(minX: number, maxX: number, zNear: number, zFar: number, spacing: number, scale: number, seed: number, density: number) {
+  private buildTreeLayer(level: LevelDef, minX: number, maxX: number, zNear: number, zFar: number, spacing: number, scale: number, seed: number, density: number) {
     const r = rng(seed);
     const positions: THREE.Vector3[] = [];
     for (let x = minX; x < maxX; x += spacing * (0.7 + r() * 0.6) / Math.max(0.35, density)) {
-      positions.push(new THREE.Vector3(x, 0, zNear + (zFar - zNear) * r()));
+      const land = landAt(level, x, 1.2 * scale), z = zNear + (zFar - zNear) * r();
+      if (land !== null) positions.push(new THREE.Vector3(x, land, z));
     }
     const trunkGeo = trunkGeometry(this.canopyDetail >= 2 ? 14 : 8);
     const trunks = new THREE.InstancedMesh(trunkGeo, this.M.bark, positions.length);
@@ -416,16 +423,16 @@ export class AncientForest {
       const girth = (1 + r() * 0.6) * scale;
       s.set(girth, h, girth);
       q.setFromEuler(new THREE.Euler(0, r() * 6, (r() - 0.5) * 0.06));
-      m.compose(new THREE.Vector3(p.x, -1, p.z), q, s);
+      m.compose(new THREE.Vector3(p.x, p.y - 1, p.z), q, s);
       trunks.setMatrixAt(i, m);
       for (let k = 0; k < 3; k++) {
         const cs = (3 + r() * 2.5) * scale;
         q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3));
-        m.compose(new THREE.Vector3(p.x + (r() - 0.5) * 4 * scale, h - 1 + (r() - 0.3) * 3 * scale, p.z + (r() - 0.5) * 2), q, s.set(cs, cs * 0.75, cs));
+        m.compose(new THREE.Vector3(p.x + (r() - 0.5) * 4 * scale, p.y + h - 1 + (r() - 0.3) * 3 * scale, p.z + (r() - 0.5) * 2), q, s.set(cs, cs * 0.75, cs));
         canopies.setMatrixAt(i * 3 + k, m);
       }
       const cs = (2 + r() * 1.5) * scale;
-      m.compose(new THREE.Vector3(p.x + (r() - 0.5) * 2, h + 1.5 * scale, p.z + 1), q, s.set(cs, cs * 0.7, cs));
+      m.compose(new THREE.Vector3(p.x + (r() - 0.5) * 2, p.y + h + 1.5 * scale, p.z + 1), q, s.set(cs, cs * 0.7, cs));
       canopiesLight.setMatrixAt(i, m);
     });
     // slight per-instance tint so no two trees read identical
@@ -599,7 +606,7 @@ export class AncientForest {
 
   /**
    * Crystal Canyons, instanced: rock spires and crystal clusters behind the play lane,
-   * boulders hanging in the air, and small crystals along the front edge of the ground.
+   * and small crystals along the front edge of the ground.
    */
   private buildCrystalField(level: LevelDef, minX: number, maxX: number, density: number) {
     const r = rng(31);
@@ -613,7 +620,8 @@ export class AncientForest {
     };
     for (let x = minX; x < maxX; x += (6 + r() * 6) / k) {
       const h = 6 + r() * 9;
-      put(lists.spire, x, h / 2 - 1.5, -12 - r() * 8, 0.14, 1.4 + r() * 1.3, h);
+      const land = landAt(level, x, 1.5) ?? RAVINE, tall = h + (land === RAVINE ? 9 : 0);
+      put(lists.spire, x, land + tall / 2 - 1.5, -12 - r() * 8, 0.14, 1.4 + r() * 1.3, tall);
     }
     // a cave has a roof: stone teeth hang from above the picture, in two rows
     if (cave) for (const [z0, gap, size] of [[-6, 2.6, 0.55], [-12, 3.4, 1.1]] as const) {
@@ -624,15 +632,16 @@ export class AncientForest {
       }
     }
     for (let x = minX; x < maxX; x += (cave ? 9 + r() * 9 : 5 + r() * 5) / k) {
-      const z = -5.5 - r() * 5;
-      for (let n = 0; n < 4; n++) {
+      const z = -5.5 - r() * 5, land = landAt(level, x, 1.6);
+      if (land !== null) for (let n = 0; n < 4; n++) {
         const h = 1 + r() * 2.8;
-        put(lists.big, x + (r() - 0.5) * 1.8, h / 2 - 0.3, z + (r() - 0.5), 0.7, 0.26 + r() * 0.3, h);
+        put(lists.big, x + (r() - 0.5) * 1.8, land + h / 2 - 0.3, z + (r() - 0.5), 0.7, 0.26 + r() * 0.3, h);
       }
     }
     if (!cave) for (let x = minX; x < maxX; x += (7 + r() * 8) / k) {
-      const s = 0.6 + r() * 1.3;
-      put(lists.rock, x, 5.5 + r() * 6, -6 - r() * 8, 1.5, s, s * (0.7 + r() * 0.4));
+      // boulders lie where they fell
+      const s = 0.6 + r() * 1.3, land = landAt(level, x, s);
+      if (land !== null) put(lists.rock, x, land + s * 0.35, -6 - r() * 8, 0.6, s, s * (0.7 + r() * 0.4));
     }
     for (const b of level.blocks) {
       if (b.style !== 'ground') continue;
@@ -670,7 +679,7 @@ export class AncientForest {
    * Abandoned City: a row of ruined house fronts behind the street, built from one storey
    * module (so the stone is never stretched), with great bronze gears between them.
    */
-  private buildCity(minX: number, maxX: number, density: number) {
+  private buildCity(level: LevelDef, minX: number, maxX: number, density: number) {
     const r = rng(47);
     const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
       const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -692,26 +701,28 @@ export class AncientForest {
     for (let x = minX; x < maxX; x += (6.2 + r() * 4.5) / Math.max(0.6, density)) {
       const z = -8 - r() * 4;
       const floors = 1 + Math.floor(r() * 3.2);
+      // over a chasm the houses go on down to its bottom
+      const land = landAt(level, x, 2.7), base = Math.max(land ?? 0, -1), cellar = land !== null && land > RAVINE ? 0 : -Math.ceil((base - RAVINE) / 3.2);
       const broken = r() < 0.4;
       q.identity();
-      for (let f = 0; f < floors; f++) {
-        put(lists.storey, x, f * 3.2 - 1.2, z);
-        put(lists.panes, x, f * 3.2 - 1.2, z);
+      for (let f = cellar; f < floors; f++) {
+        put(lists.storey, x, base + f * 3.2 - 1.2, z);
+        put(lists.panes, x, base + f * 3.2 - 1.2, z);
       }
-      if (!broken) put(lists.roof, x, floors * 3.2 - 1.2, z);
+      if (!broken) put(lists.roof, x, base + floors * 3.2 - 1.2, z);
       // ivy: small clumps hanging down the wall in strands
       for (let strand = 0; strand < 3; strand++) {
         const sx = x + (r() - 0.5) * 5;
         const len = 2 + Math.floor(r() * 4);
         for (let n = 0; n < len; n++) {
           q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3));
-          put(lists.ivy, sx + (r() - 0.5) * 0.5, floors * 3.2 - 1 - n * 0.55, z + 0.32, 0.62 - n * 0.07 + r() * 0.15);
+          put(lists.ivy, sx + (r() - 0.5) * 0.5, base + floors * 3.2 - 1 - n * 0.55, z + 0.32, 0.62 - n * 0.07 + r() * 0.15);
         }
       }
-      if (r() < 0.42) {
+      if (r() < 0.42 && (landAt(level, x + 4.2, 1) ?? RAVINE) > RAVINE) {
         const s = 2.2 + r() * 1.8;
         const g = new THREE.Mesh(gearGeometry(), this.M.gold);
-        g.position.set(x + 4.2, s * 0.55 - 0.4, z + 1.9);
+        g.position.set(x + 4.2, landAt(level, x + 4.2, 1)! + s * 0.55 - 0.4, z + 1.9);
         g.rotation.z = r() * 3;
         g.scale.setScalar(s);
         g.userData.dir = this.bigGears.length % 2 ? 1 : -1;
@@ -769,7 +780,7 @@ export class AncientForest {
   }
 
   /** Drowned Chronari colonnade behind the play lane (Sunken Ruins), instanced. */
-  private buildColonnade(minX: number, maxX: number, density: number) {
+  private buildColonnade(level: LevelDef, minX: number, maxX: number, density: number) {
     const r = rng(23);
     const shafts: THREE.Matrix4[] = [];
     const caps: THREE.Matrix4[] = [];
@@ -779,10 +790,12 @@ export class AncientForest {
       const broken = r() < 0.45;
       const h = broken ? 2.5 + r() * 4 : 9 + r() * 5;
       q.setFromEuler(new THREE.Euler(0, r() * 3, broken ? (r() - 0.5) * 0.25 : 0));
-      m.compose(new THREE.Vector3(x, h / 2 - 1.5, z), q, new THREE.Vector3(1, h, 1));
+      // columns stand on the ground, or on the lake bed
+      const land = landAt(level, x, 0.8) ?? RAVINE, foot = Math.max(land, RAVINE) - 1.5, head = Math.max(land, 0) + h - 1.5;
+      m.compose(new THREE.Vector3(x, (foot + head) / 2, z), q, new THREE.Vector3(1, head - foot, 1));
       shafts.push(m.clone());
       if (!broken) {
-        m.compose(new THREE.Vector3(x, h - 1.4, z), q, new THREE.Vector3(1, 1, 1));
+        m.compose(new THREE.Vector3(x, head + 0.1, z), q, new THREE.Vector3(1, 1, 1));
         caps.push(m.clone());
       }
     }

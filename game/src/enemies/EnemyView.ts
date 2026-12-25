@@ -68,7 +68,7 @@ export abstract class BaseEnemyView {
   protected sculptYaw = SCULPT_YAW;
   private yaw = SCULPT_YAW;
   private lastFacing = 1;
-  private at = { x: 0, y: 0 };
+  private at = { x: 0, y: 0, z: 0 };
   /** Bar shows once the enemy has noticed the player or taken damage. */
   private engaged = false;
 
@@ -119,7 +119,7 @@ export abstract class BaseEnemyView {
 
   private place(e: Enemy): void {
     const at = drawnAt(e, this.at);
-    this.root.position.set(at.x, at.y, 0);
+    this.root.position.set(at.x, at.y, at.z);
   }
 
   /** Open places: stand here, turned this way, with the bar towards the camera. Call after `update`. */

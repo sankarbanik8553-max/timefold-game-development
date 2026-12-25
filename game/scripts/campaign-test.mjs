@@ -78,7 +78,7 @@ async function press(key, ms = 120) {
 
 try {
   // --- A fresh profile: nothing to continue, Level 1 is the only unlocked level
-  await page.goto(`${BASE}?side&quality=${QUALITY}&noadapt`);
+  await page.goto(`${BASE}?quality=${QUALITY}&noadapt`);
   await waitState('menu');
   await sleep(500);
   check('Fresh save: Continue is disabled', await page.locator('[data-m="continue"]').isDisabled());
@@ -163,7 +163,7 @@ try {
   check('Checkpoint in Level 2 saved', (await prog()).checkpointLevel === 'proto-forest-gate' && (await tf('checkpoint()')) === 'cp-chasm', await tf('checkpoint()'));
 
   // --- Reload the plain URL: Continue resumes Level 2
-  await page.goto(`${BASE}?side&quality=${QUALITY}&noadapt`);
+  await page.goto(`${BASE}?quality=${QUALITY}&noadapt`);
   await waitState('menu');
   await sleep(500);
   check('Continue is enabled after progress', !(await page.locator('[data-m="continue"]').isDisabled()));
@@ -226,7 +226,7 @@ try {
   // --- Visual check of Levels 3 and 4 (screenshots only with --shots)
   if (SHOTS) {
     for (const [n, x, y, name] of [[3, 37, 1, 'm4-06-thornwood-aerin'], [4, 66, 1, 'm4-07-heartwood-chamber'], [4, 81.2, 1, 'm4-08-fracture-rift'], [1, 28.8, 1, 'm4-09-rockfall'], [5, 2, 1, 'm5-01-drowned-causeway'], [5, 56, 1, 'm5-03-temporal-chamber'], [6, 66, 1, 'm5-04-vault-lift']]) {
-      await page.goto(`${BASE}?side&level=${n}&quality=${QUALITY}&noadapt`);
+      await page.goto(`${BASE}?level=${n}&quality=${QUALITY}&noadapt`);
       await waitState('menu');
       await tf("start('play')");
       await sleep(400);

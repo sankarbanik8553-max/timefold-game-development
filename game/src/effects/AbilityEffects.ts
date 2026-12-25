@@ -24,6 +24,8 @@ export class AbilityEffects {
   private field: THREE.Mesh;
   private ring: THREE.Mesh;
   private bursts: Burst[] = [];
+  /** Where across the road the next burst is. */
+  z = 0;
 
   constructor(scene: THREE.Scene, radius: number) {
     this.fieldMat = new THREE.MeshBasicMaterial({
@@ -80,8 +82,8 @@ export class AbilityEffects {
     for (let k = 0; k < count; k++) {
       const a = (k / count) * Math.PI * 2 + Math.random() * 0.4;
       const sp = speed * (0.5 + Math.random() * 0.7);
-      p.set([x, y, 0.3], k * 3);
-      v.set([Math.cos(a) * sp, Math.abs(Math.sin(a)) * sp + 1, (Math.random() - 0.5) * 1.5], k * 3);
+      p.set([x, y, this.z], k * 3);
+      v.set([Math.cos(a) * sp, Math.abs(Math.sin(a)) * sp + 1, (Math.random() - 0.5) * sp * 1.6], k * 3);
     }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
     const mat = burstMaterial(color, size);

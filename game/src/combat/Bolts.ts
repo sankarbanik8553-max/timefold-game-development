@@ -1,7 +1,7 @@
 import type { Box2, Enemy } from '../enemies/EnemyAI';
 
 /** One flying bolt. `ttl` counts down; `floor` is the ground line it fizzles on. */
-export interface Bolt { id: number; x: number; y: number; vx: number; vy: number; ttl: number; radius: number; damage: number; floor: number; encounter: string }
+export interface Bolt { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; ttl: number; radius: number; damage: number; floor: number; encounter: string }
 
 const MAX_BOLTS = 4;
 
@@ -21,9 +21,10 @@ export class Bolts {
     const y = e.y + e.hover + e.cfg.height * 0.4;
     const dx = e.aim.x - x;
     const dy = e.aim.y - y;
-    const d = Math.hypot(dx, dy) || 1;
+    const dz = e.aimZ - e.z;
+    const d = Math.hypot(dx, dy, dz) || 1;
     const b: Bolt = {
-      id: this.next++, x, y, vx: (dx / d) * cfg.speed, vy: (dy / d) * cfg.speed,
+      id: this.next++, x, y, z: e.z, vx: (dx / d) * cfg.speed, vy: (dy / d) * cfg.speed, vz: (dz / d) * cfg.speed,
       ttl: cfg.life, radius: cfg.radius, damage: e.cfg.attack.damage, floor: e.y, encounter: e.encounter,
     };
     this.live.push(b);
@@ -37,6 +38,7 @@ export class Bolts {
       const t = dt * scaleAt(b.x, b.y);
       b.x += b.vx * t;
       b.y += b.vy * t;
+      b.z += b.vz * t;
       b.ttl -= t;
       if (b.ttl <= 0 || b.y - b.radius <= b.floor) {
         this.remove(b);
@@ -47,8 +49,8 @@ export class Bolts {
   }
 
   /** The first bolt touching `box`. */
-  touching(box: Box2): Bolt | undefined {
-    return this.live.find((b) => b.x + b.radius > box.x0 && b.x - b.radius < box.x1 && b.y + b.radius > box.y0 && b.y - b.radius < box.y1);
+  touching(box: Box2, z = 0): Bolt | undefined {
+    return this.live.find((b) => Math.abs(b.z - z) < b.radius + 0.45 && b.x + b.radius > box.x0 && b.x - b.radius < box.x1 && b.y + b.radius > box.y0 && b.y - b.radius < box.y1);
   }
 
   remove(b: Bolt): void {

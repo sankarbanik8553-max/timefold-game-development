@@ -8,7 +8,8 @@ import type { PhysicsWorld, Rect } from '../physics/PhysicsWorld';
 import { playerRect, rectsOverlap } from '../physics/PhysicsWorld';
 import { TemporalObject } from '../time/TemporalObject';
 import { existsIn, type Era, type ShiftCheck } from '../time/TimeState';
-import { buildBlock, buildDecor } from '../environments/props';
+import { buildBlock, buildDecor, buildPier } from '../environments/props';
+import { landAt, pierUnder, RAVINE } from '../environments/footing';
 import type { Materials } from '../environments/materials';
 import { Mechanisms } from './Mechanisms';
 
@@ -61,6 +62,8 @@ export class LevelRuntime {
       const solid = b.solid !== false;
       const collider = solid ? physics.addStaticBox({ x: b.x, y: b.y, w: b.w, h: b.h, d: b.d ?? 4 }) : null;
       const mesh = buildBlock(b, M, 1000 + i);
+      const foot = pierUnder(b, def.blocks);
+      if (foot !== null) mesh.add(buildPier(b.w, b.h / 2, b.y - foot, M, b.presence === 'past'));
       if (b.presence && b.presence !== 'both') {
         const to = new TemporalObject(
           b.presence,
@@ -79,7 +82,10 @@ export class LevelRuntime {
     });
 
     def.decor.forEach((d, i) => {
-      const g = buildDecor(d, M, 2000 + i);
+      // rocks obey gravity: they lie on the ground behind the road
+      const lies = d.kind === 'floatingRock' ? landAt(def, d.x, 1.2) : undefined;
+      if (lies === null || lies === RAVINE) return;
+      const g = buildDecor(lies === undefined ? d : { ...d, y: lies + 0.55 * (d.scale ?? 1) }, M, 2000 + i);
       if (d.presence && d.presence !== 'both') {
         // decor has no collider and no echo (echoes are reserved for gameplay-relevant objects)
         const to = new TemporalObject(d.presence, null, null, g, null);

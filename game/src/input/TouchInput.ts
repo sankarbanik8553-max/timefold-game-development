@@ -186,7 +186,6 @@ export class TouchInput implements InputSource {
     this.freshTaps.clear();
   }
   isDown(action: Action): boolean {
-    if (action === 'jump' && this.vec.y > 0.75) return false; // up on stick is not jump
     return (this.buttons.get(action) ?? 0) > 0 || this.activeTaps.has(action);
   }
   dispose(): void {

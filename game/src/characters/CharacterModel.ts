@@ -387,8 +387,9 @@ export class CharacterModel {
     }
   }
 
-  /** Free movement (open places): turn exactly this way (radians) instead of left or right with a glance at the camera. */
-  freeYaw: number | null = null;
+  /** Speed across the road (towards the camera is more than 0). */
+  across = 0;
+  private aside = 0;
 
   setFacing(dir: number): void {
     if (dir !== 0) this.facing = Math.sign(dir);
@@ -478,9 +479,14 @@ export class CharacterModel {
     const goal = this.sculpt && this.body.visible === false ? 0.55 - 0.27 * Math.min(1, s.speed / 5) : 0.55;
     this.quarter += (goal - this.quarter) * Math.min(1, dt * 8);
     this.root.rotation.y = lerpAngle(-this.quarter, -Math.PI + this.quarter, (1 - this.facingCurrent) / 2);
-    if (this.freeYaw !== null) this.root.rotation.y = this.freeYaw;
+    // stepping to the path behind or in front he turns that way
+    const aside = -Math.sign(this.facing) * Math.sign(this.across) * Math.min(1.15, Math.abs(this.across) * 0.16);
+    this.aside += (aside - this.aside) * Math.min(1, dt * 14);
+    this.root.rotation.y += this.aside;
     if (this.sculpt && this.body.visible === false) {
-      this.sculpt.update(dt, s.speed, s.grounded);
+      const y0 = this.root.rotation.y;
+      this.sculpt.update(dt, s.speed, s.grounded, s.vy);
+      this.sculpt.poseJump(FORWARD.set(Math.cos(y0), 0, -Math.sin(y0)));
       if (this.swingT < this.swingTime) {
         this.swingT += dt;
         const y = this.root.rotation.y;

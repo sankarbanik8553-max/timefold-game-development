@@ -103,7 +103,7 @@ export interface DebugHandle {
   scene: () => THREE.Scene;
   camera: () => THREE.Camera;
   state: () => GameState | 'loading';
-  player: () => { x: number; y: number; grounded: boolean };
+  player: () => { x: number; y: number; z: number; lane: number; grounded: boolean };
   move: () => Record<string, number | boolean>;
   era: () => Era;
   checkpoint: () => string;
@@ -340,6 +340,7 @@ export class Game {
     CharacterModel.setStyle(s.characterStyle);
     this.player = new Player(this.physics, this.scene, this.levelDef.spawn, {
       onJump: () => this.audio.play('jump'),
+      onLane: () => this.audio.play('switch'),
       onLand: (impact) => {
         this.audio.play('land');
         if (impact > 16) this.cam.addShake(0.12);
@@ -751,7 +752,7 @@ export class Game {
         attackHeld: inp.held('attack'),
         skillPressed: inp.pressed('skill'),
         guardPressed: inp.pressed('guard'),
-        player: { x: p.x, y: p.y, facing: this.player.facing, character: this.roster.active, era: this.time.era },
+        player: { x: p.x, y: p.y, z: p.z, facing: this.player.facing, character: this.roster.active, era: this.time.era },
         field: this.field.active ? { active: true, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius } : null,
         echoSight: this.echo.active,
       });
@@ -1303,10 +1304,12 @@ export class Game {
   private handleCombat(events: CombatEvent[]): boolean {
     const calm = this.save.data.settings.reduceMotion;
     for (const e of events) {
+      this.atSide('enemy' in e && typeof e.enemy === 'object' ? e.enemy.z : this.player.position.z);
       switch (e.type) {
         case 'swing':
           this.audio.play('swing');
-          this.combatFx.swing(e.x, e.y, e.facing, e.weapon.basic.range, e.weapon.color);
+          this.combatFx.heading = e.facing > 0 ? 0 : Math.PI;
+          this.combatFx.swing(e.x, e.y, e.weapon.basic.range, e.weapon.color);
           this.player.model.swing();
           break;
         case 'skill': {
@@ -1533,6 +1536,11 @@ export class Game {
     return false;
   }
 
+  /** Effects appear on the path their cause is on. */
+  private atSide(z: number): void {
+    this.abilityFx.z = this.combatFx.z = this.skillFx.z = z;
+  }
+
   /** Per rendered frame: enemy views, combat light, HUD, mercy flicker. */
   private renderCombat(dt: number): void {
     if (!this.combat.enabled) return;
@@ -1737,7 +1745,7 @@ export class Game {
       scene: () => this.scene,
       camera: () => this.cam.camera,
       state: () => (this.ready ? this.state : 'loading'),
-      player: () => ({ x: this.player.position.x, y: this.player.position.y, grounded: this.player.move.grounded }),
+      player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, lane: this.player.lane, grounded: this.player.move.grounded }),
       move: () => ({ ...this.player.move, jumpHeld: this.input.held('jump') }),
       era: () => this.time.era,
       checkpoint: () => this.checkpoint.id,

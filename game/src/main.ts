@@ -13,16 +13,6 @@ import type { LevelDef } from './levels/LevelData';
 
 softenGlow();
 
-/** ?level=fold opens the movement and dimension test room (docs/PROTOTYPE_MOVEMENT.md): its own code, its own save. */
-const TEST_ROOM = new URLSearchParams(location.search).get('level') === 'fold';
-/** ?level=open opens the open test place (docs/OPEN_PLACE_DESIGN.md): free movement, its own code, its own save. */
-const OPEN_PLACE = new URLSearchParams(location.search).get('level') === 'open';
-/**
- * Levels rebuilt as open land (docs/OPEN_CHAPTER_1.md). `&side` is for the browser tests of the side-view engine that
- * Levels 5–13 still run on: nothing in the game links to it, and it goes when the last level is rebuilt.
- */
-const REBUILT = !new URLSearchParams(location.search).has('side') && ((l) => ['1', '2', '3', '4'].includes(l) || !(['trials', 'fold', 'open'].includes(l) || campaignLevel(Number(l))))(new URLSearchParams(location.search).get('level') ?? '1');
-
 /**
  * ?level=trials loads the character preview; ?level=1..6 a built campaign
  * level; anything else (or a level that is not built) loads Level 1, whose
@@ -73,11 +63,7 @@ async function boot(): Promise<void> {
     showFatal(new Error('WebGL is not available on this device or browser'));
     return;
   }
-  const room = TEST_ROOM ? await import('./prototype/ProtoGame') : null;
-  const open = OPEN_PLACE || REBUILT ? await import('./open/OpenGame') : null;
-  const n = new URLSearchParams(location.search).get('level');
-  const story = !REBUILT ? null : n === '2' ? (await import('./open/levels/forestGate')).FOREST_GATE_STORY : n === '3' ? (await import('./open/levels/thornwood')).THORNWOOD_STORY : n === '4' ? (await import('./open/levels/heartwood')).HEARTWOOD_STORY : (await import('./open/levels/wakingGrove')).WAKING_GROVE_STORY;
-  const levelDef = story ? story.level : room ? (await import('./prototype/ProtoView')).ROOM_LEVEL : open ? (await import('./open/OpenView')).OPEN_LEVEL : pickLevel();
+  const levelDef = pickLevel();
   const progress = new LoadProgress();
   const base = import.meta.env.BASE_URL;
   const style = sessionCharacterStyle();
@@ -114,7 +100,7 @@ async function boot(): Promise<void> {
     });
   });
 
-  const game = room ? new room.ProtoGame(document.getElementById('game')!) : open ? new open.OpenGame(document.getElementById('game')!, story) : new Game(document.getElementById('game')!, levelDef);
+  const game = new Game(document.getElementById('game')!, levelDef);
   let current: InitStep | null = null;
   await game.init((step, label) => {
     if (current) progress.complete(`step:${current}`);

@@ -5,16 +5,19 @@ import type { CharacterId } from '../config/characters';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { InputManager } from '../input/InputState';
 import { createMoveState, resolveContacts, stepMovement, type MoveState } from './movement';
+import { LANES, ROAD, laneOf } from '../config/road';
 
 export interface PlayerEvents {
   onJump?: () => void;
+  /** He steps to another path. */
+  onLane?: () => void;
   onLand?: (impact: number) => void;
 }
 
 /**
  * The controllable character. Movement is computed by the pure movement
  * module, then resolved against level geometry by Rapier's kinematic
- * character controller. Gameplay is locked to the z = 0 plane.
+ * character controller. He walks along one of three paths.
  */
 /** |normal.y| below this (surface steeper than ~70°) counts as a wall. */
 const WALL_NORMAL_MAX_Y = 0.35;
@@ -25,6 +28,14 @@ export class Player {
   readonly position = new THREE.Vector3();
   readonly move: MoveState = createMoveState();
   facing = 1;
+  /** Which of the three paths: 0 back, 1 middle, 2 front. */
+  lane: number = 1;
+  /** The stick must come back to the middle before the next step to a path. */
+  private laneReady = true;
+  private laneWait = 0;
+  private vz = 0;
+  /** Steps in a row in which he could not get to that path. */
+  private held = 0;
   private body: RAPIER.RigidBody;
   private collider: RAPIER.Collider;
   private renderPos = new THREE.Vector3();
@@ -34,7 +45,7 @@ export class Player {
 
   private armed = false;
   /** Enemies in the way: they stop the player's stride but never push. */
-  bodies: readonly { x0: number; x1: number; y0: number; y1: number }[] = [];
+  bodies: readonly { x0: number; x1: number; y0: number; y1: number; z?: number }[] = [];
 
   private models = new Map<CharacterId, CharacterModel>();
 
@@ -86,6 +97,8 @@ export class Player {
     this.position.set(x, y, 0);
     this.prevPos.copy(this.position);
     Object.assign(this.move, createMoveState());
+    this.lane = 1;
+    this.vz = 0;
   }
 
   /**
@@ -100,13 +113,22 @@ export class Player {
       jumpPressed: !this.frozen && input.pressed('jump'),
       jumpHeld: !this.frozen && input.held('jump'),
     }, dt);
-    if (jumped) this.events.onJump?.();
+    if (jumped) {
+      // what he stood on was moving: he takes its speed with him
+      this.move.vx += carry.dx / dt;
+      if (carry.dy > 0) this.move.vy += carry.dy / dt;
+      this.events.onJump?.();
+    }
     if (Math.abs(x) > 0.1) this.facing = Math.sign(x);
 
-    const desired = { x: this.stopAtBodies(this.move.vx * dt), y: this.move.vy * dt, z: -this.position.z };
+    this.stepLane(dt, this.frozen ? 0 : input.moveY, Math.abs(x));
+    const desired = { x: this.stopAtBodies(this.move.vx * dt), y: this.move.vy * dt, z: this.vz * dt };
     const ctrl = this.physics.controller;
     ctrl.computeColliderMovement(this.collider, desired);
     const moved = ctrl.computedMovement();
+    // his boots grip: standing still he does not creep off a corner
+    if (this.move.grounded && Math.abs(desired.x) < 1e-5) moved.x = 0;
+    if (Math.abs(desired.z) < 1e-5) moved.z = 0;
     // Rapier can report "grounded" while rising past a ledge edge (the edge's
     // normal is within the climbable-slope angle). Ignore ground while moving
     // up, otherwise jumps against short obstacles are cancelled instantly.
@@ -126,8 +148,12 @@ export class Player {
     const t = this.body.translation();
     const nx = t.x + moved.x + carry.dx;
     const ny = t.y + moved.y + carry.dy;
-    this.body.setNextKinematicTranslation({ x: nx, y: ny, z: 0 });
-    this.position.set(nx, ny, 0);
+    const nz = t.z + moved.z;
+    // something solid stands on that path: back to the one he came from
+    this.held = Math.abs(desired.z) > 0.01 && Math.abs(moved.z) < Math.abs(desired.z) * 0.3 ? this.held + 1 : 0;
+    if (this.held > 5) { this.lane = laneOf(nz) === this.lane ? 1 : laneOf(nz); this.held = 0; }
+    this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
+    this.position.set(nx, ny, nz);
 
     if (!grounded) this.airTime += dt;
     if (grounded && !wasGrounded && this.airTime > 0.12) this.events.onLand?.(-impactVy);
@@ -138,7 +164,7 @@ export class Player {
   private stopAtBodies(dx: number): number {
     const { x, y } = this.position;
     for (const b of this.bodies) {
-      if (dx === 0 || y - 0.8 > b.y1 - 0.12 || y + 0.8 < b.y0) continue;
+      if (dx === 0 || y - 0.8 > b.y1 - 0.12 || y + 0.8 < b.y0 || Math.abs((b.z ?? 0) - this.position.z) > ROAD.same) continue;
       const ahead = (b.x0 + b.x1) / 2 - x;
       if (ahead * dx <= 0) continue;
       const room = Math.max(0, Math.abs(ahead) - (b.x1 - b.x0) * 0.4 - 0.32);
@@ -147,6 +173,34 @@ export class Player {
       this.move.vx = 0;
     }
     return dx;
+  }
+
+  /** Up on the stick is the path behind, down the one in front. Only feet on the ground can step there. */
+  private stepLane(dt: number, up: number, along: number): void {
+    const push = Math.abs(up);
+    this.laneWait = Math.max(0, this.laneWait - dt);
+    if (push < 0.35) { this.laneReady = true; this.laneWait = 0; }
+    // held on, he goes on to the next path after a moment
+    if (push >= 0.6 && push > along * 0.9 && (this.laneReady || this.laneWait === 0) && this.move.coyote > 0) {
+      const to = Math.max(0, Math.min(2, this.lane - Math.sign(up)));
+      if (to !== this.lane && !this.taken(to)) { this.lane = to; this.events.onLane?.(); }
+      this.laneReady = false;
+      this.laneWait = 0.45;
+    }
+    const d = LANES[this.lane] - this.position.z;
+    // a quick sidestep that slows down as he arrives
+    this.vz = Math.abs(d) < 0.004 ? d / dt : Math.sign(d) * Math.min(9, 1.2 + Math.abs(d) * 13, Math.abs(d) / dt);
+  }
+
+  /** Does an enemy stand on that path right beside him? */
+  private taken(lane: number): boolean {
+    const { x, y } = this.position;
+    return this.bodies.some((b) => Math.abs((b.z ?? 0) - LANES[lane]) < ROAD.same && b.x0 < x + 0.25 && b.x1 > x - 0.25 && y - 0.8 < b.y1 - 0.12 && y + 0.8 > b.y0);
+  }
+
+  /** Turn to where a strike goes. */
+  face(dx: number): void {
+    if (Math.abs(dx) > 0.05) this.facing = Math.sign(dx);
   }
 
   /** True if the last controller move hit a near-vertical surface facing direction `dx`. */
@@ -164,7 +218,8 @@ export class Player {
     this.renderPos.lerpVectors(this.prevPos, this.position, alpha);
     this.model.root.position.copy(this.renderPos);
     this.model.setFacing(this.facing);
-    this.model.animate(dt, { speed: Math.abs(this.move.vx), grounded: this.move.grounded, vy: this.move.vy });
+    this.model.across = this.move.grounded ? this.vz : 0;
+    this.model.animate(dt, { speed: Math.hypot(this.move.vx, this.move.grounded ? this.vz : 0), grounded: this.move.grounded, vy: this.move.vy });
   }
 
   get renderPosition(): THREE.Vector3 {

@@ -7,6 +7,9 @@ import type { Materials } from '../environments/materials';
 import type { Era } from '../time/TimeState';
 import { drawnAt } from '../utils/drawn';
 import type { MoverDef, UnstableDef } from './LevelData';
+import { ROAD } from '../config/road';
+
+const S = ROAD.slab;
 
 /** Kael's identity colour (spec §7: purple, Chronari-inspired). */
 export const KAEL_COLOR = 0xb07bff;
@@ -217,7 +220,7 @@ export class Platforms {
     group.position.set(u.x, u.y, 0);
     const stone = (this.M.ruinPast as THREE.MeshStandardMaterial).clone();
     stone.transparent = true;
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(u.w, u.h, 1.8), stone);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(u.w, u.h, S), stone);
     slab.castShadow = slab.receiveShadow = true;
     const cracks = new THREE.MeshStandardMaterial({
       color: 0x1a1230, emissive: KAEL_COLOR, emissiveIntensity: 0.6, transparent: true, roughness: 0.4,
@@ -225,12 +228,12 @@ export class Platforms {
     // jagged anomaly fissures across the front face
     for (let k = 0; k < 3; k++) {
       const c = new THREE.Mesh(new THREE.BoxGeometry(u.w * (0.25 + 0.15 * k), 0.05, 0.02), cracks);
-      c.position.set((k - 1) * u.w * 0.22, (k % 2 ? 0.06 : -0.05), 0.91);
+      c.position.set((k - 1) * u.w * 0.22, (k % 2 ? 0.06 : -0.05), S / 2 + 0.01);
       c.rotation.z = (k - 1) * 0.5 + 0.2;
       group.add(c);
     }
     const ghost = new THREE.LineBasicMaterial({ color: KAEL_COLOR, transparent: true, opacity: 0.2, depthWrite: false });
-    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(u.w, u.h, 1.8)), ghost);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(u.w, u.h, S)), ghost);
     group.add(slab, outline);
     this.root.add(group);
     this.unstables.push({
@@ -242,15 +245,15 @@ export class Platforms {
   private buildMover(m: MoverDef): void {
     const { body } = this.physics.addMovingBox({ x: m.x, y: m.y, w: m.w, h: m.h, d: 4 });
     const group = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(m.w, m.h, 1.8), this.M.ruinPast);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(m.w, m.h, S), this.M.ruinPast);
     slab.castShadow = slab.receiveShadow = true;
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(m.w + 0.12, 0.08, 1.9), this.M.gold);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(m.w + 0.12, 0.08, S + 0.1), this.M.gold);
     trim.position.y = m.h / 2 - 0.02;
     const rune = new THREE.MeshStandardMaterial({ color: 0x10202a, emissive: 0x5fe8ff, emissiveIntensity: 1, roughness: 0.3 });
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), rune);
     gem.position.set(0, -m.h / 2 - 0.12, 0.4);
     const band = new THREE.Mesh(new THREE.BoxGeometry(m.w * 0.7, 0.06, 0.02), rune);
-    band.position.set(0, 0, 0.91);
+    band.position.set(0, 0, S / 2 + 0.01);
     group.add(slab, trim, gem, band);
     this.root.add(group);
     // a faint rail shows the platform's whole path (readable timing, no guessing)
@@ -260,7 +263,7 @@ export class Platforms {
         new THREE.BoxGeometry(0.05, len, 0.05),
         new THREE.MeshBasicMaterial({ color: 0x5fe8ff, transparent: true, opacity: 0.25, depthWrite: false }),
       );
-      rail.position.set(m.x + m.dx / 2, m.y + m.dy / 2, -1.0);
+      rail.position.set(m.x + m.dx / 2, m.y + m.dy / 2, -S / 2 - 0.15);
       rail.rotation.z = Math.atan2(m.dy, m.dx) - Math.PI / 2;
       this.root.add(rail);
     }

@@ -65,6 +65,8 @@ describe('Level 4 · The Heartwood (chapter finale)', () => {
     place(a, 14.4);
     expect(types(a.interact())).toEqual(['grown']);
     a.step(5);
+    expect(a.jumpRun(1, () => a.player.move.grounded && a.pos.y > 1.8, 16.9)).toBe(true);
+    expect(a.jumpRun(1, () => a.player.move.grounded && a.pos.y > 3.2, 18.7)).toBe(true);
     expect(a.run(1, (p) => p.x > 23 && p.y > 4.5, 4, true)).toBe(true);
     expect(a.time.era).toBe('present');
   });
