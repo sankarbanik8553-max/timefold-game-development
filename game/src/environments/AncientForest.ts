@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { EnvBlend } from './EnvBlend';
 import { buildSnowland, dressForSnow } from './snowland';
-import { buildRealForest, shadowOnly } from './realForest';
-import { forestGround, mossy } from './forestFloor';
+import { buildRealForest, shadowOnly, tuft } from './realForest';
+import { forestGround, mossy, quartz, rockSpire } from './forestFloor';
 import { landAt, RAVINE } from './footing';
 import { Backdrop } from './Backdrop';
 import type { GraphicsPreset } from '../config/graphics';
@@ -143,6 +143,7 @@ export class AncientForest {
         this.M.grass.color.setRGB(0.27, 0.315, 0.105); // the photographed lawn's own colour
         for (const m of [this.M.bark, this.M.ruin, this.M.rock]) mossy(m, 0.4);
       }
+      if (this.kit.fine && !this.snowy) this.M.grass.userData.lie = this.theme.scenery === 'trees' ? 'wood' : this.stony ? 'rock' : 'paved';
       this.kit.tintRocks(this.theme.rocks);
       // things that glow keep their shape and colour instead of burning out to a white blot
       this.M.mushroomGlow.color.setHex(0xb9c9b0);
@@ -153,7 +154,7 @@ export class AncientForest {
 
     if (this.snowy) dressForSnow(this.M);
 
-    this.fog = new THREE.Fog(this.looks.present.fog.clone(), ...(this.kit?.fine && this.theme.scenery === 'trees' ? [13.5, 52] as const : [18, 75] as const));
+    this.fog = new THREE.Fog(this.looks.present.fog.clone(), ...(this.kit?.fine && !this.snowy ? (this.theme.scenery === 'trees' ? [13.5, 52] as const : [14, 60] as const) : [18, 75] as const));
     scene.fog = this.fog;
     scene.background = this.looks.present.fog.clone();
 
@@ -222,6 +223,11 @@ export class AncientForest {
     }
     // Deep ravine floor so chasms read as real depth (fades into fog) instead of open sky.
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(level.bounds.maxX - level.bounds.minX + 160, 120), this.M.rockDark);
+    if (this.kit) {
+      // the photograph at its real size, all the way down there
+      const uv = floor.geometry.getAttribute('uv') as THREE.BufferAttribute, p = floor.geometry.parameters;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * p.width / 5, uv.getY(i) * p.height / 5);
+    }
     if (this.theme.water) this.buildWater(level);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((level.bounds.minX + level.bounds.maxX) / 2, -11, -30);
@@ -351,12 +357,13 @@ export class AncientForest {
           const lane = Math.abs(z) < 0.8 ? 0.42 : z >= 0.8 ? 0.72 : 0.85 + Math.min(0.7, -z * 0.08);
           const s = (0.75 + r() * 0.55) * (lush < 0.5 ? 0.7 : 1);
           q.setFromEuler(e.set(0, (r() - 0.5) * 1.4, 0));
+          if (kit.fine && Math.abs(z) < 2.9 && r() < 0.7) continue; // the road stays clear
           tufts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(s, s * lane, s)));
         }
       }
       const mat = foliageMaterial({ map: turf, color: new THREE.Color(1, 1, 1), normals: kit.cardNormals.get('grass-cards'), tiles: kit.fine ? [1, 4] : [1, 2], time: this.grassTime, sway: 0.05, light: 'turf', rootShade: 0.22 });
       this.turfMats.push(mat);
-      const grass = instanced(kit.fine ? crossed(1.4, 0.36) : crossed(1.05, 0.52), mat, tufts, () => tint.setHSL(0.17, 0.12, 0.6 + r() * 0.4));
+      const grass = instanced(kit.fine ? tuft() : crossed(1.05, 0.52), mat, tufts, () => tint.setHSL(0.17, 0.12, 0.6 + r() * 0.4));
       grass.receiveShadow = true;
       this.group.add(grass);
       this.noAO.push(grass);
@@ -396,19 +403,19 @@ export class AncientForest {
 
     const leaves = kit.cards.get('leaves');
     if (leaves && !this.stony) {
-      // bushes between the road and the scenery behind it
-      const bushes: THREE.Matrix4[] = [];
+      // bushes between the road and the scenery behind it; whole photographed plants where the fine set has them
+      const bushes: THREE.Matrix4[] = [], brush = kit.cards.get('brush');
       for (const b of grounds) {
         const top = b.y + b.h / 2;
         for (let x = b.x - b.w / 2 + 1; x < b.x + b.w / 2 - 1; x += (lush >= 1 ? 2.3 : 5) * (0.5 + r()) / k) {
-          const z = -4.2 - r() * 9, s = 1.3 + r() * 1.6;
+          const z = -4.2 - r() * 9, s = (1.3 + r() * 1.6) * (brush ? 0.72 : 1);
           for (let c = 0; c < 2; c++) {
             q.setFromEuler(e.set(-0.1, (r() - 0.5) * 1.3, (r() - 0.5) * 0.5));
-            bushes.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (r() - 0.5) * s * 0.7, top + s * 0.36, z + c * 0.35), q, new THREE.Vector3(c ? s : -s, s * 0.9, s)));
+            bushes.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (r() - 0.5) * s * 0.7, top + s * (brush ? 0.46 : 0.36), z + c * 0.35), q, new THREE.Vector3(c ? s : -s, s * 0.9, s)));
           }
         }
       }
-      const mat = foliageMaterial({ map: leaves, normals: kit.cardNormals.get('leaves'), color: new THREE.Color(1, 1, 1), tiles: [2, 2], time: this.grassTime, sway: 0.05, light: 'round', rootShade: 0.4 });
+      const mat = foliageMaterial({ map: brush ?? leaves, normals: kit.cardNormals.get(brush ? 'brush' : 'leaves'), color: new THREE.Color(1, 1, 1), tiles: [2, 2], time: this.grassTime, sway: 0.05, light: 'round', rootShade: 0.4 });
       this.leafMats.push(mat);
       const im = instanced(card(1, 1, true), mat, bushes, () => tint.setHSL(0.15, 0.1, 0.55 + r() * 0.4));
       this.group.add(im);
@@ -685,7 +692,8 @@ export class AncientForest {
         put(lists.small, x, b.y + b.h / 2 + h / 2 - 0.05, r() > 0.45 ? 2.9 + r() * 1.1 : -2.6 - r() * 1.4, 0.8, 0.08 + r() * 0.09, h);
       }
     }
-    const crystal = new THREE.CylinderGeometry(0.04, 1, 1, 6);
+    // grown like quartz: a six-sided column, a little uneven, with a cut point
+    const crystal = mergeGeometries([new THREE.CylinderGeometry(0.62, 0.8, 0.74, 6, 1, true).translate(0, -0.13, 0), new THREE.CylinderGeometry(0.06, 0.62, 0.26, 6, 1).translate(0.02, 0.37, 0)])!;
     const add = (list: THREE.Matrix4[], geo: THREE.BufferGeometry, mat: THREE.Material) => {
       const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
       im.count = list.length;
@@ -700,6 +708,7 @@ export class AncientForest {
       mat.map = mat.normalMap = mat.roughnessMap = null;
       mat.flatShading = true;
       mat.roughness = 0.2;
+      if (this.kit?.fine) quartz(mat);
     }
     if (snow) {
       // jagged crags; snow lies on their upper part, a little outside the rock
@@ -720,8 +729,8 @@ export class AncientForest {
       add(lists.spire, crag(0, 1, 1), this.M.rock);
       add(lists.spire, crag(0.58, 1.01, 1.14), this.M.grass);
       add(lists.drift, new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2), this.M.grass);
-    } else add(lists.spire, new THREE.CylinderGeometry(0.16, 1, 1, 7, 3), this.M.rock);
-    if (cave) add(lists.teeth, new THREE.CylinderGeometry(0.05, 1, 1, 7, 3), this.M.rockDark);
+    } else add(lists.spire, this.kit ? rockSpire(5) : new THREE.CylinderGeometry(0.16, 1, 1, 7, 3), this.M.rock);
+    if (cave) add(lists.teeth, this.kit ? rockSpire(19) : new THREE.CylinderGeometry(0.05, 1, 1, 7, 3), this.M.rockDark);
     add(lists.big, crystal, this.canopyMat);
     add(lists.small, crystal, this.canopyLightMat);
     const boulder = this.kit?.model('rock2');
@@ -986,7 +995,7 @@ export class AncientForest {
     for (const m of this.turfMats) m.color.copy(warm);
     if (this.particleMat) this.particleMat.color.copy(a.particle).lerp(b.particle, t);
     this.fernMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
-    const inner = this.snowy ? 0.12 : this.stony ? 0.45 - 0.25 * t : 0.06; // crystals glow, leaves barely do
+    const inner = this.snowy ? 0.12 : this.stony ? 0.2 - 0.1 * t : 0.06; // crystals glow, leaves barely do
     this.canopyMat.emissive.copy(this.canopyMat.color).multiplyScalar(inner);
     this.canopyLightMat.emissive.copy(this.canopyLightMat.color).multiplyScalar(inner);
     if (this.grassMat) this.grassMat.color.copy(a.foliageLight).lerp(b.foliageLight, t).multiplyScalar(1.1);

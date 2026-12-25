@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { crag, earthBank, forestBed } from './forestFloor';
+import { crag, earthBank, forestBed, type Lie } from './forestFloor';
 import type { BlockDef, DecorDef } from '../levels/LevelData';
 import type { Materials } from './materials';
 import { LANES, ROAD } from '../config/road';
@@ -54,7 +54,7 @@ const anyRock = (r: () => number): ScanModel => ROCKS[Math.floor(r() * ROCKS.len
 let bough: { mat: LeafMaterial; tex: THREE.Texture } | null = null;
 const still = { value: 0 };
 /** A crown of photographed leaves around (0, 0, 0): `n` cards, instanced. */
-export function leafCrown(n: number, radius: number, size: number, r: () => number, color = new THREE.Color(0xffffff)): THREE.InstancedMesh | null {
+export function leafCrown(n: number, radius: number, size: number, r: () => number, color = new THREE.Color(0xffffff), spread?: (i: number) => THREE.Vector3): THREE.InstancedMesh | null {
   const tex = scenery()?.cards.get('leaves');
   if (!tex) return null;
   if (bough?.tex !== tex) bough = { tex, mat: foliageMaterial({ map: tex, normals: scenery()?.cardNormals.get('leaves'), color: color.clone(), tiles: [2, 2], time: still, sway: 0.05, light: 'round' }) };
@@ -63,7 +63,7 @@ export function leafCrown(n: number, radius: number, size: number, r: () => numb
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * radius, s = size * (0.75 + r() * 0.5);
     q.setFromEuler(e.set((r() - 0.5) * 0.7, (r() - 0.5) * 1.1, (r() - 0.5) * 0.9));
-    m.compose(new THREE.Vector3(Math.cos(a) * d * 1.3, Math.sin(a) * d * 0.7, (r() - 0.5) * radius), q, new THREE.Vector3(r() < 0.5 ? -s : s, s, s));
+    m.compose(spread ? spread(i) : new THREE.Vector3(Math.cos(a) * d * 1.3, Math.sin(a) * d * 0.7, (r() - 0.5) * radius), q, new THREE.Vector3(r() < 0.5 ? -s : s, s, s));
     im.setMatrixAt(i, m);
   }
   im.computeBoundingSphere();
@@ -83,9 +83,10 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       // Terrain extends deep into the background and slightly toward the camera
       // so ravines read as real 3D gaps. Collider stays the gameplay depth.
       const snow = snowy(M);
-      if (M.grass.userData.forest) {
+      const lie = M.grass.userData.lie as Lie | undefined;
+      if (lie) {
         // living ground: worn, uneven, breaking off at the rim, with broken earth below it
-        const bed = new THREE.Mesh(forestBed(b.w, -46, 4.5, b.x), M.grass);
+        const bed = new THREE.Mesh(forestBed(b.w, -46, 4.5, b.x, lie), M.grass);
         bed.position.y = b.h / 2;
         const bank = new THREE.Mesh(earthBank(b.w, b.h, 46, 4.3, b.x, seed % 97), M.dirt);
         bank.position.y = b.h / 2 - 0.17; // below the turf's rounded rim
@@ -139,7 +140,7 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
         }
         break;
       }
-      if (M.grass.userData.forest) {
+      if (M.grass.userData.lie) {
         const rock = new THREE.Mesh(crag(b.w, b.h, b.w <= 1.2 ? 11.5 : 50.5, seed % 89, b.w <= 1.2 ? -1.25 : -20.75), M.rock);
         rock.position.z = b.w <= 1.2 ? -1.25 : -20.75;
         rock.userData.noEcho = true;
@@ -230,7 +231,7 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
         // a rockfall that seals a passage: a boulder pile filling the whole
         // collider (wide at the foot, narrower at the top) around a stone core,
         // so the blocked space reads as solid rock, never as an invisible wall
-        if (M.grass.userData.forest) {
+        if (M.grass.userData.lie) {
           const core = new THREE.Mesh(crag(b.w * 0.8, b.h * 0.96, S - 0.4, seed % 83), M.rock);
           core.position.y = -b.h * 0.02;
           g.add(core);
@@ -373,6 +374,20 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
   });
   bakeWorldUVs(g, 2);
   if (scenery()) mergeByMaterial(g);
+  return g;
+}
+
+/** A closed bud: overlapping scales round a pointed drop, foot at 0, 1 high. */
+export function budGeometry(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(0.42, 40, 26).translate(0, 0.5, 0), p = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), h = (y - 0.08) / 0.84, a = Math.atan2(p.getZ(i), p.getX(i));
+    const row = h * 5, turn = Math.floor(row) % 2 ? Math.PI / 5 : 0;
+    const scale = 0.1 * (1 - (row % 1)) * Math.abs(Math.cos((a + turn) * 2.5)) ** 0.6; // each scale lifts at its lower edge
+    const f = (1 - 0.45 * h ** 3) * (0.86 + scale);
+    p.setXYZ(i, p.getX(i) * f, y + 0.2 * Math.max(0, h) ** 6, p.getZ(i) * f);
+  }
+  g.computeVertexNormals();
   return g;
 }
 

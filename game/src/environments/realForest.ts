@@ -30,6 +30,16 @@ const KINDS: Record<Kind, { size: [number, number]; only: [number, number]; leaf
   bent: { size: [2.2, 2.9], only: [0, 2], leaf: 2.9 },
 };
 
+/** A tuft: four slips of the photographed row, turned every way, so no straight row ever shows. */
+export function tuft(): THREE.BufferGeometry {
+  return mergeGeometries([0, 1, 2, 3].map((i) => {
+    const g = card(0.36, 0.3), uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let n = 0; n < uv.count; n++) uv.setXY(n, (i + 0.08 + uv.getX(n) * 0.84) / 4, 0.09 + uv.getY(n) * 0.91); // without the dark roots
+    const a = i * 2.4 + 0.3;
+    return g.rotateY([0.35, -0.7, 0.95, -0.2][i]).translate(Math.cos(a) * 0.2, 0, Math.sin(a) * 0.17);
+  }))!;
+}
+
 export function buildRealForest(level: LevelDef, kit: Scenery, preset: GraphicsPreset, time: { value: number }, minX: number, maxX: number): RealForest {
   const out: RealForest = { meshes: [], leaves: [], turf: [], shade: null };
   const r = rng(2024), k = Math.max(0.55, preset.foliageDensity), full = preset.foliageDensity >= 0.8;
@@ -104,13 +114,6 @@ export function buildRealForest(level: LevelDef, kit: Scenery, preset: GraphicsP
   /** Nothing tall may hide the three paths from the camera. */
   const clear = (z: number) => z > -3.3 && z < 3;
 
-  // a tuft: four slips of the photographed row, turned every way, so no straight row ever shows
-  const slips = [0, 1, 2, 3].map((i) => {
-    const g = card(0.36, 0.3), uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    for (let n = 0; n < uv.count; n++) uv.setXY(n, (i + 0.08 + uv.getX(n) * 0.84) / 4, 0.09 + uv.getY(n) * 0.91); // without the dark roots
-    const a = i * 2.4 + 0.3;
-    return g.rotateY([0.35, -0.7, 0.95, -0.2][i]).translate(Math.cos(a) * 0.2, 0, Math.sin(a) * 0.17);
-  });
   const lawn: THREE.Matrix4[] = [];
   each(15 * preset.grassPerM2, (x, top) => {
     const z = 4.3 - Math.pow(r(), 0.8) * 15;
@@ -124,7 +127,7 @@ export function buildRealForest(level: LevelDef, kit: Scenery, preset: GraphicsP
   });
   const grassMat = sheet('grass-cards', { tiles: [1, 4], sway: 0.035, light: 'turf', rootShade: 0.12 });
   out.turf.push(grassMat);
-  add(instanced(mergeGeometries(slips)!, grassMat, lawn, vary(0.66, 1, 0.19, 0.14)));
+  add(instanced(tuft(), grassMat, lawn, vary(0.66, 1, 0.19, 0.14)));
 
   if (kit.cards.has('brush')) {
     const brush: THREE.Matrix4[] = [];

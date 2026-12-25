@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { budGeometry, leafCrown, rng } from '../environments/props';
 import { snowAgain, snowBed, snowy } from '../environments/snowland';
 import { glowLight } from '../effects/glowLight';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -534,8 +535,8 @@ export class Mechanisms {
         v.anim = Math.min(1, v.anim + dt / 0.9);
         this.placeVine(v);
       }
-      v.outline.opacity = v.grown ? 0 : 0.35 + Math.sin(time * 3) * 0.2;
-      v.core.emissiveIntensity = v.grown ? 0.25 : 0.7 + Math.sin(time * 2.5) * 0.3;
+      v.outline.opacity = v.grown ? 0 : 0.24 + Math.sin(time * 3) * 0.12;
+      v.core.emissiveIntensity = v.grown ? 0.25 : 0.22 + Math.sin(time * 2.5) * 0.12;
       v.pod.scale.setScalar(v.grown ? 0.75 : 1 + Math.sin(time * 2.5) * 0.04);
     }
     for (const g of this.generators.values()) {
@@ -701,6 +702,8 @@ export class Mechanisms {
   private buildMechanicalDoor(d: DoorDef, collider: RAPIER.Collider): void {
     const metal = new THREE.MeshStandardMaterial({ color: 0x6a5a48, metalness: 0.75, roughness: 0.42 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x2b2622, metalness: 0.6, roughness: 0.55 });
+    // worn bronze: the photographed metal, in this gate's own two tones
+    if (this.M.gold.map) for (const m of [metal, dark]) { m.map = this.M.gold.map; m.normalMap = this.M.gold.normalMap; m.color.multiplyScalar(m === metal ? 2.6 : 2.2); m.metalness = 0.5; m.roughness = 0.6; }
     const group = new THREE.Group();
     const slab = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, S - 0.1), metal);
     slab.castShadow = slab.receiveShadow = true;
@@ -1044,10 +1047,13 @@ export class Mechanisms {
     // seed pod: a glowing green bulb rooted at the edge
     const pod = new THREE.Group();
     pod.position.set(i.x, i.y, -0.7);
-    const core = new THREE.MeshStandardMaterial({ color: 0x1f4a22, emissive: AERIN_COLOR, emissiveIntensity: 0.7, roughness: 0.5 });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), core);
-    bulb.scale.set(1, 1.25, 1);
-    bulb.position.y = 0.38;
+    // a living bud among its own leaves; only a breath of light shows that something sleeps in it
+    const core = new THREE.MeshStandardMaterial({ color: 0x5d7a34, map: this.M.moss.map, normalMap: this.M.moss.normalMap, emissive: AERIN_COLOR, emissiveIntensity: 0.14, roughness: 0.6 });
+    const bulb = new THREE.Mesh(budGeometry(), core);
+    bulb.scale.set(0.8, 0.9, 0.8);
+    bulb.castShadow = true;
+    const rand = rng(Math.round(i.x * 7) + 3), nest = leafCrown(9, 0.4, 0.85, rand);
+    if (nest) { nest.position.y = 0.16; nest.scale.y = 0.6; pod.add(nest); }
     pod.add(bulb);
     for (let k = 0; k < 4; k++) {
       const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.6, 5), this.M.leaf);
@@ -1084,13 +1090,17 @@ export class Mechanisms {
   private buildVineMesh(w: number, h: number, seed: number): THREE.Group {
     const g = new THREE.Group();
     const thick = Math.max(0.12, h * 0.42);
-    for (let k = 0; k < 8; k++) {
-      const strand = new THREE.Mesh(new THREE.CylinderGeometry(thick * (1 - (k % 3) * 0.2), thick * (1 - ((k + 1) % 3) * 0.2), w, 7), k === 0 ? this.M.bark : this.M.moss);
-      strand.rotation.z = Math.PI / 2;
-      strand.position.set(0, ((k % 3) - 1) * h * 0.1, (k - 3.5) * 0.76);
+    const steps = Math.max(4, Math.round(w * 1.4));
+    for (let k = 0; k < 11; k++) {
+      // stems that wind over and under one another
+      const way = Array.from({ length: steps + 1 }, (_, i) => new THREE.Vector3(-w / 2 + (w * i) / steps, Math.sin(seed + k * 1.9 + i * 1.3) * h * 0.14, (k - 5) * 0.52 + Math.sin(seed * 2 + k * 2.7 + i * 1.1) * 0.34));
+      const strand = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(way), steps * 5, thick * (0.55 + ((k * 7) % 5) * 0.12), 8), k % 3 === 2 ? this.M.moss : this.M.bark);
       strand.castShadow = true;
       g.add(strand);
     }
+    const rand = rng(Math.round(Math.abs(seed) * 13) + 1);
+    const leaves = leafCrown(Math.round(w * 7), 1, 0.75, rand, undefined, () => new THREE.Vector3((rand() - 0.5) * w, h * (0.05 + rand() * 0.2), (rand() < 0.5 ? -1 : 1) * (1.2 + rand() * 1.5)));
+    if (leaves) { g.add(leaves); return g; }
     const n = Math.max(8, Math.round(w * 6));
     for (let k = 0; k < n; k++) {
       const leaf = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), k % 2 ? this.M.leaf : this.M.leafLight);

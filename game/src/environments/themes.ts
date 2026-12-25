@@ -110,8 +110,8 @@ const SUNKEN_RUINS: EnvTheme = {
   id: 'sunkenRuins',
   looks: {
     present: {
-      skyTop: c(0x1f4f78), skyHorizon: c(0x8fc4d8), fog: c(0x4f8aa6), sun: c(0xd8ecff), sunIntensity: 2.2,
-      hemiSky: c(0xa8dcff), hemiGround: c(0x1d3a4a), hemiIntensity: 1.15, particle: c(0x9fe8ff),
+      skyTop: c(0x4d7690), skyHorizon: c(0xb8d3da), fog: c(0x7ba3b2), sun: c(0xd8ecff), sunIntensity: 2.2,
+      hemiSky: c(0xc8e0ec), hemiGround: c(0x33444a), hemiIntensity: 1.15, particle: c(0x9fe8ff),
       foliage: c(0x2a6a5a), foliageLight: c(0x4f9a86), shaftOpacity: 0.26,
     },
     past: {
@@ -128,6 +128,7 @@ const SUNKEN_RUINS: EnvTheme = {
     surfaces: ['paving', 'moss', 'cliff', 'masonry', 'bark', 'metal', 'wood'],
     models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2', 'fern0', 'fern1', 'weed0', 'weed1', 'log'],
     cards: ['leaves', 'grass-cards'],
+    fine: { cards: ['brush'] },
   },
   scan: {
     grass: ['paving', 0x8b9694], grassDark: ['paving', 0x6f7d7e], dirt: ['cliff', 0x66747a], dirtDark: ['cliff', 0x4b595f],
@@ -186,8 +187,8 @@ const CRYSTAL_CANYONS: EnvTheme = {
   id: 'crystalCanyons',
   looks: {
     present: {
-      skyTop: c(0x3a1f5c), skyHorizon: c(0xc79ae0), fog: c(0x665a80), sun: c(0xfff0e4), sunIntensity: 2.4,
-      hemiSky: c(0xcfc6e6), hemiGround: c(0x3a3344), hemiIntensity: 1.2, particle: c(0xc58cff),
+      skyTop: c(0x6b5f82), skyHorizon: c(0xd9c6df), fog: c(0x857d94), sun: c(0xfff0e4), sunIntensity: 2.4,
+      hemiSky: c(0xdcd8e6), hemiGround: c(0x443f46), hemiIntensity: 1.2, particle: c(0xc58cff),
       foliage: c(0x7a4fd0), foliageLight: c(0x5fd8f0), shaftOpacity: 0.2,
     },
     past: {
@@ -262,6 +263,7 @@ const ABANDONED_CITY: EnvTheme = {
     surfaces: ['paving', 'moss', 'soil', 'cliff', 'masonry', 'bark', 'metal', 'wood'],
     models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2', 'fern0', 'fern1', 'weed0', 'weed1', 'flower0', 'lamp'],
     cards: ['leaves', 'grass-cards', 'trees'],
+    fine: { cards: ['brush'] },
   },
   scan: {
     grass: ['paving', 0x8f806a], grassDark: ['paving', 0x756855], dirt: ['soil', 0x6b5945], dirtDark: ['soil', 0x4d4033],
@@ -303,8 +305,8 @@ const ECHO_CAVERNS: EnvTheme = {
   id: 'echoCaverns',
   looks: {
     present: {
-      skyTop: c(0x0c1230), skyHorizon: c(0x4a4f94), fog: c(0x343a66), sun: c(0xc9d4ff), sunIntensity: 2.3,
-      hemiSky: c(0xaab6ee), hemiGround: c(0x2c2744), hemiIntensity: 1.35, particle: c(0x9fc4ff),
+      skyTop: c(0x262c42), skyHorizon: c(0x747a9c), fog: c(0x434a66), sun: c(0xc9d4ff), sunIntensity: 2.3,
+      hemiSky: c(0xc2cae4), hemiGround: c(0x35323f), hemiIntensity: 1.35, particle: c(0x9fc4ff),
       foliage: c(0x6a55d8), foliageLight: c(0x4fd8e0), shaftOpacity: 0.16,
     },
     past: {
@@ -323,9 +325,9 @@ const ECHO_CAVERNS: EnvTheme = {
     cards: [],
   },
   scan: {
-    grass: ['cliff', 0x747a92], grassDark: ['cliff', 0x5d637c], dirt: ['cliff', 0x555a74], dirtDark: ['cliff', 0x3b3f56],
-    moss: ['cliff', 0x64708c], rock: ['cliff', 0x5f6580], rockDark: ['cliff', 0x3d4158],
-    ruin: ['masonry', 0x858ba0], ruinPast: ['masonry', 0xbba98c], gold: ['metal', 0xb48a50],
+    grass: ['cliff', 0x7d7f8b], grassDark: ['cliff', 0x676974], dirt: ['cliff', 0x5f616c], dirtDark: ['cliff', 0x44464f],
+    moss: ['cliff', 0x6e7482], rock: ['cliff', 0x696b77], rockDark: ['cliff', 0x474953],
+    ruin: ['masonry', 0x8e9099], ruinPast: ['masonry', 0xbba98c], gold: ['metal', 0xb48a50],
     wood: ['wood', 0x6a6068], woodDark: ['bark', 0x403a46], bark: ['bark', 0x524c5a],
   },
   rocks: 0x9aa2c0,

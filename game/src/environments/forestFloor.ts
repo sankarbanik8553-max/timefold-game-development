@@ -38,7 +38,11 @@ export function riseAt(x: number, z: number): number {
 const tread = (x: number, z: number): number => (fbm(x * 1.1, z * 1.1, 3) - 0.5) * 0.04;
 
 /** The ground itself, `w` wide, from z1 (front) back to z0. Its edges break off unevenly and hang over a little. */
-export function forestBed(w: number, z0: number, z1: number, wx: number): THREE.BufferGeometry {
+/** The other regions: 'rock' swells a little behind the road, 'paved' stays level. */
+export type Lie = 'wood' | 'rock' | 'paved';
+const lieAt = (lie: Lie, x: number, z: number): number => lie === 'wood' ? riseAt(x, z) : lie === 'rock' ? ease(-3.3, -9, z) * 0.32 * fbm(x * 0.2 + 3, z * 0.25, 3) : 0;
+
+export function forestBed(w: number, z0: number, z1: number, wx: number, lie: Lie = 'wood'): THREE.BufferGeometry {
   const xs: number[] = [], zs: number[] = [];
   const half = w / 2, nx = Math.max(2, Math.round(w / 0.55));
   for (let i = 0; i <= nx; i++) xs.push(-half + (w * i) / nx);
@@ -51,7 +55,7 @@ export function forestBed(w: number, z0: number, z1: number, wx: number): THREE.
     const jag = (fbm(wX * 0.9 + 2, z * 0.9 + 5) - 0.42) * 0.3;
     const d = Math.min(half - Math.abs(x), z1 - z);
     const round = -0.09 * ease(0.5, 0, d);
-    pos.push(side ? x + Math.sign(x) * jag * 0.5 : x, riseAt(wX, z) + tread(wX, z) + round, front ? z + jag : z);
+    pos.push(side ? x + Math.sign(x) * jag * 0.5 : x, lieAt(lie, wX, z) + tread(wX, z) + round, front ? z + jag : z);
     if (i < n - 1 && j < m - 1) { const a = j * n + i, b = a + 1, c = a + n; idx.push(a, b, c, b, c + 1, c); }
   }));
   // turf hanging over the rim, tucked back in under itself
@@ -178,6 +182,53 @@ export function forestGround(m: THREE.Material, kit: Scenery, x0: number, x1: nu
   m.userData.forest = true;
   m.needsUpdate = true;
   return true;
+}
+
+/** A pillar of weathered rock, foot at -0.5, head at 0.5, about 1 across at the foot. */
+export function rockSpire(seed: number): THREE.BufferGeometry {
+  const g = mergeVertices(new THREE.CylinderGeometry(1, 1, 1, 24, 26).deleteAttribute('uv').deleteAttribute('normal'), 1e-4), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const h = p.getY(i) + 0.5, a = Math.atan2(p.getZ(i), p.getX(i)), r0 = Math.hypot(p.getX(i), p.getZ(i));
+    const cx = Math.cos(a) * 1.4 + 9, cz = Math.sin(a) * 1.4 + 9; // round the pillar without a seam
+    const taper = 0.98 - 0.62 * h ** 0.8 + 0.25 * (1 - h) ** 6;
+    const ledge = Math.abs((h * 7 + fbm(cx + seed, cz) * 2.2) % 1 - 0.5) * 0.26;
+    const rough = (fbm(cx * 1.3 + seed, cz * 1.3 + h * 7, 4) - 0.5) * 0.75;
+    const f = r0 < 0.01 ? 0 : Math.max(0.12, taper + rough * (0.5 + 0.5 * (1 - h)) + ledge - 0.06);
+    p.setX(i, Math.cos(a) * f); p.setZ(i, Math.sin(a) * f);
+    if (h > 0.99) p.setY(i, 0.5 + (fbm(cx * 2, cz * 2 + seed) - 0.7) * 0.06);
+  }
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); uv[i * 2] = Math.abs(a) * 1.3; uv[i * 2 + 1] = p.getY(i) * 6; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Living quartz: cloudy and dark at the root, clear at the tip, its edges catching the light. */
+export function quartz(m: THREE.MeshStandardMaterial): void {
+  m.roughness = 0.14;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQuartz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQuartz = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vQuartz;
+        float qh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float qn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(qh(i), qh(i + vec3(1,0,0)), f.x), mix(qh(i + vec3(0,1,0)), qh(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(qh(i + vec3(0,0,1)), qh(i + vec3(1,0,1)), f.x), mix(qh(i + vec3(0,1,1)), qh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <map_fragment>', `
+        // looking a little way into the stone: veils and cracks that move against the surface
+        vec3 deep = vQuartz * vec3(3.0, 5.0, 3.0) - normalize(vViewPosition) * 0.5;
+        float veil = qn(deep * 1.7) * 0.6 + qn(deep * 5.0) * 0.4, tip = smoothstep(-0.5, 0.5, vQuartz.y);
+        float grey = dot(diffuseColor.rgb, vec3(0.333));
+        diffuseColor.rgb = mix(mix(vec3(grey), diffuseColor.rgb, 0.75) * 0.35, mix(diffuseColor.rgb, vec3(0.86, 0.86, 0.92), 0.28), clamp(tip * 0.55 + (veil - 0.5) * 1.5 + 0.2, 0.0, 1.0));
+        float crack = smoothstep(0.03, 0.0, abs(qn(deep * vec3(2.2, 1.1, 2.2) + 7.0) - 0.5));
+        diffuseColor.rgb += crack * 0.16;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance *= 0.4 + 1.2 * veil;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (1.0 - tip) * 0.4 * veil, 0.05, 1.0);');
+  };
+  m.customProgramCacheKey = () => 'quartz';
 }
 
 /** Moss on bark and roots: on what faces up and near the ground. `foot`: metres of moss up the trunk. */
