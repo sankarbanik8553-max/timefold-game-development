@@ -86,6 +86,8 @@ async function size(S) {
   const bad = [];
   const look = async (where) => {
     await page.waitForTimeout(450);
+    // measured once everything that slides in has arrived
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
     for (const p of await page.evaluate(problems)) bad.push(`${where}: ${p}`);
     if (SHOTS) await page.screenshot({ path: `${dir}/screens-${S.name.replace(' ', '-')}-${where}.jpg`, type: 'jpeg', quality: 80 });
   };
