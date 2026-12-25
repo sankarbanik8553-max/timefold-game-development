@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildSnowland, dressForSnow } from './snowland';
 import { landAt, RAVINE } from './footing';
 import { Backdrop } from './Backdrop';
 import type { GraphicsPreset } from '../config/graphics';
@@ -15,6 +16,8 @@ import { THEMES, type EnvTheme, type EraLook } from './themes';
 
 /** The sun stands behind the hero's left shoulder: long side light, shadows falling to the right. */
 const SUN_OFFSET = new THREE.Vector3(-10, 15, 7);
+/** A winter sun: low, so that every ripple and every step in the snow has its shadow. */
+const WINTER_SUN = new THREE.Vector3(-14, 9.5, 5.5);
 /** Across and up, as the sun sees the scene. */
 const SHADOW_AXES = (() => {
   const back = SUN_OFFSET.clone().normalize();
@@ -51,6 +54,7 @@ export class AncientForest {
   private kit: Scenery | null = scenery();
   /** Materials of photographed leaves and grass; they take the colour of the age. */
   private leafMats: LeafMaterial[] = [];
+  private sunFrom = SUN_OFFSET;
   private turfMats: LeafMaterial[] = [];
   /** ForgeGUI-painted far backdrop (null in headless / no-DOM contexts). */
   private backdrop: Backdrop | null = null;
@@ -138,6 +142,8 @@ export class AncientForest {
       this.M.fracture.roughness = 0.18;
     }
 
+    if (this.snowy) dressForSnow(this.M);
+
     this.fog = new THREE.Fog(this.looks.present.fog.clone(), 18, 75);
     scene.fog = this.fog;
     scene.background = this.looks.present.fog.clone();
@@ -146,7 +152,8 @@ export class AncientForest {
     this.hemi = new THREE.HemisphereLight(this.looks.present.hemiSky, this.looks.present.hemiGround, this.looks.present.hemiIntensity);
     this.group.add(this.hemi);
     this.sun = new THREE.DirectionalLight(this.looks.present.sun, this.looks.present.sunIntensity);
-    this.sun.position.copy(SUN_OFFSET);
+    if (this.snowy) this.sunFrom = WINTER_SUN;
+    this.sun.position.copy(this.sunFrom);
     if (preset.shadows) {
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
@@ -175,7 +182,12 @@ export class AncientForest {
     const crown = this.kit?.cards.get('leaves');
     if (this.theme.scenery === 'trees' && crown) this.buildScannedTrees(level, crown, minX, maxX, preset.foliageDensity);
     else if (this.theme.scenery === 'trees') this.buildTreeLayer(level, minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
-    else if (this.stony) this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
+    else if (this.snowy) {
+      const land = buildSnowland(level, this.M, rng(31), preset.foliageDensity);
+      this.group.add(land.group);
+      this.noAO.push(land.group); // contact shadows smear on slopes this far away
+      if (land.trees) this.leafMats.push(land.trees);
+    } else if (this.stony) this.buildCrystalField(level, minX, maxX, preset.foliageDensity);
     else if (this.theme.scenery === 'city') this.buildCity(level, minX, maxX, preset.foliageDensity);
     else this.buildColonnade(level, minX, maxX, preset.foliageDensity);
     // With the painted backdrop (browser only) the distant forest is in the painting; the 3D mid and
@@ -185,7 +197,7 @@ export class AncientForest {
       this.buildTreeLayer(level, minX, maxX, -16, -26, 8, 1.7, 23, preset.foliageDensity);
       this.buildTreeLayer(level, minX - 20, maxX + 20, -34, -48, 9, 2.4, 37, preset.foliageDensity * 0.8);
     }
-    if (this.kit) this.buildScannedPlants(level, minX, maxX, preset);
+    if (this.snowy) { /* the snow land brings its own */ } else if (this.kit) this.buildScannedPlants(level, minX, maxX, preset);
     else {
       if (!this.stony) this.buildForegroundFerns(level, preset.foliageDensity);
       if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
@@ -949,7 +961,7 @@ export class AncientForest {
     this.canopyMat.color.copy(a.foliage).lerp(b.foliage, t);
     this.canopyLightMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
     // the photographs carry the green; the age only warms and brightens them
-    const warm = this.theme.scenery === 'colonnade' ? c.setRGB(0.8 + 0.3 * t, 0.98 + 0.06 * t, 1.02 - 0.2 * t) : c.setRGB(0.96 + 0.3 * t, 1 + 0.12 * t, 0.92 - 0.12 * t);
+    const warm = this.snowy ? c.setRGB(0.95 + 0.17 * t, 0.98 + 0.02 * t, 1.04 - 0.22 * t) : this.theme.scenery === 'colonnade' ? c.setRGB(0.8 + 0.3 * t, 0.98 + 0.06 * t, 1.02 - 0.2 * t) : c.setRGB(0.96 + 0.3 * t, 1 + 0.12 * t, 0.92 - 0.12 * t);
     for (const m of this.leafMats) m.color.copy(warm);
     for (const m of this.turfMats) m.color.copy(warm);
     if (this.particleMat) this.particleMat.color.copy(a.particle).lerp(b.particle, t);
@@ -985,7 +997,7 @@ export class AncientForest {
       const d = f.dot(axis);
       f.addScaledVector(axis, Math.round(d / texel) * texel - d);
     }
-    this.sun.position.copy(f).add(SUN_OFFSET);
+    this.sun.position.copy(f).add(this.sunFrom);
     this.sun.target.position.copy(f);
 
     this.grassTime.value = time;

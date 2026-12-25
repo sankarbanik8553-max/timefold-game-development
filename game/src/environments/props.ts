@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bakeWorldUVs, canopyGeometry, mergeByMaterial, trunkGeometry } from './realism';
 import { scenery, type ScanModel } from './scenery';
+import { icicles, snowBedMesh, snowy } from './snowland';
 import { card, foliageMaterial, type LeafMaterial } from './foliage';
 
 const S = ROAD.slab, RAIL = S / 2 - 0.12;
@@ -80,11 +81,16 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
     case 'ground': {
       // Terrain extends deep into the background and slightly toward the camera
       // so ravines read as real 3D gaps. Collider stays the gameplay depth.
-      const back = 46, front = 4.5;
+      const snow = snowy(M);
+      const back = snow ? 5 : 46, front = 4.5;
       const depth = back + front;
       const zc = (front - back) / 2;
-      g.add(box(b.w, b.h, depth, M.dirt, 0, 0, zc));
-      g.add(box(b.w + 0.02, 0.28, depth, M.grass, 0, b.h / 2 - 0.12, zc));
+      g.add(snow ? box(b.w, b.h - 0.2, depth, M.dirt, 0, -0.1, zc) : box(b.w, b.h, depth, M.dirt, 0, 0, zc));
+      if (snow) {
+        g.add(snowBedMesh(b.w + 0.3, depth + 0.4, 0.4, M, b.h / 2, zc, b.x));
+        const ice = icicles(-b.w / 2 + 0.2, b.w / 2 - 0.2, b.h / 2 - 0.3, front + 0.06, r);
+        if (ice) g.add(ice);
+      } else g.add(box(b.w + 0.02, 0.28, depth, M.grass, 0, b.h / 2 - 0.12, zc));
       if (scenery()) {
         // stones washed out of the bank along the front edge
         for (let x = -b.w / 2 + 0.6; x < b.w / 2 - 0.4; x += 0.9 + r() * 1.7) {
@@ -105,10 +111,23 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
     case 'stone': {
       // Thin boundary walls only need to read as a rock edge; drawn 46 m deep they became a long
       // flat fogged wall in front of the painted backdrop. Colliders keep the gameplay depth.
-      const back = b.w <= 1.2 ? 7 : 46, front = 4.5;
+      if (snowy(M) && b.w <= 1.2 && scenery()?.model('cliff0')) {
+        // the end of the land is the mountain itself
+        const side = b.x < 20 ? 1 : -1;
+        for (const [z, s, n] of [[-3.4, 1, 'cliff0'], [1.6, 0.82, 'cliff0'], [-0.6, 1.5, 'cliff1'], [3.6, 1.2, 'cliff2']] as const) {
+          const m = scenery()!.model(n)!, rock = new THREE.Mesh(m.geo, m.mat);
+          rock.scale.setScalar(s);
+          rock.position.set(-side * (n === 'cliff0' ? 1.6 * s : 0.5), -b.h / 2 - 0.6, z);
+          rock.rotation.y = side * (Math.PI / 2 - 0.35);
+          rock.userData.keepUV = rock.userData.noEcho = true;
+          g.add(rock);
+        }
+        break;
+      }
+      const back = snowy(M) ? 5 : b.w <= 1.2 ? 7 : 46, front = 4.5;
       const zc = (front - back) / 2;
-      g.add(box(b.w, b.h, back + front, M.rock, 0, 0, zc));
-      g.add(box(b.w + 0.04, 0.3, back + front, M.moss, 0, b.h / 2 - 0.13, zc));
+      g.add(snowy(M) ? box(b.w, b.h - 0.2, back + front, M.rock, 0, -0.1, zc) : box(b.w, b.h, back + front, M.rock, 0, 0, zc));
+      g.add(snowy(M) ? snowBedMesh(b.w + 0.24, back + front + 0.3, 0.36, M, b.h / 2, zc, b.x) : box(b.w + 0.04, 0.3, back + front, M.moss, 0, b.h / 2 - 0.13, zc));
       if (scenery()) {
         for (let y = -b.h / 2 + 0.3; y < b.h / 2 - 0.5; y += 1.1 + r()) {
           const rock = scanned(anyRock(r), 0.6 + r() * 0.8, (r() - 0.5) * b.w * 0.8, y, front - 0.1, r);
@@ -123,7 +142,13 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       break;
     }
     case 'ruinStone': {
-      g.add(box(b.w, b.h, S, M.ruin));
+      g.add(snowy(M) ? box(b.w, b.h - 0.08, S, M.ruin, 0, -0.04, 0) : box(b.w, b.h, S, M.ruin));
+      if (snowy(M)) {
+        g.add(snowBedMesh(b.w + 0.12, S + 0.14, 0.17, M, b.h / 2, 0, b.x, 0.7));
+        const ice = icicles(-b.w / 2 + 0.1, b.w / 2 - 0.1, b.h / 2 - 0.12, S / 2 + 0.05, r);
+        if (ice) g.add(ice);
+        break;
+      }
       g.add(box(b.w * 0.92, 0.12, S * 0.96, M.moss, 0, b.h / 2 - 0.02, 0));
       const glyph = box(b.w * 0.5, 0.08, 0.02, M.rockDark, 0, 0, S / 2 + 0.01);
       g.add(glyph);
@@ -134,7 +159,7 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       break;
     }
     case 'snow': {
-      g.add(box(b.w, b.h, S, M.grass));
+      g.add(snowy(M) ? snowBedMesh(b.w, S, b.h * 1.1, M, b.h / 2, 0, b.x, 0.7) : box(b.w, b.h, S, M.grass));
       break;
     }
     case 'bridge': {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { snowAgain, snowBed, snowy } from '../environments/snowland';
 import { glowLight } from '../effects/glowLight';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -815,14 +816,17 @@ export class Mechanisms {
       const collider = e.kind === 'veil' ? this.physics.addStaticBox({ x: e.x, y: e.y, w, h, ...deep }) : null;
       const mat = ((e.kind === 'mirage' ? (e.snow ? this.M.grass : this.M.ruin) : this.M.rock) as THREE.MeshStandardMaterial).clone();
       mat.transparent = true;
-      const geo = e.kind === 'mirage' ? new THREE.BoxGeometry(w, h, a.drawn) : new THREE.BoxGeometry(w, h, a.drawn, 2, 6, 6);
+      snowAgain(mat);
+      // drifted snow looks like snow on rock in every way: only what is under it tells
+      const drift = Boolean(e.snow) && snowy(this.M);
+      const geo = drift ? snowBed(w, ROAD.slab, h * 1.1, e.x, 0, 0.7).translate(0, h / 2, 0).scale(1, 1, a.drawn / ROAD.slab) : e.kind === 'mirage' ? new THREE.BoxGeometry(w, h, a.drawn) : new THREE.BoxGeometry(w, h, a.drawn, 2, 6, 6);
       // a rough face: the same shove for every corner that shares a place, so no gaps open
       const at = geo.attributes.position as THREE.BufferAttribute;
       if (e.kind === 'veil') for (let i = 0; i < at.count; i++) {
         const k = Math.sin(at.getX(i) * 12.9 + at.getY(i) * 7.3 + at.getZ(i) * 5.1) * 0.13;
         at.setXYZ(i, at.getX(i) + k, at.getY(i), at.getZ(i) + k);
       }
-      geo.computeVertexNormals();
+      if (!drift) geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.position.set(e.x, e.y, a.z);

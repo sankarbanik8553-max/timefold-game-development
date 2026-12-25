@@ -12,6 +12,7 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const PORT = 4197;
 const BASE = `http://localhost:${PORT}/`;
+const LAST = 21; // the last level in src/levels/campaign.ts
 const SHOTS = process.argv.includes('--shots');
 const shotDir = 'docs/screenshots';
 if (SHOTS) mkdirSync(shotDir, { recursive: true });
@@ -227,7 +228,18 @@ try {
   check('Taking it completes the level', Boolean(await until(async () => (await tf('state()')) === 'complete', 60000)));
   await sleep(800);
   await page.locator('.complete [data-x="go"]').click();
-  check('The map says honestly that the road goes on but is not built yet', Boolean(await until(async () => /still being built/.test(await page.locator('.jm-card').textContent({ timeout: 500 }).catch(() => '')), 10000)));
+  const card = (words) => until(async () => words.test(await page.locator('.jm-card').textContent({ timeout: 500 }).catch(() => '')), 10000);
+  check('The map opens Chapter 6 and leads on to Level 20', Boolean(await card(/Temporal Peaks.*The Ascending Frontier/)));
+  await page.close();
+
+  page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  watch(page);
+  await open(LAST);
+  await tf(`teleport(${await tf('goal()')}, 3)`);
+  await until(async () => (await tf('state()')) === 'complete', 30000);
+  await sleep(800);
+  await page.locator('.complete [data-x="go"]').click();
+  check('After the last level that is built the map says honestly that the road is still being built', Boolean(await card(/still being built/)));
   await page.locator('.journey').click({ timeout: 3000 }).catch(() => {});
   await page.locator('.journey').click({ timeout: 1000 }).catch(() => {});
   check('After the last level that is built the menu comes back', Boolean(await until(async () => (await tf('state()')) === 'menu', 20000)));

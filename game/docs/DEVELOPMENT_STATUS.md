@@ -4,14 +4,16 @@
 ✅ **The side view is back** as the main game. Three paths run into the picture (back, middle, front); stick or keys up and down step between them.
 ✅ **A true jump** (gravity, push-off, landing, body movement) and nothing left floating: trees and slabs stand on something.
 ✅ **Levels 14-19** (Echo Caverns), each with an idea of its own: 14 light and false floors, 15 hide and seek, 16 rooms that repeat,
-   17 riding great wheels, 18 time that turns by itself on a beat, 19 all of them once more. 19 of 50 levels are built.
+   17 riding great wheels, 18 time that turns by itself on a beat, 19 all of them once more. 
 ✅ Every obstacle of these levels is crossed by a simulated player with real physics (`tests/crystalCathedral`, `lostSettlement`, `deepCaverns`, `guardianOfTheCaverns`).
 ✅ **Fixed**: enemies that recover close to the player now stay on the player's path, so blows can reach them.
 - The free-camera versions are kept on the branches `open-world-version`, `side-view-version` (before the paths) and `wide-road-version`.
 ✅ **The real Echo Guardian** stands in Level 19 with four stronger phases and a new attack: walls of sound on two of the three paths.
    Level 13 has an echo of it (two phases) and only the memory of a spear. Saves hold finished levels, no spears, so old ones stay valid.
 ✅ **Hints on small phones** stand beside the hero's name and cover no panel.
-- Not done: Levels 20-25. Not tested on a real phone;
+✅ **Levels 20-21** (Temporal Peaks): snow that breaks underfoot and mends, and an avalanche stopped in time that wakes. 21 of 50 levels are built.
+✅ **The snow land** has a real mountainside, scanned cliffs, fir trees, deep snow beds, icicles, footprints that fill up again and snow kicked up by running feet.
+- Not done: Levels 22-25. Not tested on a real phone;
   no person has judged the difficulty.
 
 ## The open test place and the new picture (2026-12-24, waiting for the owner's review)

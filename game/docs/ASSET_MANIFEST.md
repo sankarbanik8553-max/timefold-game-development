@@ -208,3 +208,15 @@ Nothing was generated for these; they are made from pictures the project already
 | `public/ui/icons/ruby.png` | the website's `ui/skills/ruby.png` |
 
 The Echo Guardian uses the Stillwater Guardian's sculpts in another colour. Rubies, false walls, inscriptions, rings and light columns are made in code.
+
+## Temporal Peaks (Levels 20–25, 2026-12-25)
+
+| Asset | File | Source | Credits | Licence | Status |
+|---|---|---|---|---|---|
+| Mountain backgrounds, Present and Past | `public/environments/peaks-*.jpg` | ElevenLabs, Nano Banana Pro | 1,522 for the two | generated for this game | in use |
+| Snowy fir trees (cut-outs) | `public/scenery/firs.webp` | ElevenLabs, Nano Banana Pro | 609 | generated for this game | in use |
+| Snow surface | `public/scenery/snow-*.webp` | Poly Haven `snow_field_aerial`, `snow_floor` | 0 | CC0 | in use |
+| Cliffs and boulder | `public/scenery/peaks-rocks.glb`, `cliffA/B/C-*.webp`, `boulderA-*.webp` | Poly Haven `mountainside`, `rock_face_02`, `rock_face_01`, `namaqualand_boulder_04`, packed by `scripts/scenery/peaks.mjs` | 0 | CC0 | in use |
+
+Made in code: the mountainside itself, rounded snow beds, icicles, ice cracks, wind ridges, glitter, footprints and kicked-up snow
+(`src/environments/snowland.ts`, `src/effects/SnowTracks.ts`).

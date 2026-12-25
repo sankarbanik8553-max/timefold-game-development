@@ -30,7 +30,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const ctx = await browser.newContext({ ...devices['Pixel 7 landscape'] });
 
 /** [level, first fight, comfort steps taken] */
-for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-hall', 5], [10, 'l10-assembly-hall', 0], [12, 'l12-whispers', 5], [13, 'l13-old-voices', 5]]) { // light, light, richest picture, light, light
+for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-hall', 5], [10, 'l10-assembly-hall', 0], [12, 'l12-whispers', 5], [13, 'l13-old-voices', 5], [21, 'l21-snow-blind', 5]]) { // light, light, richest picture, light, light
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

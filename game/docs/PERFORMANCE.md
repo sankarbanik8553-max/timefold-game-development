@@ -39,3 +39,9 @@ The full picture costs about twice the old one here, which is why it has to be e
 
 - `npm run smoke:lag`: plays Levels 3, 8 and 10 and fails if a program is built or a picture uploaded during play, or if live blur returns.
 - `tests/comfort.test.ts`: the rules above.
+
+## The snow land
+
+Every pixel of snow pays for its shader, so the lightest picture leaves out the wind ridges and the glitter and takes the
+thin edge of the snow from the ripple picture instead of noise. Footprints (140), lumps (170) and puffs (26) come from fixed pools: nothing
+is made while playing. The far land gets no contact shadows (they smeared on its slopes). `npm run smoke:lag` also plays Level 21.

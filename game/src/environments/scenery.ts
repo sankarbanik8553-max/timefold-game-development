@@ -12,7 +12,7 @@ import type { SurfaceKind, SurfaceSet } from './realism';
  */
 export type ScanKind = SurfaceKind | 'cliff' | 'paving' | 'wood' | 'snow';
 export type ScanModel = 'rock0' | 'rock1' | 'rock2' | 'rock3' | 'stone0' | 'stone1' | 'stone2' | 'fern0' | 'fern1' | 'fern2'
-  | 'weed0' | 'weed1' | 'flower0' | 'flower1' | 'stump' | 'log' | 'lamp';
+  | 'weed0' | 'weed1' | 'flower0' | 'flower1' | 'stump' | 'log' | 'lamp' | 'cliff0' | 'cliff1' | 'cliff2' | 'boulder0';
 
 export type ScanSkin = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
 
@@ -20,22 +20,25 @@ export type ScanSkin = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
 const SKIN: Record<ScanModel, string> = {
   rock0: 'rockA', rock1: 'rockA', rock2: 'rockA', rock3: 'rockA', stone0: 'rockB', stone1: 'rockB', stone2: 'rockB',
   fern0: 'fern', fern1: 'fern', fern2: 'fern', weed0: 'weed', weed1: 'weed', flower0: 'flower', flower1: 'flower',
-  stump: 'stump', log: 'log', lamp: 'lamp',
+  stump: 'stump', log: 'log', lamp: 'lamp', cliff0: 'cliffA', cliff1: 'cliffB', cliff2: 'cliffC', boulder0: 'boulderA',
 };
+/** The mountain's own rocks lie in a file of their own, so that no other region has to load them. */
+const inPeaks = (n: ScanModel) => /^(cliff|boulder)/.test(n);
 const LEAFY = new Set(['fern', 'weed', 'flower']);
 
 export interface SceneryNeeds {
   surfaces: readonly ScanKind[];
   models: readonly ScanModel[];
   /** Tree crowns, bushes and ivy; grass; distant trees. */
-  cards: readonly ('leaves' | 'grass-cards' | 'trees')[];
+  cards: readonly ('leaves' | 'grass-cards' | 'trees' | 'firs')[];
 }
 
 /** Every file a region downloads, relative to the public folder. */
 export function sceneryFiles(n: SceneryNeeds): string[] {
   const out = n.surfaces.flatMap((k) => [`scenery/${k}-color.webp`, `scenery/${k}-normal.webp`, `scenery/${k}-rough.webp`]);
   for (const c of n.cards) out.push(`scenery/${c}.webp`);
-  if (n.models.length) out.push('scenery/plants-rocks.glb');
+  if (n.models.some((m) => !inPeaks(m))) out.push('scenery/plants-rocks.glb');
+  if (n.models.some(inPeaks)) out.push('scenery/peaks-rocks.glb');
   for (const s of new Set(n.models.map((m) => SKIN[m]))) {
     out.push(`scenery/${s}-color.webp`);
     if (!LEAFY.has(s)) out.push(`scenery/${s}-normal.webp`);
@@ -57,7 +60,7 @@ export class Scenery {
 
   /** Colour the scanned rocks like the region's own stone. */
   tintRocks(c: THREE.ColorRepresentation): void {
-    for (const s of ['rockA', 'rockB']) this.skins.get(s)?.color.set(c);
+    for (const s of ['rockA', 'rockB', 'cliffA', 'cliffB', 'cliffC', 'boulderA']) this.skins.get(s)?.color.set(c);
   }
 
   static async load(needs: SceneryNeeds, opts: { base: string; anisotropy: number }): Promise<Scenery> {
@@ -73,8 +76,8 @@ export class Scenery {
     };
     const files = sceneryFiles(needs);
     const jobs: Promise<void>[] = files.filter((f) => f.endsWith('.webp')).map((f) => tex(f, !/-(normal|rough)\.webp$/.test(f)));
-    if (needs.models.length) {
-      jobs.push(loadModels(opts.base).then((m) => { for (const n of needs.models) if (m.has(n)) kit.geo.set(n, m.get(n)!); })
+    for (const file of files.filter((f) => f.endsWith('.glb'))) {
+      jobs.push(loadModels(opts.base, file).then((m) => { for (const n of needs.models) if (m.has(n)) kit.geo.set(n, m.get(n)!); })
         .catch((err: unknown) => console.warn('[scenery] rocks and plants unavailable; the coded versions are used', err)));
     }
     await Promise.all(jobs);
@@ -96,7 +99,7 @@ export class Scenery {
       const m: ScanSkin = lite() ? new THREE.MeshLambertMaterial(look) : new THREE.MeshStandardMaterial({ ...look, roughness: leafy ? 0.75 : 0.9 });
       if (leafy) { m.side = THREE.DoubleSide; m.alphaTest = 0.4; m.alphaToCoverage = true; softLeaves(m); }
       if (s === 'lamp' && m instanceof THREE.MeshStandardMaterial) { m.metalness = 0.5; m.roughness = 0.6; }
-      if (!leafy) microDetail(m, { scale: 9, relief: 0.75, tone: 0.6, photo: s.startsWith('rock') && got.has('scenery/rock-color.webp') ? { map: got.get('scenery/rock-color.webp')!, scale: 3 } : undefined });
+      if (!leafy) microDetail(m, { scale: 9, relief: 0.75, tone: 0.6, photo: /^(rock|cliff|boulder)/.test(s) && got.has('scenery/rock-color.webp') ? { map: got.get('scenery/rock-color.webp')!, scale: 3 } : undefined });
       kit.skins.set(s, m);
     }
     return kit;
@@ -135,15 +138,15 @@ async function loadTexture(base: string, file: string, color: boolean, anisotrop
     t.anisotropy = anisotropy;
     t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     // model skins follow the glTF rule (first row at the top)
-    if (/scenery\/(rockA|rockB|fern|weed|flower|stump|log|lamp)-/.test(file)) t.flipY = false;
+    if (/scenery\/(rockA|rockB|cliffA|cliffB|cliffC|boulderA|fern|weed|flower|stump|log|lamp)-/.test(file)) t.flipY = false;
     return t;
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-async function loadModels(base: string): Promise<Map<string, THREE.BufferGeometry>> {
-  const gltf = await new GLTFLoader().parseAsync(await bytes(base, 'scenery/plants-rocks.glb'), '');
+async function loadModels(base: string, file: string): Promise<Map<string, THREE.BufferGeometry>> {
+  const gltf = await new GLTFLoader().parseAsync(await bytes(base, file), '');
   gltf.scene.updateMatrixWorld(true);
   const out = new Map<string, THREE.BufferGeometry>();
   gltf.scene.traverse((o) => {

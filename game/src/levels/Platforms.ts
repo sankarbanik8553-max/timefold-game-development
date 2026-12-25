@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { crackTexture, snowAgain, snowBed, snowBedMesh, snowy } from '../environments/snowland';
+import { scenery } from '../environments/scenery';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { playerRect, rectsOverlap, type Rect } from '../physics/PhysicsWorld';
@@ -274,13 +276,26 @@ export class Platforms {
     group.position.set(u.x, u.y, 0);
     const stone = ((u.crumbles ? this.M.grass : this.M.ruinPast) as THREE.MeshStandardMaterial).clone();
     stone.transparent = !u.crumbles;
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(u.w, u.h, S), stone);
+    snowAgain(stone);
+    const soft = Boolean(u.crumbles) && snowy(this.M);
+    const slab = new THREE.Mesh(soft ? snowBed(u.w, S, u.h, u.x, 0, 0.6).translate(0, u.h / 2, 0) : new THREE.BoxGeometry(u.w, u.h, S), stone);
     slab.castShadow = slab.receiveShadow = true;
     const cracks = new THREE.MeshStandardMaterial({
       color: u.crumbles ? 0x24485e : 0x1a1230, emissive: u.crumbles ? 0x2f86b8 : KAEL_COLOR, emissiveIntensity: 0.6, transparent: true, roughness: 0.4,
     });
+    const split = soft ? crackTexture() : null;
+    if (split) {
+      // the ice under the snow splits: seen from above and on the edge
+      Object.assign(cracks, { color: new THREE.Color(0x1d4563), alphaMap: split, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      cracks.emissive.setHex(0x0c3552);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(u.w * 0.98, S * 0.98).rotateX(-Math.PI / 2), cracks);
+      top.position.y = u.h / 2 + 0.05;
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(u.w * 0.95, u.h * 1.1), cracks);
+      front.position.set(0, -0.12, S / 2 + 0.16);
+      group.add(top, front);
+    }
     // jagged anomaly fissures across the front face
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < (split ? 0 : 3); k++) {
       const c = new THREE.Mesh(new THREE.BoxGeometry(u.w * (0.25 + 0.15 * k), 0.05, 0.02), cracks);
       c.position.set((k - 1) * u.w * 0.22, (k % 2 ? 0.06 : -0.05), S / 2 + 0.01);
       c.rotation.z = (k - 1) * 0.5 + 0.2;
@@ -295,6 +310,7 @@ export class Platforms {
     }
     const ghost = new THREE.LineBasicMaterial({ color: u.crumbles ? 0xd8ecf8 : KAEL_COLOR, transparent: true, opacity: 0.2, depthWrite: false });
     const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(u.w, u.h, S)), ghost);
+    if (soft) ghost.opacity = 0;
     group.add(slab, outline);
     this.root.add(group);
     this.unstables.push({
@@ -308,7 +324,21 @@ export class Platforms {
     const group = new THREE.Group();
     const slab = new THREE.Mesh(new THREE.BoxGeometry(m.w, m.h, S), m.still ? this.M.grass : this.M.ruinPast);
     slab.castShadow = slab.receiveShadow = true;
-    if (m.still) {
+    if (m.still && snowy(this.M)) {
+      slab.visible = false;
+      group.add(snowBedMesh(m.w + 0.1, S, m.h * 0.9, this.M, m.h / 2, 0, m.x, 0.7));
+      const own = scenery()?.model('boulder0');
+      if (own) for (const [x, y, z, s, turn] of [[-0.45, -2.05, 0.5, 1.1, 0.4], [0.55, -1.95, -0.9, 1.05, 2.2], [-0.8, -3, 1.2, 0.24, 1], [0.6, -3.3, 0, 0.32, 3], [1.2, -2.8, 1.4, 0.16, 5]] as const) {
+        const rock = new THREE.Mesh(own.geo, own.mat);
+        rock.position.set(x, y, z);
+        rock.scale.set(s * (m.w / 3.2), s, s * 1.15);
+        rock.rotation.set(s < 0.5 ? turn : 0, turn, 0);
+        rock.castShadow = true;
+        rock.userData.keepUV = true;
+        group.add(rock);
+      }
+    }
+    if (m.still && !scenery()?.model('boulder0')) {
       // a boulder with snow on it; the stones that fell with it hang below
       const boulder = new THREE.DodecahedronGeometry(1, 1), at = boulder.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < at.count; i++) {

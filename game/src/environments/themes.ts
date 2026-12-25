@@ -365,8 +365,8 @@ const TEMPORAL_PEAKS: EnvTheme = {
   grass: 0,
   scenes: {
     surfaces: ['snow', 'cliff', 'masonry', 'bark', 'metal', 'wood'],
-    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2'],
-    cards: [],
+    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2', 'cliff0', 'cliff1', 'cliff2', 'boulder0'],
+    cards: ['firs'],
   },
   scan: {
     grass: ['snow', 0xc9d3dd], grassDark: ['snow', 0xa9b7c6], dirt: ['cliff', 0x7b828b], dirtDark: ['cliff', 0x565d67],
@@ -374,7 +374,7 @@ const TEMPORAL_PEAKS: EnvTheme = {
     ruin: ['masonry', 0x9aa3ab], ruinPast: ['masonry', 0xcbbda2], gold: ['metal', 0xb08a52],
     wood: ['wood', 0x786553], woodDark: ['bark', 0x4a3f37], bark: ['bark', 0x5c5046],
   },
-  rocks: 0xb4bcc6,
+  rocks: 0xe6eefa,
   shaftColor: 0xe6f2ff,
   floorColor: 0x5d7688,
   retheme: (M) => {

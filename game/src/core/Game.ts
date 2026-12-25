@@ -16,6 +16,7 @@ import { FIXED_DT, KILL_PLANE_Y } from '../config/physics';
 import { GRAPHICS_PRESETS, detectDefaultQuality, gpuName, type GraphicsQuality } from '../config/graphics';
 import { CHARACTERS, SWITCH_RULES, type CharacterId } from '../config/characters';
 import { CharacterRoster } from '../characters/CharacterRoster';
+import { SnowTracks } from '../effects/SnowTracks';
 import { AbilityEffects } from '../effects/AbilityEffects';
 import { KAEL_COLOR } from '../levels/Platforms';
 import { AERIN_COLOR, NYRA_COLOR } from '../levels/Mechanisms';
@@ -227,6 +228,8 @@ export class Game {
   /** Set where the age turns by itself somewhere in this level. */
   private rhythm: Rhythm | null = null;
   private rumble = 0;
+  /** Prints in the snow, and the snow that flies up from under the feet. */
+  private tracks: SnowTracks | null = null;
 
   constructor(private container: HTMLElement, private levelDef: LevelDef) {
     if (levelDef.rhythm) this.rhythm = new Rhythm(levelDef.rhythm);
@@ -365,6 +368,8 @@ export class Game {
 
     // ---------- UI & effects
     this.fx = new TimeShiftEffect(this.container);
+    if (this.levelDef.environment === 'temporalPeaks') this.scene.add((this.tracks = new SnowTracks(this.levelDef)).root);
+    if (this.tracks) this.env.noAO.push(this.tracks.root);
     this.abilityFx = new AbilityEffects(this.scene, TEMPORAL_FIELD.radius);
     this.echoFx = new EchoSightEffect(this.container);
     // Combat (Enemy Milestone 1): only levels with encounters get attack, vitality and enemies
@@ -694,6 +699,7 @@ export class Game {
     this.echoFx.setStrength(this.echo.strength);
     this.renderCombat(this.state === 'paused' ? 0 : dt);
     this.renderPastSelf(this.state === 'playing' ? dt : 0);
+    if (this.tracks && this.state === 'playing') this.leaveTracks(this.tracks, dt);
     this.post?.setEcho(this.echo.strength);
 
     if (this.state === 'menu') {
@@ -1232,6 +1238,12 @@ export class Game {
     const res = this.time.shift((target) => this.level.checkShiftSafety(target, p.x, p.y, p.z));
     if (!res.ok) { this.rhythm!.wait(); return; }
     this.eraTurned();
+  }
+
+  private leaveTracks(tracks: SnowTracks, dt: number): void {
+    const p = this.player.renderPosition;
+    tracks.walk(this.player, { x: p.x, feet: p.y - 0.82, z: p.z, grounded: this.player.move.grounded }, dt);
+    tracks.update(dt);
   }
 
   private updateEraVisuals(): void {
