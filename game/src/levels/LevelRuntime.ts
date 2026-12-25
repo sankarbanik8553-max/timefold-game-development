@@ -9,6 +9,7 @@ import { playerRect, rectsOverlap } from '../physics/PhysicsWorld';
 import { TemporalObject } from '../time/TemporalObject';
 import { existsIn, type Era, type ShiftCheck } from '../time/TimeState';
 import { buildBlock, buildDecor, buildPier } from '../environments/props';
+import { Avalanche } from './Avalanche';
 import { landAt, pierUnder, RAVINE } from '../environments/footing';
 import { acrossOf, laneOf, ROAD, solidZ } from '../config/road';
 import type { Materials } from '../environments/materials';
@@ -50,6 +51,8 @@ export class LevelRuntime {
   private crystalOff: THREE.MeshStandardMaterial;
   /** Interactables, puzzles, doors, Echo Sight reveals and collectibles. */
   readonly mech: Mechanisms;
+  /** Level 21: the snow that hangs over the road, until it does not. */
+  avalanche: Avalanche | null = null;
 
   constructor(readonly def: LevelDef, scene: THREE.Scene, private physics: PhysicsWorld, M: Materials) {
     scene.add(this.root);
@@ -66,6 +69,10 @@ export class LevelRuntime {
       const pier = buildPier(u.w, u.h / 2, u.y - foot, M, false);
       pier.position.set(u.x, u.y, 0);
       this.root.add(pier);
+    }
+    if (def.avalanche) {
+      this.avalanche = new Avalanche(def.avalanche, M);
+      this.root.add(this.avalanche.root);
     }
     def.blocks.forEach((b, i) => {
       const solid = b.solid !== false;
@@ -153,6 +160,7 @@ export class LevelRuntime {
   }
 
   setEra(era: Era, instant = false): void {
+    this.avalanche?.setEra(era);
     for (const t of this.temporal) t.setEra(era, instant);
     this.mech.setEra(era, instant);
   }
@@ -266,6 +274,7 @@ export class LevelRuntime {
     this.placeGlow(x);
     for (const t of this.temporal) t.update(dt);
     this.mech.update(dt, time);
+    this.avalanche?.update(dt);
     this.goalRing.rotation.x = time * 0.6;
     this.goalRing.rotation.y = time * 0.9;
     this.goalCore.rotation.y = time * 1.5;

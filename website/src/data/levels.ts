@@ -175,6 +175,13 @@ const DEVELOPED: Record<number, LevelDetails> = {
     collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
     rewards: ['The road to the peaks'],
   },
+  21: {
+    name: 'The Frozen Timeline', objective: 'Outrun a thousand years of snow',
+    description: 'A whole avalanche hangs in the air and does not fall. Boulders move only while you stand on them. Do not wake the rest.',
+    puzzleCategory: 'Boulders stuck in time, and a chase', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The second that was let go'],
+  },
 };
 
 function buildLevels(): Level[] {

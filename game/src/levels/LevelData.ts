@@ -219,6 +219,11 @@ export interface MoverDef extends BoxDef {
   orbit?: number;
   /** Where in its cycle it begins, 0 to 1 (wheel: 0 is the left side). */
   start?: number;
+  /**
+   * Stuck in time (Level 21): it moves only while someone stands on it, stops at the far end, and
+   * some seconds after he has left it goes back to where it was.
+   */
+  still?: boolean;
 }
 
 /**
@@ -289,6 +294,13 @@ export interface SeekDef {
 /** A stretch of road where the age changes by itself, on a beat, always after a warning (Level 18). */
 export interface RhythmDef { from: number; to: number; every: number; warn: number }
 
+/**
+ * An avalanche stopped in the middle of its fall (Level 21). It hangs over the road until he passes
+ * `wake` in the Present; then it comes, from `from` to `to`, always a little slower than he runs.
+ * Whoever it reaches is back at the last waystone. In the Past it has not fallen yet.
+ */
+export interface AvalancheDef { wake: number; from: number; to: number; speed: number; hang: number }
+
 export interface LevelDef {
   id: string;
   /** Level number 1-20; 0 for unnumbered preview levels. */
@@ -330,4 +342,5 @@ export interface LevelDef {
   mirrors?: MirrorDef[];
   seek?: SeekDef;
   rhythm?: RhythmDef;
+  avalanche?: AvalancheDef;
 }

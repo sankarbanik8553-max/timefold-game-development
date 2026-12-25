@@ -20,7 +20,7 @@ import { CHAPTERS, TOTAL_LEVELS } from '../src/config/levels';
 
 describe('Campaign registry (Chapters 1–5)', () => {
   it('holds Chapter 1 (Levels 1–4), Chapter 2 (5–6), Chapter 3 (7–8), Chapter 4 (9–11) and Chapter 5 (from 12), each in its chapter', () => {
-    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual(Array.from({ length: 21 }, (_, i) => i + 1));
     for (const d of CAMPAIGN_LEVELS) {
       expect(d.preview).toBeFalsy();
       expect(CHAPTERS.find((c) => c.id === d.chapter)!.levels).toContain(d.number);
@@ -89,7 +89,7 @@ describe('Progression rules', () => {
     expect(ch.length).toBe(8);
     expect(ch[0].built && ch[1].built && ch[2].built && ch[3].built).toBe(true);
     expect(ch[4].levels.filter((l) => l.built).map((l) => l.number)).toEqual([12, 13, 14, 15, 16, 17, 18, 19]);
-    expect(ch[5].levels.filter((l) => l.built).map((l) => l.number)).toEqual([20]);
+    expect(ch[5].levels.filter((l) => l.built).map((l) => l.number)).toEqual([20, 21]);
     expect(ch.slice(6).every((c) => !c.built && c.levels.every((l) => !l.built))).toBe(true);
     expect(ch.flatMap((c) => c.levels).length).toBe(50);
   });

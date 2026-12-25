@@ -226,6 +226,7 @@ export class Game {
 
   /** Set where the age turns by itself somewhere in this level. */
   private rhythm: Rhythm | null = null;
+  private rumble = 0;
 
   constructor(private container: HTMLElement, private levelDef: LevelDef) {
     if (levelDef.rhythm) this.rhythm = new Rhythm(levelDef.rhythm);
@@ -535,6 +536,7 @@ export class Game {
     this.ui.setCharacter('aaron', this.preview);
     this.time.reset('present');
     this.rhythm?.reset();
+    this.level.avalanche?.reset();
     this.level.setEra('present', true);
     this.env.setEraBlend(0);
     this.fx.setEra(false);
@@ -768,6 +770,7 @@ export class Game {
     }
 
     if (this.rhythm) this.beat(dt);
+    if (this.level.avalanche && this.runFrom(dt)) return;
 
     // Echo Sight: tick, then let mechanisms reveal/solidify (never inside Aaron)
     const wasActive = this.echo.active;
@@ -1204,6 +1207,20 @@ export class Game {
     if (!this.save.data.settings.reduceMotion) this.cam.addShake(0.08);
   }
 
+  /** The avalanche wakes, comes and may reach him. True when it has. */
+  private runFrom(dt: number): boolean {
+    const a = this.level.avalanche!, x = this.player.position.x;
+    const news = a.step(dt, x, this.time.era);
+    if (news === 'woke') { this.audio.play('guardianWake'); this.ui.toast('The slope wakes. Run!', 'warn'); }
+    else if (news === 'spent') { this.audio.play('guardianSlam'); this.ui.toast('It lies still again', 'success'); }
+    else if (news === 'caught') { this.respawn(); return true; }
+    else if (a.state === 'falling') {
+      this.rumble -= dt;
+      if (this.rumble <= 0) { this.rumble = 0.85 - 0.4 * a.near(x); this.audio.play('guardianWave'); }
+    }
+    return false;
+  }
+
   /** Where time will not listen to Aaron it turns by itself, always after a warning. */
   private beat(dt: number): void {
     const p = this.player.position;
@@ -1256,6 +1273,7 @@ export class Game {
     this.falls++;
     const cp = this.checkpoint;
     this.rhythm?.reset();
+    if (this.level.avalanche && cp.x < this.level.avalanche.def.to) this.level.avalanche.reset();
     // restore the era the checkpoint was reached in, so the route is always valid
     if (this.time.era !== cp.era) {
       this.time.era = cp.era;

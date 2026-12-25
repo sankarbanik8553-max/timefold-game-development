@@ -294,4 +294,22 @@ export const ROADS = {
       stones, thin, gap, walk(24),
     ],
   },
+  l21: {
+    level: 21, levelId: 'ch6-frozen-timeline', at: 142, top: 0, look: 'peaks',
+    pieces: [
+      walk(6), stones, thin, walls,
+      {
+        kind: 'fight', id: 'l21-snow-blind', name: 'Snow Blind', objective: 'Clear the slope', enemies: ['riftHound', 'shadowling', 'memoryPhantom', 'riftHound', 'shadowling', 'echoWisp'], together: 2, bell: true,
+      },
+      mover, thin, paths, steps,
+      {
+        kind: 'fight', id: 'l21-stopped-clock', name: 'The Stopped Clock', objective: 'Hold on to the second', enemies: ['shadowling', 'memoryPhantom', 'chronariDrone', 'riftHound', 'shadowling', 'memoryPhantom'], together: 2, post: true,
+      },
+      present, thin, walls, gap, mover,
+      {
+        kind: 'fight', id: 'l21-thaw', name: 'The Thaw', objective: 'Reach the warm stone', enemies: ['memoryPhantom', 'riftHound', 'shadowling', 'crystalStalker', 'shadowling', 'riftHound'], together: 2, bell: true,
+      },
+      thin, stones, gap, walk(26),
+    ],
+  },
 } satisfies Record<string, RoadDef>;

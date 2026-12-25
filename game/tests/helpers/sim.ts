@@ -44,6 +44,8 @@ export class Sim {
   level!: LevelRuntime;
   player!: Player;
   rhythm: Rhythm | null = null;
+  /** Steps in which the avalanche had him. */
+  caught = 0;
 
   static async create(def: LevelDef): Promise<Sim> {
     const s = new Sim();
@@ -80,6 +82,7 @@ export class Sim {
       this.level.mech.setTemporalField({ active: this.field.active, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius });
       this.level.mech.update(FIXED_DT, 0);
       // only the way back is asked for here: a level tells of a hidden place once, and that belongs to the test
+      if (this.level.avalanche?.step(FIXED_DT, p.x, this.time.era) === 'caught') this.caught++;
       const to = this.level.warpAt(p.x, p.y, this.time.era, p.z)?.to;
       if (to) this.player.teleport(to.x, to.y);
     }

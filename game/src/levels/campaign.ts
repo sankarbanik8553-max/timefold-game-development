@@ -19,6 +19,7 @@ import { SHATTERED_OBSERVATORY } from './data/shatteredObservatory';
 import { HEART_OF_ECHOES } from './data/heartOfEchoes';
 import { GUARDIAN_OF_THE_CAVERNS } from './data/guardianOfTheCaverns';
 import { ASCENDING_FRONTIER } from './data/ascendingFrontier';
+import { FROZEN_TIMELINE } from './data/frozenTimeline';
 
 /**
  * The campaign levels that are built: Chapter 1 (Levels 1–4, Milestone 4),
@@ -34,7 +35,7 @@ export const CAMPAIGN_LEVELS: readonly LevelDef[] = [
   GEAR_STREET, WORKSHOP, WARDENS_WORKS,
   ANSWERING_DARK, MEMORY_WELL, CRYSTAL_CATHEDRAL, LOST_SETTLEMENT,
   MEMORY_LABYRINTH, SHATTERED_OBSERVATORY, HEART_OF_ECHOES, GUARDIAN_OF_THE_CAVERNS,
-  ASCENDING_FRONTIER,
+  ASCENDING_FRONTIER, FROZEN_TIMELINE,
 ];
 
 export function campaignLevel(n: number): LevelDef | undefined {

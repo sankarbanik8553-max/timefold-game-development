@@ -15,6 +15,8 @@ const S = ROAD.slab;
 export const KAEL_COLOR = 0xb07bff;
 /** Speed multiplier for moving platforms inside Kael's temporal field. */
 export const FIELD_SLOW = 0.25;
+/** A boulder stuck in time waits this long before it goes back. */
+const STILL_WAITS = 2.5;
 /** Seconds of visible warning before an unstable stone phases out. */
 const WARN_TIME = 0.45;
 const FOOT_OFFSET = PLAYER_TUNING.capsuleHalfHeight + PLAYER_TUNING.capsuleRadius;
@@ -45,6 +47,8 @@ interface Mover {
   x: number;
   y: number;
   slowed: boolean;
+  /** still: seconds since anybody stood on it. */
+  idle: number;
 }
 
 export interface TemporalFieldState {
@@ -120,6 +124,7 @@ export class Platforms {
     this.clock = 0;
     for (const m of this.movers) {
       m.phase = m.def.start ?? 0;
+      m.idle = 0;
       Object.assign(m, moverAt(m.def, m.phase));
       m.body.setTranslation({ x: m.x, y: m.y, z: 0 }, true);
     }
@@ -196,12 +201,16 @@ export class Platforms {
     for (const m of this.movers) {
       m.slowed = this.inField(m.x, m.y, m.def.w / 2);
       const speed = m.slowed ? FIELD_SLOW : 1;
-      const phase = (m.phase + (dt / m.def.period) * speed) % 1;
-      const k = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-      const { x: nx, y: ny } = moverAt(m.def, phase, k);
       const top = m.y + m.def.h / 2;
       // riding: feet on the top and not jumping away (grounding flickers while the lift accelerates)
       const riding = vy <= 0.5 && Math.abs(foot - top) < 0.16 && Math.abs(px - m.x) < m.def.w / 2 + PLAYER_TUNING.capsuleRadius * 0.8;
+      let phase = (m.phase + (dt / m.def.period) * speed) % 1;
+      if (m.def.still) {
+        m.idle = riding ? 0 : m.idle + dt;
+        phase = riding ? Math.min(0.5, m.phase + (dt / m.def.period) * speed) : m.idle > STILL_WAITS ? Math.max(0, m.phase - (dt / m.def.period) * 2) : m.phase;
+      }
+      const k = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+      const { x: nx, y: ny } = moverAt(m.def, phase, k);
       // safety: a platform never moves into a player it isn't carrying — it waits
       if (!riding && rectsOverlap(pr, { x: nx, y: ny, w: m.def.w, h: m.def.h }, 0.02)) continue;
       m.phase = phase;
@@ -297,8 +306,24 @@ export class Platforms {
   private buildMover(m: MoverDef): void {
     const { body } = this.physics.addMovingBox({ x: m.x, y: m.y, w: m.w, h: m.h, d: 4 });
     const group = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(m.w, m.h, S), this.M.ruinPast);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(m.w, m.h, S), m.still ? this.M.grass : this.M.ruinPast);
     slab.castShadow = slab.receiveShadow = true;
+    if (m.still) {
+      // a boulder with snow on it; the stones that fell with it hang below
+      const boulder = new THREE.DodecahedronGeometry(1, 1), at = boulder.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < at.count; i++) {
+        const f = 1 + 0.13 * Math.sin(at.getX(i) * 5 + at.getY(i) * 7) + 0.1 * Math.sin(at.getZ(i) * 9);
+        at.setXYZ(i, at.getX(i) * f, at.getY(i) * f, at.getZ(i) * f);
+      }
+      boulder.computeVertexNormals();
+      for (const [x, y, z, s] of [[0, -0.75, 0, 1], [-0.9, -2, 0.8, 0.2], [0.5, -2.3, -0.5, 0.28], [1.2, -1.9, 1.2, 0.14]] as const) {
+        const rock = new THREE.Mesh(boulder, this.M.rock);
+        rock.position.set(x, y, z);
+        rock.scale.set((s === 1 ? m.w * 0.46 : s), s === 1 ? 0.85 : s, s === 1 ? S * 0.44 : s);
+        rock.castShadow = true;
+        group.add(rock);
+      }
+    }
     const trim = new THREE.Mesh(new THREE.BoxGeometry(m.w + 0.12, 0.08, S + 0.1), this.M.gold);
     trim.position.y = m.h / 2 - 0.02;
     const rune = new THREE.MeshStandardMaterial({ color: 0x10202a, emissive: 0x5fe8ff, emissiveIntensity: 1, roughness: 0.3 });
@@ -306,7 +331,7 @@ export class Platforms {
     gem.position.set(0, -m.h / 2 - 0.12, 0.4);
     const band = new THREE.Mesh(new THREE.BoxGeometry(m.w * 0.7, 0.06, 0.02), rune);
     band.position.set(0, 0, S / 2 + 0.01);
-    group.add(slab, trim, gem, band);
+    if (m.still) group.add(slab); else group.add(slab, trim, gem, band);
     this.root.add(group);
     // a faint rail shows the platform's whole path (readable timing, no guessing)
     const len = Math.hypot(m.dx, m.dy);
@@ -319,7 +344,7 @@ export class Platforms {
       rail.rotation.z = Math.atan2(m.dy, m.dx) - Math.PI / 2;
       this.root.add(rail);
     }
-    this.movers.push({ def: m, body, group, rune, phase: 0, x: m.x, y: m.y, slowed: false });
+    this.movers.push({ def: m, body, group, rune, phase: 0, x: m.x, y: m.y, slowed: false, idle: 0 });
     group.position.set(m.x, m.y, 0);
   }
 }
