@@ -70,3 +70,11 @@ Measured on the build server (software drawing), Level 20 at phone size; not on 
 - The hero comes first. Detail is spent on the ground and trees, contrast on him: worn calm path, no litter or twigs on the three paths, haze from just behind the road, softer pictures further back (`soft` in `foliage.ts`), a light that goes with him (`stage` in `characterDepth.ts`) and a soft shadow under his feet.
 - `tests/forestFloor.test.ts` keeps the ground flat under his feet and the path clear.
 
+
+## The 3D world map (website)
+
+- One ground, crowds drawn in one go, no shadows worked out while you look: they are baked into the pictures in `website/public/map/`.
+- `stageQuality()` picks Low, Medium or High from the device; Low draws at normal sharpness with fewer clouds, trees and sparks.
+- With calm motion the land is drawn only when the view moves. The painted map stays as the fallback when 3D is not there.
+- The travel map in the game is one still picture of this land, so it costs nothing extra while playing.
+- Not measured on a real phone yet.

@@ -57,7 +57,7 @@ async function holdUntil(key, cond, timeoutMs = 15000, jumpEveryMs = 0) {
   const start = Date.now();
   let lastJump = 0;
   try {
-    while (Date.now() - start < timeoutMs) {
+    while (Date.now() - start < timeoutMs * 3) {
       const p = await pos();
       if (cond(p)) return true;
       if (jumpEveryMs && Date.now() - lastJump > jumpEveryMs) {

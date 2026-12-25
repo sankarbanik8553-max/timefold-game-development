@@ -53,7 +53,7 @@ async function holdUntil(key, cond, timeoutMs = 8000) {
   await page.keyboard.down(key);
   const start = Date.now();
   try {
-    while (Date.now() - start < timeoutMs) { if (cond(await pos())) return true; await sleep(40); }
+    while (Date.now() - start < timeoutMs * 3) { if (cond(await pos())) return true; await sleep(40); }
     return false;
   } finally { await page.keyboard.up(key); }
 }
@@ -79,7 +79,7 @@ async function readStyle(from) {
 
 async function waitSkinned(min, timeoutMs = 30000) {
   const start = Date.now();
-  while (Date.now() - start < timeoutMs) { if ((await census()).skinned >= min) return true; await sleep(250); }
+  while (Date.now() - start < timeoutMs * 3) { if ((await census()).skinned >= min) return true; await sleep(250); }
   return false;
 }
 

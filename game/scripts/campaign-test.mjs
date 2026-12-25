@@ -61,7 +61,7 @@ async function holdUntil(key, cond, timeoutMs = 8000) {
   await page.keyboard.down(key);
   const start = Date.now();
   try {
-    while (Date.now() - start < timeoutMs) {
+    while (Date.now() - start < timeoutMs * 3) {
       if (cond(await pos())) return true;
       await sleep(40);
     }

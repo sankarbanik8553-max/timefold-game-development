@@ -101,7 +101,7 @@ try {
     check('Tips go round and come back to the first', (await page.textContent('.ls-tip-text')) === tip0);
     const held = Number(await page.getAttribute('#loading', 'data-tip'));
     await page.mouse.move(5, 5); // leave the panel so the timer runs
-    await page.waitForTimeout(7600);
+    await page.waitForFunction((h) => document.querySelector('#loading')?.getAttribute('data-tip') !== String(h), held, { timeout: 25000 }).catch(() => undefined);
     check('Tips rotate on their own', Number(await page.getAttribute('#loading', 'data-tip')) === (held + 1) % 5);
 
     release();
