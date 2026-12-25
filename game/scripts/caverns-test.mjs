@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
-const PORT = 4197;
+const PORT = 4231;
 const BASE = `http://localhost:${PORT}/`;
 const LAST = 21; // the last level in src/levels/campaign.ts
 const SHOTS = process.argv.includes('--shots');
