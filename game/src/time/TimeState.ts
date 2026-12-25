@@ -17,7 +17,7 @@ export class TimeState {
   unlocked = true;
   shiftsThisLevel = 0;
 
-  constructor(public cooldown = 0.9, public transitionDuration = 0.65) {}
+  constructor(public cooldown = 0.9, public transitionDuration = 0.8) {}
 
   get other(): Era {
     return this.era === 'present' ? 'past' : 'present';

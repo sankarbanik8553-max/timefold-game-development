@@ -84,6 +84,36 @@ for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-h
   check(`Level ${level}: no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await page.close();
 }
+// The time change, and standing still: nothing may be worked out anew by the engine
+for (const level of [8, 21]) {
+  const page = await ctx.newPage();
+  await page.setViewportSize({ width: 320, height: 150 });
+  await page.goto(`http://localhost:${PORT}/?level=${level}&quality=medium&noadapt&comfort=0`);
+  await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
+  await page.evaluate(() => window.__timefold.start('play'));
+  await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(async () => {
+    const scene = window.__timefold.scene(), all = new Set();
+    scene.traverse((o) => { for (const m of [o.material].flat()) if (m) all.add(m); });
+    const frames = (n) => new Promise((done) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : done()); f(); });
+    let asked = new Set();
+    for (const m of all) { const key = m.customProgramCacheKey; m.customProgramCacheKey = function () { asked.add(m); return key.call(this); }; }
+    await frames(4); asked = new Set(); await frames(6);
+    const still = asked.size;
+    const light = scene.environment, look = new Map([...all].map((m) => [m, m.transparent])), before = window.__timefold.programs().length;
+    const era = window.__timefold.era?.();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't' }));
+    let swaps = 0, flips = 0;
+    const end = performance.now() + 3500;
+    while (performance.now() < end) { await frames(1); if (scene.environment !== light) swaps++; for (const [m, was] of look) if (m.transparent !== was) flips++; }
+    return { still, swaps, flips, built: window.__timefold.programs().length - before, light: !!light, past: getComputedStyle(document.querySelector('.fx-vignette.past')).opacity, era };
+  });
+  check(`Level ${level}: standing still, no material is worked out anew`, r.still === 0, `${r.still}`);
+  check(`Level ${level}: the time change really happened`, Number(r.past) > 0.9, `edge of the past ${r.past}`);
+  check(`Level ${level}: the time change swaps no light, turns nothing half see-through and builds nothing`, r.light && r.swaps + r.flips + r.built === 0, `${r.swaps}, ${r.flips}, ${r.built}`);
+  await page.close();
+}
 await browser.close();
 stopServer();
 const passed = results.filter((r) => r.ok).length;

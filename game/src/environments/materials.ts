@@ -25,11 +25,10 @@ export function makeMaterials() {
     mushroomGlow: std(0x5fffd0, { emissive: 0x2fe0b0, emissiveIntensity: 1.2 }),
     stem: std(0xe8e0c8),
     /** Hologram used for "temporal echoes" of objects absent in the current era. */
-    echo: new THREE.MeshBasicMaterial({
+    echo: new THREE.LineBasicMaterial({
       color: 0x5fe8ff,
-      wireframe: true,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.4,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),

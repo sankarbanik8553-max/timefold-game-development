@@ -142,7 +142,7 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 .hud-core.past .core-era { color: var(--amber); }
 .hud-core.disabled { opacity: 0.4; }
 .hud-core.foreign { opacity: 0.3; filter: grayscale(0.7); }
-.hud-objective { position: absolute; right: calc(12px + var(--safe-r)); top: calc(12px + var(--safe-t)); padding: 8px 14px; max-width: min(300px, calc(42 * var(--vw))); }
+.hud-objective { position: absolute; right: calc(12px + var(--safe-r)); top: calc(12px + var(--safe-t)); padding: 8px 14px; max-width: var(--obj-w); box-sizing: border-box; }
 .hud-obj-label { font-size: 10px; letter-spacing: 0.25em; color: var(--gold); }
 .hud-obj-text { font-size: 14px; margin-top: 2px; }
 .hud-obj-text.flash { animation: objFlash 1.2s ease-out; }
@@ -228,21 +228,16 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 
 /* ---------------------------------------------------------------- Time Shift FX */
 .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
-.fx-vignette { position: absolute; inset: 0; transition: box-shadow 0.8s, background 0.8s;
-  box-shadow: inset 0 0 120px rgba(0, 30, 40, 0.55); }
-.fx-vignette.past { box-shadow: inset 0 0 140px rgba(120, 70, 10, 0.45); background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 200, 120, 0.08)); }
-.fx-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, rgba(159,243,255,0.55), rgba(34,211,238,0.15) 60%, transparent); }
-.fx-flash.past { background: radial-gradient(circle, rgba(255,230,170,0.55), rgba(255,179,71,0.15) 60%, transparent); }
-.fx-flash.play { animation: flash 0.6s ease-out; }
-.fx-ring { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; opacity: 0;
-  border: 3px solid #9ff3ff; box-shadow: 0 0 24px #22d3ee, inset 0 0 24px #22d3ee; }
-.fx-ring.play { animation: ring 0.75s cubic-bezier(0.2, 0.7, 0.3, 1); }
+/* soft light needs no fine painting: each layer is painted small once and stretched by the graphics chip */
+.fx-vignette, .fx-flash { position: absolute; left: 0; top: 0; width: 25%; height: 25%; transform: scale(4); transform-origin: 0 0; opacity: 0; will-change: transform, opacity; }
+.fx-vignette { transition: opacity 0.8s ease-in-out; box-shadow: inset 0 0 30px rgba(0, 30, 40, 0.55); }
+.fx-vignette.past { box-shadow: inset 0 0 35px rgba(120, 70, 10, 0.45); background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 200, 120, 0.08)); }
+.fx-flash { background: radial-gradient(circle, rgba(159,243,255,0.4), rgba(34,211,238,0.12) 60%, transparent); }
+.fx-flash.past { background: radial-gradient(circle, rgba(255,230,170,0.4), rgba(255,179,71,0.12) 60%, transparent); }
+.fx-ring { position: absolute; left: -15vmax; top: -15vmax; width: 30vmax; height: 30vmax; border-radius: 50%; opacity: 0; will-change: transform, opacity;
+  background: radial-gradient(circle closest-side, transparent 80%, rgba(34,211,238,0.12) 88%, rgba(159,243,255,0.5) 95%, rgba(159,243,255,0.1) 98%, transparent 100%); }
 .fx-layer.deny { animation: deny 0.35s; }
-@keyframes flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes ring { 0% { opacity: 1; transform: scale(0.4); } 100% { opacity: 0; transform: scale(60); border-width: 1px; } }
 @keyframes deny { 0%, 100% { box-shadow: none; } 40% { box-shadow: inset 0 0 80px rgba(255, 60, 80, 0.45); } }
-.reduce-motion .fx-ring.play { animation-duration: 0.01s; }
-.reduce-motion .fx-flash.play { animation: none; }
 
 /* ---------------------------------------------------------------- Echo Sight FX */
 .echo-layer { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
@@ -663,19 +658,22 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 @keyframes era-beat { 50% { opacity: 0.35; transform: scale(1.12); } }
 .about-to-turn { animation: era-beat var(--beat, 0.4s) ease-in-out infinite; box-shadow: 0 0 0 2px rgba(255, 196, 92, 0.75); }
 
+/* The words' width is measured against the objective panel's own limit, so the two can never meet */
+:root { --obj-w: min(300px, calc(42 * var(--vw))); }
+@media (max-height: 460px) { :root { --obj-w: min(300px, calc(34 * var(--vw))); } }
 /* On low screens the words go into the gap beside the hero's name, so they cover no panel */
 @media (max-height: 460px) {
   .lore-card, .lore-card.ornate, .hint, .hint.ornate,
   .touch-ui .lore-card, .touch-ui .lore-card.ornate, .touch-ui .hint, .touch-ui .hint.ornate {
     left: calc(238px + var(--safe-l)); transform: none; top: calc(10px + var(--safe-t)); width: auto;
-    max-width: min(400px, calc(100 * var(--vw) - 492px - var(--safe-l) - var(--safe-r))); max-height: 72px; box-sizing: border-box; overflow: hidden;
+    max-width: min(400px, calc(100 * var(--vw) - 258px - var(--obj-w) - var(--safe-l) - var(--safe-r))); max-height: 72px; box-sizing: border-box; overflow: hidden;
   }
   .hint, .hint.ornate, .touch-ui .hint, .touch-ui .hint.ornate { font-size: 12px; line-height: 1.3; padding: 5px 12px; }
 }
 @media (max-height: 400px) {
   .lore-card, .lore-card.ornate, .hint, .hint.ornate,
   .touch-ui .lore-card, .touch-ui .lore-card.ornate, .touch-ui .hint, .touch-ui .hint.ornate {
-    left: calc(206px + var(--safe-l)); max-width: min(400px, calc(100 * var(--vw) - 452px - var(--safe-l) - var(--safe-r)));
+    left: calc(206px + var(--safe-l)); max-width: min(400px, calc(100 * var(--vw) - 226px - var(--obj-w) - var(--safe-l) - var(--safe-r)));
   }
 }
 /* …unless a fight's name or a boss stands there: then they go between the stick and the buttons */

@@ -17,11 +17,12 @@ chip). They compare builds with each other. They are **not** frame rates a phone
 
 ## Smooth first, richer when earned (`Comfort`)
 
-Steps, in this order: after-effects → shadows → sharpness 1.25 → half the grass and leaves → sharpness 1.0.
+What the picture consists of is decided **behind the loading screen** and never changes while he runs. (It used to change in play: shadows and leaves went in the middle of a run, which looked like a fault.)
 
+- Loading screen: some frames are drawn at their real size and timed (`Game.fit`). Over 13 ms: steps are taken, in this order: after-effects → shadows → sharpness 1.25 → half the grass and leaves → sharpness 1.0.
 - Low quality starts with every step taken; Medium on a phone starts without after-effects.
-- Below 48 frames a second for 1.5 s: the next step is taken.
-- 25 s of play at 57 or more: the **next** level starts one step richer. Never in the middle of a level.
+- In play, below 48 frames a second for 1.5 s: the picture is drawn 7 % less finely, down to 72 %. Nothing else changes. If that is not enough, the **next** level starts one step lighter.
+- 25 s of play at 57 or more: the **next** level starts one step finer or richer.
 - A step that was needed is not undone later. The result is kept on the device (`timefold.comfort`).
 - `?noadapt` in the address keeps the picture the quality starts with; with `&comfort=0` it is the richest one. For tests and photographs.
 
@@ -45,3 +46,20 @@ The full picture costs about twice the old one here, which is why it has to be e
 Every pixel of snow pays for its shader, so the lightest picture leaves out the wind ridges and the glitter and takes the
 thin edge of the snow from the ripple picture instead of noise. Footprints (140), lumps (170) and puffs (26) come from fixed pools: nothing
 is made while playing. The far land gets no contact shadows (they smeared on its slopes). `npm run smoke:lag` also plays Level 21.
+
+## The time change and a calm picture
+
+Measured on the build server (software drawing), Level 20 at phone size; not on a real phone.
+
+| Found | Before | Now |
+| --- | --- | --- |
+| Browser painting during one time change | 560 ms (119 jobs) | 59 ms (62 jobs) |
+| Materials worked out anew in every frame, standing still | 10–17 | 0 |
+| The surrounding light | swapped in one frame, halfway | turns gradually in one picture (`EnvBlend`) |
+| Things of one age | half see-through, then a jump; fine detail and snow lost | dissolve while solid (`time/dissolve.ts`), detail kept |
+| Camera | shaken at each change | still |
+| Shadow edges | grid of the wrong sun in snow levels, wrong step up and down in all | grid of the real sun and size |
+
+- `fx-*` layers: only opacity and transform are animated; painted small once. Never animate a shadow, a border or a gradient over the whole screen.
+- `calmMaterials` (`core/warmUp.ts`): a material may not be shared by single things and crowds; a crowd gets a twin.
+- `scripts/lag-test.mjs` checks both on Levels 8 and 21.

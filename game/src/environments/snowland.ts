@@ -88,13 +88,15 @@ export function snowCover(m: THREE.Material, c: Cover): void {
             // light that went into the snow and comes out blue
             totalEmissiveRadiance += vec3(0.010, 0.022, 0.040) * cover;
             ${fine ? `// single crystals flash as he walks by
-            float away = length(vViewPosition);
-            if (away < 16.0) {
-              vec2 cell = floor(flat2 * 55.0);
+            // only where a crystal is larger than a point of the screen: smaller ones flicker as he runs
+            vec2 wide = fwidth(flat2 * 26.0);
+            float seen = 1.0 - smoothstep(0.35, 0.7, max(wide.x, wide.y));
+            if (seen > 0.0) {
+              vec2 cell = floor(flat2 * 26.0);
               float g = snowH(cell);
               vec3 vd = normalize(vViewPosition);
-              float flash = step(0.988, g) * pow(max(0.0, sin(g * 917.0 + (vd.x + vd.y) * 70.0)), 14.0);
-              totalEmissiveRadiance += vec3(0.75, 0.85, 1.0) * flash * cover * (1.0 - smoothstep(8.0, 16.0, away)) * 0.55;
+              float flash = step(0.988, g) * pow(max(0.0, sin(g * 917.0 + (vd.x + vd.y) * 24.0)), 10.0);
+              totalEmissiveRadiance += vec3(0.75, 0.85, 1.0) * flash * cover * seen * smoothstep(0.42, 0.2, length(fract(flat2 * 26.0) - 0.5)) * 0.4;
             }` : ''}
           }
         }`);

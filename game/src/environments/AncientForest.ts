@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EnvBlend } from './EnvBlend';
 import { buildSnowland, dressForSnow } from './snowland';
 import { landAt, RAVINE } from './footing';
 import { Backdrop } from './Backdrop';
@@ -19,11 +20,11 @@ const SUN_OFFSET = new THREE.Vector3(-10, 15, 7);
 /** A winter sun: low, so that every ripple and every step in the snow has its shadow. */
 const WINTER_SUN = new THREE.Vector3(-14, 9.5, 5.5);
 /** Across and up, as the sun sees the scene. */
-const SHADOW_AXES = (() => {
-  const back = SUN_OFFSET.clone().normalize();
+export function shadowAxes(sun: THREE.Vector3): readonly [THREE.Vector3, THREE.Vector3] {
+  const back = sun.clone().normalize();
   const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
-  return [right, back.clone().cross(right)] as const;
-})();
+  return [right, back.clone().cross(right)];
+}
 
 export class AncientForest {
   private shadowFocus = new THREE.Vector3();
@@ -55,6 +56,8 @@ export class AncientForest {
   /** Materials of photographed leaves and grass; they take the colour of the age. */
   private leafMats: LeafMaterial[] = [];
   private sunFrom = SUN_OFFSET;
+  private shadowAxes!: readonly [THREE.Vector3, THREE.Vector3];
+  private envBlend: EnvBlend | null = null;
   private turfMats: LeafMaterial[] = [];
   /** ForgeGUI-painted far backdrop (null in headless / no-DOM contexts). */
   private backdrop: Backdrop | null = null;
@@ -153,6 +156,7 @@ export class AncientForest {
     this.group.add(this.hemi);
     this.sun = new THREE.DirectionalLight(this.looks.present.sun, this.looks.present.sunIntensity);
     if (this.snowy) this.sunFrom = WINTER_SUN;
+    this.shadowAxes = shadowAxes(this.sunFrom);
     this.sun.position.copy(this.sunFrom);
     if (preset.shadows) {
       this.sun.castShadow = true;
@@ -592,6 +596,7 @@ export class AncientForest {
       return pmrem.fromScene(envScene, 0.02, 0.1, 1000).texture;
     };
     this.envMaps = { present: bake('present'), past: bake('past') };
+    this.envBlend = new EnvBlend(renderer, this.envMaps.present as THREE.CubeTexture, this.envMaps.past as THREE.CubeTexture);
     pmrem.dispose();
     this.setEraBlend(this.eraBlend);
   }
@@ -980,8 +985,9 @@ export class AncientForest {
     this.backdrop?.setEraBlend(t);
     this.backdrop?.setMistColor(this.fog.color);
     if (this.envMaps) {
-      // swap at the midpoint — hidden by the Time Shift flash
-      this.scene.environment = t < 0.5 ? this.envMaps.present : this.envMaps.past;
+      // one picture whose light turns gradually; changing the picture itself was a jump in the middle
+      this.envBlend!.set(t);
+      this.scene.environment = this.envBlend!.texture;
       this.scene.environmentIntensity = this.kit ? 0.8 : 0.55;
       this.hemi.intensity *= this.kit ? 0.7 : 0.45; // IBL now carries most of the ambient light
     }
@@ -991,9 +997,11 @@ export class AncientForest {
     if (this.backdrop) this.backdrop.update(camera ?? focus);
     // shadow frustum follows the player so a small shadow map stays sharp
     // …and moves in whole shadow-map texels: moving by parts of one makes every shadow edge crawl while running
-    const texel = 32 / this.sun.shadow.mapSize.x;
+    // (a texel is as wide as the shadow camera sees across, and not the same up and down)
+    const cam = this.sun.shadow.camera, size = this.sun.shadow.mapSize;
     const f = this.shadowFocus.set(focus.x, focus.y, 0);
-    for (const axis of SHADOW_AXES) {
+    for (const [i, axis] of this.shadowAxes.entries()) {
+      const texel = i === 0 ? (cam.right - cam.left) / size.x : (cam.top - cam.bottom) / size.y;
       const d = f.dot(axis);
       f.addScaledVector(axis, Math.round(d / texel) * texel - d);
     }
@@ -1035,7 +1043,7 @@ export class AncientForest {
     });
     this.scene.fog = null;
     this.scene.environment = null;
-    if (this.envMaps) { this.envMaps.present.dispose(); this.envMaps.past.dispose(); }
+    if (this.envMaps) { this.envMaps.present.dispose(); this.envMaps.past.dispose(); this.envBlend?.dispose(); }
     this.backdrop?.dispose();
   }
 }

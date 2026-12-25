@@ -38,3 +38,30 @@ export function freeze(o: THREE.Object3D): void {
   o.updateWorldMatrix(true, true);
   o.traverse((c) => { c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; });
 }
+
+/**
+ * Two habits of the drawing library cost time in every frame, for nothing:
+ * - a see-through thing drawn on both sides is set up twice for each object;
+ * - a material worn by single things and by crowds (instances) is worked out anew at every change
+ *   from one to the other. The crowd gets a twin: it reads everything from the first one, so a new
+ *   colour still reaches both, but it keeps its own program.
+ */
+export function calmMaterials(scene: THREE.Object3D): void {
+  const kinds = new Map<THREE.Material, Map<string, THREE.Mesh[]>>();
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh, m = mesh.material;
+    if (!m || Array.isArray(m)) return;
+    if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;
+    const crowd = o as THREE.InstancedMesh;
+    const kind = crowd.isInstancedMesh ? (crowd.instanceColor ? 'coloured' : 'crowd') : 'one';
+    const of = kinds.get(m) ?? kinds.set(m, new Map()).get(m)!;
+    (of.get(kind) ?? of.set(kind, []).get(kind)!).push(mesh);
+  });
+  for (const [m, of] of kinds) {
+    if (of.size < 2 || m.userData.fades) continue;
+    for (const [, meshes] of [...of].slice(1)) {
+      const twin = Object.create(m) as THREE.Material;
+      for (const mesh of meshes) mesh.material = twin;
+    }
+  }
+}

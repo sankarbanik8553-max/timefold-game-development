@@ -7,7 +7,7 @@ import { CharacterModel } from '../characters/CharacterModel';
 import { SculptedModel } from '../characters/SculptedModel';
 import { Scenery, useScenery } from '../environments/scenery';
 import { Comfort, COMFORT_STEPS, firstComfort, loadComfort, saveComfort, type ComfortStep } from './Comfort';
-import { warmUp } from './warmUp';
+import { calmMaterials, warmUp } from './warmUp';
 import { powerSamples } from '../characters/PowerFx';
 import { setLite } from '../effects/glowLight';
 import { loadSculpt, SCULPT_IDS, type SculptId } from '../enemies/SculptedEnemy';
@@ -82,6 +82,8 @@ import { preloadSculpts } from '../enemies/SculptedEnemy';
 import { CombatEffects } from '../effects/CombatEffects';
 import { CombatHUD } from '../ui/CombatHUD';
 
+/** Milliseconds one frame may take behind the loading screen; the rest of a 60th is for the game itself. */
+const FRAME_ROOM = 13;
 /** Save flag for an encounter cleared at least once (its one-time reward is claimed). */
 const encounterFlag = (id: string): string => `encounter:${id}`;
 /** Set while a run of the level has its guardian defeated but the spear not yet taken. */
@@ -280,14 +282,46 @@ export class Game {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(96, 40, false);
     this.post?.setSize(96, 40, 1);
+    calmMaterials(this.scene);
     warmUp(this.scene, () => (this.post ? this.post.render(0, true) : this.renderer.render(this.scene, this.cam.camera)));
+    if (await this.fit()) warmUp(this.scene, () => (this.post ? this.post.render(0, true) : this.renderer.render(this.scene, this.cam.camera)));
     this.scene.remove(...bodies);
     // The chip works behind our back: ask for one point of the picture, which waits until all of it is done.
     // Otherwise the loading screen would close early and the rest be paid as a freeze in the first seconds.
     const gl = this.renderer.getContext();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    this.renderer.setPixelRatio(this.pixelRatio);
     this.resize();
+  }
+
+  /**
+   * Still behind the loading screen: draw some frames at their real size and take steps until the
+   * device keeps up, so that nothing has to be taken away while he runs. True when a step was taken.
+   */
+  private async fit(): Promise<boolean> {
+    if (this.noAdapt) return false;
+    const gl = this.renderer.getContext(), dot = new Uint8Array(4);
+    let taken = false;
+    for (;;) {
+      this.resize();
+      const times: number[] = [], began = performance.now();
+      for (let i = 0; i < 9 && (i < 3 || performance.now() - began < 450); i++) {
+        const t = performance.now();
+        if (this.post) this.post.render(0, true); else this.renderer.render(this.scene, this.cam.camera);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); // waits until it is really drawn
+        if (i > 0) times.push(performance.now() - t);
+      }
+      const middle = times.sort((a, b) => a - b)[times.length >> 1];
+      if (middle <= FRAME_ROOM) break;
+      // far too slow: do not try every step in between
+      const steps = middle > FRAME_ROOM * 3 ? COMFORT_STEPS.length : 1;
+      let any = false;
+      for (let i = 0; i < steps; i++) { const s = this.comfort.heavier(); if (s) { this.ease(s); any = true; } }
+      if (!any) break;
+      taken = true;
+      await new Promise((r) => setTimeout(r)); // the loading bar goes on
+    }
+    if (taken) saveComfort(this.quality, this.comfort.level, this.comfort.floor, this.comfort.fine);
+    return taken;
   }
 
   /**
@@ -1209,8 +1243,7 @@ export class Game {
     this.audio.play(past ? 'shiftPast' : 'shiftPresent');
     this.audio.setEra(past);
     const sp = this.worldToScreen(this.player.renderPosition);
-    this.fx.play(sp.x, sp.y, past);
-    if (!this.save.data.settings.reduceMotion) this.cam.addShake(0.08);
+    this.fx.play(sp.x, sp.y, past, this.save.data.settings.reduceMotion);
   }
 
   /** The avalanche wakes, comes and may reach him. True when it has. */
@@ -1785,30 +1818,28 @@ export class Game {
   private resize(): void {
     const w = this.container.clientWidth || window.innerWidth;
     const hgt = this.container.clientHeight || window.innerHeight;
+    const ratio = this.pixelRatio * this.comfort.fine;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, hgt);
-    this.post?.setSize(w, hgt, this.pixelRatio);
+    this.post?.setSize(w, hgt, ratio);
     this.cam.resize(w / hgt);
   }
 
   /** Watch the frame rate and make the picture cheaper when the device cannot keep up. */
   private trackPerformance(dt: number): void {
     const watching = !this.noAdapt && this.state === 'playing' && performance.now() - this.hiddenAt >= 2000;
-    const step = this.comfort.frame(dt, watching);
-    if (this.comfort.proven) { this.comfort.proven = false; saveComfort(this.quality, this.comfort.level - 1, this.comfort.floor); }
-    if (!step) return;
-    this.ease(step);
-    this.resize();
-    saveComfort(this.quality, this.comfort.level, this.comfort.floor);
+    const was = this.comfort.level, coarser = this.comfort.frame(dt, watching);
+    if (this.comfort.proven) { this.comfort.proven = false; saveComfort(this.quality, ...this.comfort.richer()); }
+    if (coarser) this.resize();
+    // a lighter picture is kept for the next level: nothing disappears in the middle of this one
+    if (coarser || this.comfort.level !== was) saveComfort(this.quality, this.comfort.level, this.comfort.floor, this.comfort.fine);
   }
 
   private ease(step: ComfortStep): void {
     if (step === 'effects') { while (this.post?.degrade()); }
     else if (step === 'shadows') this.env.dropShadows();
     else if (step === 'foliage') this.env.thinFoliage();
-    else {
-      this.pixelRatio = Math.min(this.pixelRatio, step === 'sharpness' ? 1.25 : 1);
-      this.renderer.setPixelRatio(this.pixelRatio);
-    }
+    else this.pixelRatio = Math.min(this.pixelRatio, step === 'sharpness' ? 1.25 : 1);
   }
 
   private exposeDebug(): void {

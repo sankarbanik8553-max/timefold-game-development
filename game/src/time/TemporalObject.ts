@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { dissolves } from './dissolve';
 import { existsIn, type Era, type Presence } from './TimeState';
 
 /**
  * Something that exists in only one era (spec §9.1). Owns:
- *  - the real meshes, faded/scaled in and out during a shift,
+ *  - the real meshes, dissolved in and out during a shift,
  *  - an optional collider, toggled instantly at shift time,
  *  - a "temporal echo": a faint cyan hologram of the object, shown while it is
  *    absent, so players can read what a shift will do (clear puzzle feedback).
@@ -12,7 +13,9 @@ import { existsIn, type Era, type Presence } from './TimeState';
 export class TemporalObject {
   readonly group = new THREE.Group();
   readonly echo = new THREE.Group();
-  private materials: { m: THREE.Material & { opacity: number }; base: number }[] = [];
+  private here = { value: 1 };
+  private casters: THREE.Mesh[] = [];
+  private echoes: { m: THREE.Material; base: number }[] = [];
   private visibility = 1; // eased 0..1
   private target = 1;
 
@@ -30,20 +33,26 @@ export class TemporalObject {
       // clone materials so fading one object never affects shared materials
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       const cloned = mats.map((m) => {
-        const c = m.clone() as THREE.Material & { opacity: number };
-        c.userData.fades = true;
-        this.materials.push({ m: c, base: c.opacity });
+        const c = m.clone();
+        dissolves(c, m, this.here);
         return c;
       });
       mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+      if (mesh.castShadow) this.casters.push(mesh);
       if (echoMaterial && !mesh.userData.noEcho) {
-        const e = new THREE.Mesh(mesh.geometry, echoMaterial);
+        const e = new THREE.LineSegments(outline(mesh.geometry), echoMaterial);
         mesh.updateWorldMatrix(true, false);
         e.matrixAutoUpdate = false;
         e.matrix.copy(mesh.matrixWorld);
         this.echo.add(e);
       }
     });
+    if (echoMaterial && this.echo.children.length) {
+      // its own copy, so the outline can come softly while the thing itself goes
+      const own = echoMaterial.clone();
+      this.echoes.push({ m: own, base: own.opacity });
+      for (const e of this.echo.children) (e as THREE.LineSegments).material = own;
+    }
   }
 
   /** Apply an era immediately (collider + target visibility). */
@@ -57,7 +66,7 @@ export class TemporalObject {
 
   update(dt: number): void {
     if (this.visibility === this.target) return;
-    const speed = this.target > this.visibility ? 2.4 : 3.4;
+    const speed = this.target > this.visibility ? 1.9 : 2.2;
     this.visibility = this.target > this.visibility
       ? Math.min(this.target, this.visibility + dt * speed)
       : Math.max(this.target, this.visibility - dt * speed);
@@ -66,21 +75,18 @@ export class TemporalObject {
 
   private apply(): void {
     const v = this.visibility;
-    const fading = v > 0 && v < 1;
-    for (const { m, base } of this.materials) {
-      m.transparent = fading || base < 1;
-      m.opacity = base * v;
-      m.depthWrite = !fading;
-    }
+    this.here.value = v * v * (3 - 2 * v);
     this.group.visible = v > 0.001;
-    // "materialise" from slightly below/smaller
-    const s = 0.9 + 0.1 * easeOut(v);
-    this.group.scale.set(1, s, 1);
-    this.group.position.y = (1 - easeOut(v)) * -0.25;
+    for (const c of this.casters) c.castShadow = v > 0.5;
+    for (const { m, base } of this.echoes) m.opacity = base * (1 - v);
     this.echo.visible = v < 0.999;
   }
 }
 
-function easeOut(t: number): number {
-  return 1 - (1 - t) * (1 - t);
+const outlines = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** The edges of a thing, without the many fine lines inside its faces (they flickered as he ran past). */
+function outline(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let o = outlines.get(g);
+  if (!o) outlines.set(g, o = new THREE.EdgesGeometry(g, 32));
+  return o;
 }
