@@ -1,6 +1,6 @@
 /**
  * The four story bosses, so chapters, docs and tests agree on where they belong. The Warden
- * (Level 11) and the Echo Guardian (Level 13) are built; their fights are data in
+ * (Level 11) and the Echo Guardian (Level 19; an echo of it in Level 13) are built; their fights are data in
  * src/bosses/GuardianConfig.ts. The others are only
  * reserved: nothing spawns them, and the HUD's boss readout appears only for a boss that exists.
  */

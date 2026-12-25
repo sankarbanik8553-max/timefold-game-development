@@ -200,7 +200,10 @@ hunt; it holds its ground.*
 - **Era**: both; the ward of phase 3 belongs to one. **Reward**: the Time Spear and the end of Chapter 4. No Rubies.
 - **Look**: sculpted body (`warden-body.glb`), posts, grates and steam made in code. One piece without a skeleton, moved in code.
 
-## The Echo Guardian — implemented (Milestone 8, second boss)
+## The Echo Guardian — implemented (second boss, Level 19; an echo of it in Level 13)
+> Since 2026-12-25 Level 13 has an echo of it with the first two phases below (`WELL_ECHO`). The real one (`ECHO_GUARDIAN`) stands in Level 19:
+> *Two Memories*, *The Choir* (walls of sound on two of the three paths, step to the quiet one), *A Hall of Itself* and *Every Moment at Once*.
+
 
 - **Where**: the bottom of the Memory Well, Level 13. It keeps every sound the caverns ever heard. It is not evil: it makes sure nothing is lost.
 - Its core opens only after an attack and closes after two strikes.

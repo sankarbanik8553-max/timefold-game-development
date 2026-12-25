@@ -3,7 +3,7 @@ import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
 
 /**
- * Chapter 5 · Level 13 — "The Memory Well". The end of the chapter, and the Echo Guardian.
+ * Chapter 5 · Level 13 — "The Memory Well". An echo of the Echo Guardian stands at its bottom.
  * Story: what the Engine heard, and what happened the night it was told to hold one moment: the
  * Great Fracture. Who gave the order stays unsaid (the Keeper is Chapter 7–8's story).
  *
@@ -14,7 +14,7 @@ import type { LevelDef } from '../LevelData';
  *   3. The light in the well (x 44–61): Echo Sight steps up to the high prism, turn it down, turn
  *      the low one to the door.
  *   4. The wall that never was (x 66).
- *   5. The road (roads.ts), then the Echo Guardian and the Time Spear (src/bosses/GuardianConfig.ts).
+ *   5. The road (roads.ts), then the echo of the Guardian and the memory of a spear (src/bosses/GuardianConfig.ts).
  * Optional: the Well Keeper's Shelf (secret, relic, a Ruby behind a false wall), a Ruby only Echo
  * Sight shows, a Time Shard, two memories, a data log.
  * Ground top surface is y = 0.
@@ -33,7 +33,7 @@ export const MEMORY_WELL: LevelDef = layRoad({
     title: 'The Memory Well',
     text: 'The voice that answered Aaron is close now, and it is not one voice. It is a market, a storm, a lullaby, ten thousand goodbyes. At the bottom of the caverns everything the Engine ever heard has run together like rain. And in the middle of it something stands very still, making sure that none of it is lost.',
   },
-  outro: 'The Guardian looks at each of you in turn, as if it were writing you down. Then it steps aside, and for the first time in a thousand years the well is quiet.',
+  outro: 'For the first time in a thousand years the well is quiet. Behind it, where there was only rock, a passage stands open.',
   chapterEnding: {
     title: 'The Night of the Great Fracture',
     text: 'The last echo is the oldest. A hall, a great machine, a quiet and polite voice: "Hold this one." Then the sound of every clock in the world stopping between two ticks — and breaking. That was the Great Fracture. Not an attack. Not an accident. An order. "It did not want to," says Kael. "Listen. It said no. It said no, and they turned it on." The voice that gave the order has no name in the well. Someone has cut it out. Behind the well, a wall that somebody built in a hurry. Aerin puts her hand on it. "There is a road in there," she says. "A forgotten one. And somebody is singing at the other end."',
@@ -46,8 +46,8 @@ export const MEMORY_WELL: LevelDef = layRoad({
     'Find the way through the rock',
     'Follow the last echo',
     'Reach the bottom of the well',
-    'Answer the Echo Guardian',
-    'Take the Time Spear',
+    'Answer what stands at the well',
+    'Reach for the spear',
   ],
   blocks: [
     { x: 9, y: -2, w: 28, h: 4, style: 'ground' }, // -5 → 23

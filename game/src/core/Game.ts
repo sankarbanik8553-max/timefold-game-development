@@ -784,7 +784,7 @@ export class Game {
     const near = mech.nearest(p.x, p.y);
     const spear = this.combat.guardian?.canClaim(p.x, p.y) ?? false;
     const post = this.combat.nearPost(p.x, p.y);
-    this.ui.showInteract(spear ? 'Take the Time Spear' : post ? this.combat.postPrompt(post).text : near ? this.interactLabel(near) : null);
+    this.ui.showInteract(spear ? this.combat.guardian!.def.prize?.take ?? 'Take the Time Spear' : post ? this.combat.postPrompt(post).text : near ? this.interactLabel(near) : null);
     if (inp.pressed('interact')) {
       if (spear) this.claimSpear();
       else if (post) {
@@ -1562,7 +1562,7 @@ export class Game {
           break;
         case 'guardianFalls':
           this.audio.play('guardianFall');
-          this.abilityFx.burst(e.x, 1.4, 0x7ee8ff, 48, 4, 0.12, 1.4);
+          this.abilityFx.burst(e.x, this.combat.guardian!.y + 1.4, 0x7ee8ff, 48, 4, 0.12, 1.4);
           if (!calm) this.cam.addShake(0.3);
           break;
         case 'spearFree': {
@@ -1571,7 +1571,7 @@ export class Game {
           this.spearView?.pulse();
           this.combat.vitality.heal();
           this.advanceObjective(g.def.objectives.claim);
-          this.combatHud.showCleared('The Time Spear is free');
+          this.combatHud.showCleared(g.def.prize?.free ?? 'The Time Spear is free');
           this.save.data.storyFlags[guardianFlag(g.def.id)] = true;
           void this.save.save();
           break;
@@ -1632,7 +1632,7 @@ export class Game {
     this.player.frozen = true;
     this.audio.play('spearClaim');
     this.ui.showInteract(null);
-    this.abilityFx.burst(g.def.spear.x, 1.8, 0xffd27a, 48, 3.4, 0.12, 1.3);
+    this.abilityFx.burst(g.def.spear.x, g.y + 1.8, 0xffd27a, 48, 3.4, 0.12, 1.3);
   }
 
   private completeLevel(): void {

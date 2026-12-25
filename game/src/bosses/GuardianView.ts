@@ -1,3 +1,4 @@
+import { LANES } from '../config/road';
 import * as THREE from 'three';
 import { glowLight } from '../effects/glowLight';
 import { drawnAt } from '../utils/drawn';
@@ -82,6 +83,8 @@ export class GuardianView {
   private reach: THREE.Mesh;
   private laneMat = this.reachMat.clone(); // the path of a wave
   private lanes: THREE.Mesh[] = [];
+  /** 'chorus': the two paths that will sing, and the quiet one. */
+  private song: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
   private shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.45, depthWrite: false });
   private waves: WaveMesh[] = [];
   private waveGeo = (() => {
@@ -232,7 +235,16 @@ export class GuardianView {
     shadow.position.y = 0.215;
     this.light.position.set(0, 1.5, 1.4);
     this.root.add(b, this.ward, this.reach, ...this.lanes, shadow, this.light);
+    if (def.phases.some((p) => p.attacks.includes('chorus'))) for (const z of LANES) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#ff6fd8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(20, 1.5).rotateX(-Math.PI / 2), mat);
+      mesh.name = 'guardian-song';
+      mesh.position.set(0, 0.07, z);
+      this.root.add(mesh);
+      this.song.push({ mesh, mat });
+    }
     this.root.name = 'guardian';
+    this.floor = def.arena.groundY;
     scene.add(this.root);
   }
 
@@ -488,12 +500,21 @@ export class GuardianView {
     this.reach.scale.x = g.def.slam.reach * 2;
     this.laneMat.opacity = a === 'wave' || a === 'tidebreak' ? strength * 0.8 : 0;
     this.lanes.forEach((l, i) => { l.visible = a === 'tidebreak' || (i ? 1 : -1) === g.facing; });
+    const beat = still ? 1 : 0.75 + 0.25 * Math.sin(t * 14);
+    this.song.forEach(({ mesh, mat }, i) => {
+      const on = g.attack === 'chorus' && (s === 'windup' || s === 'strike');
+      mesh.position.x = g.facing * 10;
+      mat.color.set(i === g.quiet ? '#7ee8ff' : '#ff6fd8');
+      mat.opacity = on ? (i === g.quiet ? 0.12 : (0.2 + 0.45 * g.telegraph) * beat) : 0;
+    });
     if (this.echoLook) this.syncEchoes(g, dt, elapsed, still, echo);
     this.syncWaves(g.waves, t);
   }
 
   /** The age the player is in, so waves and ward of the other age are only a shimmer. */
   era: 'present' | 'past' = 'present';
+
+  private floor = 0;
 
   private syncWaves(waves: readonly Wave[], t: number): void {
     while (this.waves.length < waves.length) {
@@ -512,8 +533,9 @@ export class GuardianView {
       const w = waves[i];
       m.group.visible = Boolean(w);
       if (!w) return;
-      m.group.position.set(w.x, 0, 0.1);
-      m.group.scale.set(w.dir, 1 + 0.06 * Math.sin(t * 20), 1);
+      const wall = w.lane !== undefined;
+      m.group.position.set(w.x, this.floor, wall ? LANES[w.lane!] : 0.1);
+      m.group.scale.set(w.dir, (wall ? 3.4 : 1) + 0.06 * Math.sin(t * 20), wall ? 0.95 : 1);
       const here = w.era === this.era;
       m.mat.opacity = here ? 0.7 : 0.12;
       m.foam.opacity = here ? 0.95 : 0.12;

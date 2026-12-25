@@ -43,6 +43,7 @@ export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
   { number: 16, id: 'ch5-memory-labyrinth' },
   { number: 17, id: 'ch5-shattered-observatory' },
   { number: 18, id: 'ch5-heart-of-echoes' },
+  { number: 19, id: 'ch5-guardian-of-the-caverns' },
 ];
 
 export type GraphicsSetting = 'auto' | 'low' | 'medium' | 'high';

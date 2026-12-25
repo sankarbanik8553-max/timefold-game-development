@@ -7,11 +7,13 @@ import type { ControlPostDef } from '../levels/data/encounters';
 const FAR = roadLength(ROADS.l6);
 const CITY = roadLength(ROADS.l11);
 const WELL = roadLength(ROADS.l13);
+const DEEP = roadLength(ROADS.l19);
 
 /**
  * Data for the keeper of a Time Spear (ENCOUNTER_DESIGN.md · Guardians). It is not a regular
  * enemy (EnemyRegistry). Level 6 has a nameless guardian; Level 11's keeper is the first of
- * the four named story bosses (BossManager): the Warden; Level 13's is the second, the Echo Guardian.
+ * the four named story bosses (BossManager): the Warden. Level 13 has an echo of the second one,
+ * which stands in Level 19 itself: the Echo Guardian.
  */
 export type GuardianAttack =
   /** Fists come down: hurts everything within `reach` on both sides. Step back or leap. */
@@ -23,7 +25,9 @@ export type GuardianAttack =
   /** Every other grate in the floor lights up, then blows steam. Stand between the lit ones. */
   | 'vents'
   /** The places of its last slams strike once more, all together. Stand where it has not struck. */
-  | 'recall';
+  | 'recall'
+  /** Walls of sound along two of the three paths, too high to leap. Step to the open path, or be in the other age. */
+  | 'chorus';
 
 export interface GuardianPhase {
   /** Shown in the HUD: "Phase 2 · The Ward". */
@@ -95,6 +99,8 @@ export interface GuardianDef {
     sleeps: string;
   };
   objectives: { fight: number; claim: number };
+  /** What stands at the end, when it is not a real Time Spear. */
+  prize?: { take: string; free: string };
   lore: { title: string; text: string };
 }
 
@@ -224,16 +230,14 @@ export const WARDEN: GuardianDef = {
 };
 
 /**
- * The Echo Guardian — the boss of Chapter 5 (Level 13). It keeps every sound the caverns ever
- * heard, and fights with memory: its own blows come back, and it hides among echoes of itself.
- * Four phases, each with one idea: remember where it struck, tell the true from the false, the
- * two ages with remembered blows, and all of it faster.
+ * Level 13: an echo of the Echo Guardian, left behind at the well. It fights with memory: its own
+ * blows come back, and it hides among echoes of itself. Two phases; the real one waits in Level 19.
  */
-export const ECHO_GUARDIAN: GuardianDef = {
+export const WELL_ECHO: GuardianDef = {
   id: 'echo-guardian',
   level: 13,
   levelId: 'ch5-memory-well',
-  name: 'Echo Guardian',
+  name: 'Echo of the Guardian',
   look: 'echo',
   trigger: { x: 105 + WELL, y: 1.5, w: 13, h: 4 },
   arena: { minX: 94 + WELL, maxX: 112.4 + WELL, groundY: 0 },
@@ -261,6 +265,45 @@ export const ECHO_GUARDIAN: GuardianDef = {
         touch: 'Three of it, and only one is real. Echo Sight shows which. Only the real one has a shadow.',
       },
     },
+  ],
+  texts: {
+    found: 'A Time Spear, humming. Something that was not there a moment ago is standing next to it.',
+    closed: 'Its core is closed. It opens after an attack.',
+    falseEcho: 'Only an echo. Echo Sight shows the real one.',
+    sleeps: 'The echo goes back to listening.',
+  },
+  objectives: { fight: 7, claim: 8 },
+  prize: { take: 'Reach for the spear', free: 'The way to the spear is free' },
+  lore: {
+    title: 'The Memory of a Spear',
+    text: 'Your hand goes through it. Not a spear, only the memory of one, and the thing that guarded it was only a memory too. "Below," it says, already fading. "The one who remembers me is below."',
+  },
+};
+
+/**
+ * The Echo Guardian — the boss of Chapter 5 (Level 19), who keeps every sound the caverns ever
+ * heard. Stronger than its echo in Level 13, and it sings: walls of sound on two of the three paths.
+ * Four phases, each with one idea: two ages with remembered blows, find the open path, both among
+ * false figures, and all of it faster.
+ */
+export const ECHO_GUARDIAN: GuardianDef = {
+  id: 'echo-guardian-true',
+  level: 19,
+  levelId: 'ch5-guardian-of-the-caverns',
+  name: 'Echo Guardian',
+  look: 'echo',
+  trigger: { x: 100 + DEEP, y: 9.5, w: 13, h: 4 },
+  arena: { minX: 89 + DEEP, maxX: 107.4 + DEEP, groundY: 8 },
+  home: 105.4 + DEEP,
+  spear: { x: 102.6 + DEEP, y: 8.2 },
+  leaveDistance: 5,
+  halfWidth: 0.8,
+  height: 2.5,
+  slam: { reach: 2.5, height: 1.1, damage: 2 },
+  wave: { speed: 7.4, halfWidth: 0.35, height: 0.75, damage: 1 },
+  recall: { halfWidth: 1.5, height: 2.6, damage: 1 },
+  echoSpots: [92 + DEEP, 98 + DEEP, 104 + DEEP],
+  phases: [
     {
       name: 'Two Memories', health: 5, flinch: 2, attacks: ['slam', 'wave', 'recall'], telegraph: 1, open: 2.4, speed: 2.2, ward: true,
       hint: {
@@ -269,15 +312,29 @@ export const ECHO_GUARDIAN: GuardianDef = {
       },
     },
     {
-      name: 'Every Moment at Once', health: 5, flinch: 2, attacks: ['slam', 'tidebreak', 'recall'], telegraph: 0.9, open: 1.9, speed: 2.5, ward: false,
+      name: 'The Choir', health: 5, flinch: 2, attacks: ['chorus', 'slam', 'chorus'], telegraph: 1.25, open: 2.2, speed: 2.2, ward: false,
       hint: {
-        keyboard: 'No ward and no disguise. Waves both ways, then every blow again: step back, leap, strike.',
-        touch: 'No ward and no disguise. Waves both ways, then every blow again: step back, leap, strike.',
+        keyboard: 'It sings along two of the three paths, too high to leap. Step (up or down) to the quiet one.',
+        touch: 'It sings along two of the three paths, too high to leap. Push the stick up or down to the quiet one.',
+      },
+    },
+    {
+      name: 'A Hall of Itself', health: 5, flinch: 2, attacks: ['chorus', 'wave', 'slam'], telegraph: 1.2, open: 3, speed: 0, ward: false, echoes: true,
+      hint: {
+        keyboard: 'Three again, and only the real one sings. Echo Sight (Q) shows it.',
+        touch: 'Three again, and only the real one sings. Echo Sight shows it.',
+      },
+    },
+    {
+      name: 'Every Moment at Once', health: 7, flinch: 2, attacks: ['slam', 'chorus', 'tidebreak', 'recall'], telegraph: 0.95, open: 2, speed: 2.5, ward: false,
+      hint: {
+        keyboard: 'Everything it remembers, all at once. Watch the floor: it always tells you first.',
+        touch: 'Everything it remembers, all at once. Watch the floor: it always tells you first.',
       },
     },
   ],
   texts: {
-    found: 'The Time Spear, humming. Something that was not there a moment ago is standing next to it.',
+    found: 'The third Time Spear, and this one is real. So is what stands beside it.',
     closed: 'Its core is closed. It opens after an attack.',
     falseEcho: 'Only an echo. Echo Sight shows the real one.',
     sleeps: 'The Echo Guardian goes back to listening.',
@@ -285,11 +342,11 @@ export const ECHO_GUARDIAN: GuardianDef = {
   objectives: { fight: 7, claim: 8 },
   lore: {
     title: 'The Third Time Spear',
-    text: 'It lowers its hands. "You are the first," it says, in the voices of everyone who ever came here, "to answer."',
+    text: 'It lowers its hands and holds the spear out to Aaron. "Many came to be heard," it says, in the voices of all of them. "You are the first who came to listen."',
   },
 };
 
-export const GUARDIANS: readonly GuardianDef[] = [STILLWATER_GUARDIAN, WARDEN, ECHO_GUARDIAN];
+export const GUARDIANS: readonly GuardianDef[] = [STILLWATER_GUARDIAN, WARDEN, WELL_ECHO, ECHO_GUARDIAN];
 
 export function guardianForLevel(levelId: string): GuardianDef | null {
   return GUARDIANS.find((g) => g.levelId === levelId) ?? null;

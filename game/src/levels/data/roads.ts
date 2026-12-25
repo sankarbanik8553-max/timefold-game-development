@@ -257,4 +257,22 @@ export const ROADS = {
       stones, gap, walk(20),
     ],
   },
+  l19: {
+    level: 19, levelId: 'ch5-guardian-of-the-caverns', at: 86, top: 8, look: 'cavern',
+    pieces: [
+      walk(6), walls, stones,
+      {
+        kind: 'fight', id: 'l19-last-doubts', name: 'The Last Doubts', objective: 'Do not turn back', enemies: ['shadowling', 'riftHound', 'memoryPhantom', 'shadowling', 'crystalStalker', 'shadowling'], together: 2, bell: true,
+      },
+      past, paths, mover, steps,
+      {
+        kind: 'fight', id: 'l19-silencers', name: 'The Silencers', objective: 'Keep the voices safe', enemies: ['chronariDrone', 'memoryPhantom', 'shadowling', 'riftHound', 'thornCrawler', 'memoryPhantom'], together: 2, post: true,
+      },
+      gap, walls, present, paths, mover,
+      {
+        kind: 'fight', id: 'l19-honour-guard', name: 'The Guard of Honour', objective: 'Reach the deepest hall', enemies: ['memoryPhantom', 'crystalStalker', 'riftHound', 'shadowling', 'shadowling', 'memoryPhantom'], together: 2, bell: true,
+      },
+      stones, steps, gap, walk(24),
+    ],
+  },
 } satisfies Record<string, RoadDef>;

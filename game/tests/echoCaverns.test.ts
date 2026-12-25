@@ -1,11 +1,9 @@
+import { bossRun } from './helpers/bossRun';
 import { describe, expect, it } from 'vitest';
 import { Guardian, type GuardianEvent } from '../src/bosses/Guardian';
-import { ECHO_GUARDIAN, WARD_PATIENCE } from '../src/bosses/GuardianConfig';
-import { CombatManager, type CombatEvent } from '../src/combat/CombatManager';
-import { TEMPORAL_FIELD } from '../src/config/abilities';
-import { FIXED_DT } from '../src/config/physics';
+import { WELL_ECHO as ECHO_GUARDIAN, WARD_PATIENCE } from '../src/bosses/GuardianConfig';
 import type { CharacterId } from '../src/config/characters';
-import { encountersForLevel, RUBY_FIRST_LEVEL } from '../src/levels/data/encounters';
+import { RUBY_FIRST_LEVEL } from '../src/levels/data/encounters';
 import { CAMPAIGN_LEVELS } from '../src/levels/campaign';
 import { ROADS } from '../src/levels/data/roads';
 import { ANSWERING_DARK } from '../src/levels/data/answeringDark';
@@ -73,7 +71,7 @@ describe('Chapter 5 level data', () => {
   it('Rubies begin in Level 12: three there, two in Level 13, one in each after', () => {
     const per = CAMPAIGN_LEVELS.map((d) => (d.collectibles ?? []).filter((c) => c.kind === 'ruby').length);
     expect(per.slice(0, RUBY_FIRST_LEVEL - 1).every((n) => n === 0)).toBe(true);
-    expect(per.slice(RUBY_FIRST_LEVEL - 1)).toEqual([3, 2, 1, 1, 1, 1, 1]);
+    expect(per.slice(RUBY_FIRST_LEVEL - 1)).toEqual([3, 2, 1, 1, 1, 1, 1, 1]);
   });
   it('the first Ruby lies on the road at walking height: it cannot be missed', () => {
     const first = ANSWERING_DARK.collectibles!.find((c) => c.id === 'ruby-first')!;
@@ -341,7 +339,7 @@ describe('The Echo Guardian', () => {
     expect(log.filter((e) => e.type === 'guardianOpens').length).toBeGreaterThanOrEqual(WARD_PATIENCE);
   });
   it('stays in its hall and always opens again, in every phase', () => {
-    for (const phase of [0, 1, 2, 3]) {
+    for (const phase of [0, 1]) {
       const g = awake(phase);
       let opens = 0;
       for (let i = 0; i < 90 / DT; i++) {
@@ -356,62 +354,7 @@ describe('The Echo Guardian', () => {
 
 /** The real level, physics and combat manager, played by a simple but honest bot. */
 describe('Level 13 played to the Time Spear', () => {
-  async function play(character: CharacterId, sees: boolean) {
-    const s = await Sim.create(MEMORY_WELL);
-    s.level.mech.restore(null);
-    s.player.setCharacter(character);
-    const cm = new CombatManager(MEMORY_WELL, encountersForLevel(MEMORY_WELL.id), new Set(), ECHO_GUARDIAN);
-    cm.startLevel(encountersForLevel(MEMORY_WELL.id).map((e) => e.id));
-    const g = cm.guardian!;
-    const log: CombatEvent[] = [];
-    const { minX, maxX } = ECHO_GUARDIAN.arena;
-    s.player.teleport(minX - 2, STAND);
-    s.step(20);
-    let jump = 0, falls = 0, seconds = 0;
-    for (; seconds < 400 && g.spear !== 'free'; seconds += FIXED_DT) {
-      const p = s.pos;
-      // without Echo Sight: go for whichever figure is nearest
-      const target = sees ? g.x : [g.x, ...g.decoys].reduce((a, b) => (Math.abs(b - p.x) < Math.abs(a - p.x) ? b : a));
-      const dx = target - p.x;
-      const toward = Math.sign(dx) || 1;
-      let x = 0, attackPressed = false;
-      const wave = g.waves.some((w) => w.era === s.time.era && Math.sign(p.x - w.x) === w.dir && Math.abs(p.x - w.x) < 1.8);
-      const reach = 1.5 + 0.45;
-      const under = g.attack === 'recall' && (g.state === 'windup' || g.state === 'strike') ? g.marks.filter((m) => Math.abs(m - p.x) < reach) : [];
-      const free = [p.x];
-      for (let d = 0.2; d < 9; d += 0.2) free.push(p.x - d, p.x + d);
-      if (g.state === 'asleep') x = 1;
-      else if (under.length) {
-        const to = free.find((c) => c > minX - 1 && c < maxX - 0.6 && g.marks.every((m) => Math.abs(m - c) > reach));
-        if (to !== undefined) x = Math.sign(to - p.x);
-      } else if (g.state === 'windup' && (g.attack === 'slam' || g.attack === 'tidebreak') && Math.abs(g.x - p.x) < 3.4) x = p.x < minX + 1 ? 1 : p.x > maxX - 1 ? -1 : -Math.sign(g.x - p.x);
-      else if (g.state === 'open' && !wave) {
-        if (g.warded(s.time.era, false)) s.shift();
-        if (Math.abs(dx) > 1.5) x = toward;
-        else if (s.player.facing !== toward) x = toward * 0.3;
-        else attackPressed = !g.warded(s.time.era, false);
-      }
-      if (wave && s.player.move.grounded) jump = 20;
-      s.script.x = x;
-      if (jump-- > 0) s.script.down.add('jump'); else s.script.down.delete('jump');
-      s.step();
-      const q = s.pos;
-      const ev = cm.update(FIXED_DT, {
-        attackPressed,
-        player: { x: q.x, y: q.y, facing: s.player.facing, character, era: s.time.era },
-        field: s.field.active ? { active: true, x: q.x, y: q.y, radius: TEMPORAL_FIELD.radius } : null,
-      } as Parameters<CombatManager['update']>[1]);
-      log.push(...ev);
-      if (ev.some((e) => e.type === 'playerDown')) {
-        falls++;
-        cm.respawn();
-        s.player.teleport(minX - 2, STAND);
-      }
-    }
-    s.script.down.delete('jump');
-    s.goTo(ECHO_GUARDIAN.spear.x);
-    return { falls, seconds, claimed: g.claim(s.pos.x, s.pos.y), count: (t: string) => log.filter((e) => e.type === t).length };
-  }
+  const play = (character: CharacterId, sees: boolean) => bossRun(MEMORY_WELL, ECHO_GUARDIAN, character, sees);
   it('Aaron with Echo Sight wins and takes the spear', async () => {
     const r = await play('aaron', true);
     expect(r.falls).toBeLessThanOrEqual(3);

@@ -20,7 +20,7 @@ import { CHAPTERS, TOTAL_LEVELS } from '../src/config/levels';
 
 describe('Campaign registry (Chapters 1–5)', () => {
   it('holds Chapter 1 (Levels 1–4), Chapter 2 (5–6), Chapter 3 (7–8), Chapter 4 (9–11) and Chapter 5 (from 12), each in its chapter', () => {
-    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
+    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual(Array.from({ length: 19 }, (_, i) => i + 1));
     for (const d of CAMPAIGN_LEVELS) {
       expect(d.preview).toBeFalsy();
       expect(CHAPTERS.find((c) => c.id === d.chapter)!.levels).toContain(d.number);
@@ -45,10 +45,10 @@ describe('Campaign registry (Chapters 1–5)', () => {
     expect(CHAPTERS[0].levels).toEqual([1, 2, 3, 4]);
   });
 
-  it('only Level 1 has the Time Core altar; Levels 4, 6, 8, 11 and 13 end their chapters', () => {
+  it('only Level 1 has the Time Core altar; Levels 4, 6, 8, 11, 13 and 19 tell the end of a story', () => {
     const altars = CAMPAIGN_LEVELS.filter((d) => (d.interactables ?? []).some((i) => i.kind === 'timeCore'));
     expect(altars).toEqual([WAKING_GROVE]);
-    expect(CAMPAIGN_LEVELS.filter((d) => d.chapterEnding)).toEqual([HEARTWOOD, STILLWATER_VAULT, STILLPOINT, WARDENS_WORKS, MEMORY_WELL]);
+    expect(CAMPAIGN_LEVELS.filter((d) => d.chapterEnding)).toEqual([HEARTWOOD, STILLWATER_VAULT, STILLPOINT, WARDENS_WORKS, MEMORY_WELL, campaignLevel(19)]);
   });
 
   it('every campaign level has hidden content of each kind somewhere in the chapter', () => {
@@ -88,7 +88,7 @@ describe('Progression rules', () => {
     const ch = campaignProgress(CAMPAIGN_LEVELS, defaultSave());
     expect(ch.length).toBe(8);
     expect(ch[0].built && ch[1].built && ch[2].built && ch[3].built).toBe(true);
-    expect(ch[4].levels.filter((l) => l.built).map((l) => l.number)).toEqual([12, 13, 14, 15, 16, 17, 18]);
+    expect(ch[4].levels.filter((l) => l.built).map((l) => l.number)).toEqual([12, 13, 14, 15, 16, 17, 18, 19]);
     expect(ch.slice(5).every((c) => !c.built && c.levels.every((l) => !l.built))).toBe(true);
     expect(ch.flatMap((c) => c.levels).length).toBe(50);
   });

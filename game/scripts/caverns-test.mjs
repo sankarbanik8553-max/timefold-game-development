@@ -66,19 +66,19 @@ const shiftTo = async (want) => until(async () => { if ((await era()) === want) 
 const foe = async () => (await tf('combat()')).enemies[0];
 
 /** Plays the Echo Guardian inside the page, one decision per drawn frame (see guardian-test.mjs). */
-const startBot = () => page.evaluate(() => {
+const startBot = (from = 94) => page.evaluate((from) => {
   const T = window.__timefold;
   const F = T.roadLength();
-  const lo = 94 + F, hi = 112.4 + F;
+  const lo = from + F, hi = from + 18.4 + F;
   const down = new Set();
   const key = (code, on) => {
     if (on === down.has(code)) return;
     if (on) down.add(code); else down.delete(code);
     window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code, bubbles: true }));
   };
-  const bot = { seen: {}, shifts: 0, recalls: 0, decoys: 0, looked: false };
+  const bot = { seen: {}, shifts: 0, songs: 0, steps: 0, recalls: 0, decoys: 0, looked: false };
   window.__bot = bot;
-  let tick = 0, was = '';
+  let tick = 0, was = '', was2 = '';
   const step = () => {
     tick++;
     const c = T.combat();
@@ -90,7 +90,7 @@ const startBot = () => page.evaluate(() => {
     was = g.state;
     const p = T.player();
     const d = g.x - p.x;
-    const wave = g.waves.some((w) => w.era === T.era() && Math.abs(w.x - p.x) < 2.4);
+    const wave = g.waves.some((w) => w.lane === undefined && w.era === T.era() && Math.abs(w.x - p.x) < 2.4);
     const danger = g.state === 'windup' || g.state === 'strike';
     const under = danger && g.attack === 'recall' && g.marks.some((m) => Math.abs(m - p.x) < 2.1);
     let go = 0, hit = false, shift = false, look = false;
@@ -106,6 +106,13 @@ const startBot = () => page.evaluate(() => {
       else if (Math.abs(d) > 1.5) go = Math.sign(d);
       else hit = tick % 2 === 0;
     }
+    // walls of sound on two paths: step to the quiet one
+    const sings = g.attack === 'chorus' && (danger || g.waves.some((w) => w.lane !== undefined));
+    if (sings && g.state === 'strike' && was2 !== 'strike') bot.songs++;
+    was2 = g.state;
+    const lane = p.lane ?? 1, away = sings ? g.quiet - lane : 0;
+    if (away && !down.has('ArrowUp') && !down.has('ArrowDown')) bot.steps++;
+    key('ArrowUp', away < 0 && tick % 24 < 6); key('ArrowDown', away > 0 && tick % 24 < 6);
     if (look) bot.looked = true;
     if (shift && !down.has('KeyT')) bot.shifts++;
     key('ArrowRight', go > 0); key('ArrowLeft', go < 0);
@@ -113,7 +120,7 @@ const startBot = () => page.evaluate(() => {
     requestAnimationFrame(step);
   };
   step();
-});
+}, from);
 const player = () => tf('player()');
 const rubies = async () => (await tf('progress()')).rubies;
 
@@ -163,7 +170,7 @@ try {
   await open(13);
   const FAR = await tf('roadLength()');
   let g = await G();
-  check('Level 13: the Echo Guardian sleeps and the Time Spear is sealed', g?.id === 'echo-guardian' && g.state === 'asleep' && g.spear === 'sealed');
+  check('Level 13: the echo of the Guardian sleeps and the Time Spear is sealed', g?.id === 'echo-guardian' && g.state === 'asleep' && g.spear === 'sealed');
   await tf(`teleport(${92.2 + FAR}, 1)`);
   await sleep(900);
   await startBot();
@@ -177,11 +184,11 @@ try {
   }, SHOTS ? 480000 : 270000);
   const bot = await page.evaluate(() => window.__bot);
   const c = await tf('combat()');
-  check('All four phases are fought and named', Object.keys(bot.seen).length === 4 && /Echo Guardian/.test(bot.seen[0]) && /Phase 4\/4/.test(bot.seen[3] ?? ''), Object.values(bot.seen).join(' / '));
+  check('Both phases are fought and named', Object.keys(bot.seen).length === 2 && /Echo of the Guardian/.test(bot.seen[0]) && /Phase 2\/2/.test(bot.seen[1] ?? ''), Object.values(bot.seen).join(' / '));
   check('It struck again where it had struck, and stood among two false echoes', bot.recalls > 0 && bot.decoys === 2, `recalls ${bot.recalls}, decoys ${bot.decoys}`);
-  check('Real key presses defeat the Echo Guardian', c.guardian.spear === 'free', `falls ${c.guardian.falls}, swings ${c.swings}, shifts ${bot.shifts}, hp ${c.hp}, ${Math.round((Date.now() - start) / 1000)} s`);
+  check('Real key presses defeat the echo', c.guardian.spear === 'free', `falls ${c.guardian.falls}, swings ${c.swings}, shifts ${bot.shifts}, hp ${c.hp}, ${Math.round((Date.now() - start) / 1000)} s`);
   await tf(`teleport(${107.6 + FAR}, 1.1)`);
-  check('The prompt offers the spear', Boolean(await prompt(/Take the Time Spear/, 20000)));
+  check('The prompt offers the spear', Boolean(await prompt(/Reach for the spear/, 20000)));
   await shot('caverns-06-spear');
   await press('KeyE', 300);
   check('Taking it completes the level', Boolean(await until(async () => (await tf('state()')) === 'complete', 60000)));
@@ -195,11 +202,35 @@ try {
     fits.push(await page.evaluate(() => { const m = document.querySelector('.complete .modal, .modal.complete'); return m.scrollHeight - m.clientHeight; }));
   }
   check('The result card shows everything without scrolling, on a desktop and on a phone', fits.every((n) => n <= 2), JSON.stringify(fits));
+  await page.close();
+
+  // ------------------------------------------------------------- Level 19, the real one
+  page = await browser.newPage();
+  watch(page);
+  await open(19);
+  const DEEP = await tf('roadLength()');
+  g = await G();
+  check('Level 19: the real Echo Guardian sleeps beside a sealed spear', g?.id === 'echo-guardian-true' && g.state === 'asleep' && g.spear === 'sealed');
+  await tf(`teleport(${87.2 + DEEP}, 9)`);
+  await sleep(900);
+  await startBot(89);
+  const began = Date.now();
+  g = await until(async () => { const n = await G(); return n.spear === 'free' ? n : null; }, 330000);
+  const b19 = await page.evaluate(() => window.__bot);
+  const c19 = await tf('combat()');
+  check('Its four phases are fought and named', Object.keys(b19.seen).length === 4 && /Phase 4\/4/.test(b19.seen[3] ?? ''), Object.values(b19.seen).join(' / '));
+  check('It sang on two paths and the hero stepped to the quiet one', b19.songs > 0 && b19.steps > 0, `songs ${b19.songs}, steps ${b19.steps}`);
+  check('Real key presses defeat the Echo Guardian', c19.guardian.spear === 'free', `falls ${c19.guardian.falls}, hp ${c19.hp}, ${Math.round((Date.now() - began) / 1000)} s`);
+  await tf(`teleport(${102.6 + DEEP}, 9.1)`);
+  check('The third Time Spear can be taken', Boolean(await prompt(/Take the Time Spear/, 20000)));
+  await press('KeyE', 300);
+  check('Taking it completes the level', Boolean(await until(async () => (await tf('state()')) === 'complete', 60000)));
+  await sleep(800);
   await page.locator('.complete [data-x="go"]').click();
   check('The map says honestly that the road goes on but is not built yet', Boolean(await until(async () => /still being built/.test(await page.locator('.jm-card').textContent({ timeout: 500 }).catch(() => '')), 10000)));
   await page.locator('.journey').click({ timeout: 3000 }).catch(() => {});
   await page.locator('.journey').click({ timeout: 1000 }).catch(() => {});
-  check('Then the menu comes back', Boolean(await until(async () => (await tf('state()')) === 'menu', 20000)));
+  check('After the last level that is built the menu comes back', Boolean(await until(async () => (await tf('state()')) === 'menu', 20000)));
   await page.close();
 
   // ------------------------------------------------------------- phone, touch

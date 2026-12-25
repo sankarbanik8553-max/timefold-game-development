@@ -88,7 +88,7 @@ export interface CombatSnapshot {
   upgrades: string[];
   guardian: {
     id: string; state: string; x: number; phase: number; hp: number; maxHp: number; telegraph: number; attack: string;
-    warded: boolean; wardEra: Era; waves: { x: number; era: Era }[]; spear: string; falls: number;
+    warded: boolean; wardEra: Era; waves: { x: number; era: Era; lane?: number }[]; quiet: number; spear: string; falls: number;
     sealed: boolean; lit: number[]; marks: number[]; decoys: number[];
   } | null;
 }
@@ -274,7 +274,7 @@ export class CombatManager {
     this.lastEra = p.era;
     const inField = g ? fieldTimeScale(inp.field, g.x, g.y + 1) < 1 : false;
     if (g) {
-      for (const e of g.update(dt, { player: { x: p.x, y: p.y, alive: this.vitality.alive, era: p.era }, timeScale: slowAt(g.x, g.y + 1) < 1 ? GUARDIAN_FIELD_SCALE : 1, inField })) {
+      for (const e of g.update(dt, { player: { x: p.x, y: p.y, z: p.z, alive: this.vitality.alive, era: p.era }, timeScale: slowAt(g.x, g.y + 1) < 1 ? GUARDIAN_FIELD_SCALE : 1, inField })) {
         ev.push(e);
         if (e.type === 'spearFound') {
           this.spawner.clear();
@@ -371,7 +371,7 @@ export class CombatManager {
           .sort((a, b) => Math.abs(a.x - bolt.x) - Math.abs(b.x - bolt.x))[0] ?? null;
         this.hurtPlayer(bolt.damage, bolt.x - bolt.vx, gunner, p, ev);
       }
-      const s = this.vitality.invulnerable > 0 ? null : g?.strikeAt(playerBox(p.x, p.y), p.era);
+      const s = this.vitality.invulnerable > 0 ? null : g?.strikeAt(playerBox(p.x, p.y), p.era, p.z);
       if (s) this.hurtPlayer(s.damage, s.fromX, null, p, ev);
       for (const h of resolveEnemyAttacks(this.enemies.active, playerBox(p.x, p.y), p.z)) this.hurtPlayer(h.damage, h.fromX, h.enemy, p, ev);
     }
@@ -591,7 +591,7 @@ export class CombatManager {
         sealed: this.guardian.sealed, marks: this.guardian.marks.map((x) => +x.toFixed(2)), decoys: [...this.guardian.decoys],
         lit: this.guardian.attack === 'vents' && ['windup', 'strike'].includes(this.guardian.state) ? this.guardian.litVents : [],
         warded: this.guardian.warded(this.lastEra, false), wardEra: this.guardian.wardEra,
-        waves: this.guardian.waves.map((w) => ({ x: +w.x.toFixed(2), era: w.era })), spear: this.guardian.spear, falls: this.guardian.falls,
+        waves: this.guardian.waves.map((w) => ({ x: +w.x.toFixed(2), era: w.era, lane: w.lane })), quiet: this.guardian.quiet, spear: this.guardian.spear, falls: this.guardian.falls,
       },
     };
   }

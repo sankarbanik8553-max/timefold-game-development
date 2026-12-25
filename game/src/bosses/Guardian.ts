@@ -1,6 +1,7 @@
 import type { Box2 } from '../enemies/EnemyAI';
 import { overlaps } from '../enemies/EnemyAI';
 import { MIN_TELEGRAPH } from '../enemies/EnemyConfig';
+import { laneOf, type Lane } from '../config/road';
 import type { LevelDef } from '../levels/LevelData';
 import type { Era } from '../time/TimeState';
 import { GUARDIAN_TIMES as T, MERCY_AFTER, PLATE_PATIENCE, POST_REACH, WARD_PATIENCE, type GuardianAttack, type GuardianDef, type GuardianPhase } from './GuardianConfig';
@@ -13,7 +14,10 @@ import { GUARDIAN_TIMES as T, MERCY_AFTER, PLATE_PATIENCE, POST_REACH, WARD_PATI
 export type GuardianState = 'asleep' | 'discover' | 'reveal' | 'approach' | 'windup' | 'strike' | 'open' | 'rest' | 'shift' | 'falling' | 'fallen';
 export type SpearState = 'sealed' | 'free' | 'claimed';
 
-export interface Wave { x: number; dir: 1 | -1; era: Era; hit: boolean }
+/** `lane`: a wall of sound on that path only, too high to leap. Without it: a low wave over all three. */
+export interface Wave { x: number; dir: 1 | -1; era: Era; hit: boolean; lane?: Lane }
+/** Height of a wall of sound: no jump clears it. */
+export const SOUND_WALL = 4;
 
 export type GuardianEvent =
   | { type: 'spearFound' | 'guardianWakes' | 'guardianSlam' | 'guardianWave' | 'guardianOpens' | 'guardianVents' | 'guardianRecall' | 'echoesFade' | 'guardianOverload' | 'plateBursts' | 'wardCracks' | 'guardianSleeps' | 'spearFree' }
@@ -25,7 +29,7 @@ export type GuardianEvent =
   | { type: 'guardianFalls'; x: number };
 
 export interface GuardianContext {
-  player: { x: number; y: number; alive: boolean; era: Era };
+  player: { x: number; y: number; z?: number; alive: boolean; era: Era };
   /** 1 normally, slower inside Kael's field. */
   timeScale: number;
   /** Inside Kael's active field: the ward is thin enough to strike through. */
@@ -57,6 +61,9 @@ export class Guardian {
   /** Falls of the player against this guardian (see MERCY_AFTER). */
   falls = 0;
   attack: GuardianAttack = 'slam';
+  /** 'chorus': the path that stays quiet. Always one step from where the player stands. */
+  quiet: Lane = 1;
+  private sung = 0;
   private attackIndex = 0;
   private wardSoaked = 0;
   private struckThisOpening = false;
@@ -204,7 +211,7 @@ export class Guardian {
   }
 
   /** Damage dealt to a player occupying `body` this step (0 = none). */
-  strikeAt(body: Box2, era: Era): { damage: number; fromX: number } | null {
+  strikeAt(body: Box2, era: Era, z = 0): { damage: number; fromX: number } | null {
     const { slam, wave, vents, recall } = this.def;
     if (this.state === 'strike' && this.attack === 'vents' && vents && !this.slamLanded) {
       const x = this.litVents.find((v) => overlaps({ x0: v - vents.halfWidth, x1: v + vents.halfWidth, y0: this.y, y1: this.y + vents.height }, body));
@@ -229,7 +236,8 @@ export class Guardian {
     }
     for (const w of this.waves) {
       if (w.hit || w.era !== era) continue; // a wave runs only in the age it was cast in
-      if (overlaps({ x0: w.x - wave.halfWidth, x1: w.x + wave.halfWidth, y0: this.y, y1: this.y + wave.height }, body)) {
+      if (w.lane !== undefined && w.lane !== laneOf(z)) continue;
+      if (overlaps({ x0: w.x - wave.halfWidth, x1: w.x + wave.halfWidth, y0: this.y, y1: this.y + (w.lane === undefined ? wave.height : SOUND_WALL) }, body)) {
         w.hit = true;
         return { damage: wave.damage, fromX: w.x };
       }
@@ -323,7 +331,7 @@ export class Guardian {
     const { arena } = this.def;
     const dx = p.x - this.x;
     if (Math.abs(dx) > 0.1) this.facing = dx < 0 ? -1 : 1;
-    const wants = this.nextAttack === 'wave' ? 6 : this.nextAttack === 'vents' || this.nextAttack === 'recall' || this.phase.echoes ? Infinity : CLOSE; // the floor does the work
+    const wants = this.nextAttack === 'wave' || this.nextAttack === 'chorus' ? 6 : this.nextAttack === 'vents' || this.nextAttack === 'recall' || this.phase.echoes ? Infinity : CLOSE; // the floor does the work
     if (Math.abs(dx) > wants) {
       this.x += this.facing * Math.min(this.phase.speed * step, Math.abs(dx) - wants);
       this.x = Math.min(arena.maxX - this.def.halfWidth, Math.max(arena.minX + this.def.halfWidth, this.x));
@@ -333,6 +341,10 @@ export class Guardian {
       this.attack = this.nextAttack;
       this.attackIndex++;
       if (this.attack === 'vents') this.ventSet = this.ventSet ? 0 : 1;
+      if (this.attack === 'chorus') {
+        const his = laneOf(p.z ?? 0);
+        this.quiet = his !== 1 ? 1 : this.sung++ % 2 ? 2 : 0;
+      }
       this.go('windup');
       ev.push({ type: 'guardianWindup', attack: this.attack });
     }
@@ -346,6 +358,10 @@ export class Guardian {
     if (this.attack === 'slam' || this.attack === 'tidebreak') {
       ev.push({ type: 'guardianSlam' });
       this.marks = [...this.marks, this.x].slice(-MEMORY);
+    }
+    if (this.attack === 'chorus') {
+      for (const lane of ([0, 1, 2] as const).filter((l) => l !== this.quiet)) this.waves.push({ x: this.x + this.facing * this.def.halfWidth, dir: this.facing, era, hit: false, lane });
+      ev.push({ type: 'guardianWave' });
     }
     if (this.attack === 'wave' || this.attack === 'tidebreak') {
       const dirs: (1 | -1)[] = this.attack === 'wave' ? [this.facing] : [-1, 1];

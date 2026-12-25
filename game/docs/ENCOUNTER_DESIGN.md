@@ -49,7 +49,7 @@ Levels 3–7 are easy for the simulated player; whether they are for a person is
 | 10 | 12 | Three of the Same (2), Foundry Row (5), The Night Shift (5) | 190 m |
 | 11 | 13 and the Warden | The Outer Yard (4), The Boiler Hall (4), The Last Guard (5) | 194 m |
 | 12 | 14 | The Whispers (5), The Crystal Throat (4), The Lost Wagons (5) | 229 m |
-| 13 | 15 and the Echo Guardian | The Old Voices (5), The Deep Watch (5), The Last Chorus (5) | 236 m |
+| 13 | 15 and the echo of the Guardian | The Old Voices (5), The Deep Watch (5), The Last Chorus (5) | 236 m |
 
 The road is the stretch added before each goal (`levels/road.ts`, `levels/data/roads.ts`; see LEVEL_DESIGN). Road fights give no
 reward. The first fights of each level, described below, teach its new enemy and give that level's upgrade.
@@ -173,7 +173,7 @@ her Shock Pulse is there for the drones of Foundry Row.
 Checked by `tests/abandonedCity.test.ts`, `tests/combatM6.test.ts` (simulated players win with the posts, with Nyra's pulse, and by
 patience alone) and `npm run smoke:city` (real key presses).
 
-## Level 13 — finale: *The Echo Guardian* (`echo-guardian`, Milestone 8)
+## Level 13 — finale: *Echo of the Guardian* (`echo-guardian`); the real one is in Level 19 (`echo-guardian-true`)
 
 - **Arena**: 18 m of flat floor at the bottom of the well, a waystone before it, the third Time Spear inside.
 - Start, losing and winning work as for the Warden. The phases are described in ENEMY_BIBLE.

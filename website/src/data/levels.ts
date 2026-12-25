@@ -121,10 +121,10 @@ const DEVELOPED: Record<number, LevelDetails> = {
   },
   13: {
     name: 'The Memory Well', objective: 'Hear what the Engine heard',
-    description: 'The bottom of the caverns, where every echo gathers. The Echo Guardian remembers all of it: the second boss.',
+    description: 'The bottom of the caverns, where every echo gathers. An echo of its Guardian still stands there.',
     puzzleCategory: 'Echo Sight, light and a boss', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional route)'],
     collectibles: ['2 Rubies', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
-    rewards: ['The third Time Spear', 'The Night of the Great Fracture'],
+    rewards: ['The memory of a spear', 'The Night of the Great Fracture'],
   },
   14: {
     name: 'The Crystal Cathedral', objective: 'Follow the song upward',
@@ -160,6 +160,13 @@ const DEVELOPED: Record<number, LevelDetails> = {
     puzzleCategory: 'Moving on the beat of time', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
     collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
     rewards: ['A memory of the Great Fracture'],
+  },
+  19: {
+    name: 'The Guardian of the Caverns', objective: 'Answer the Echo Guardian',
+    description: 'The last climb. Everything the caverns taught comes back once, and at the top someone is humming.',
+    puzzleCategory: 'Every trick of the caverns, and a boss', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The third Time Spear'],
   },
 };
 

@@ -662,3 +662,25 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 /* The age is about to turn by itself */
 @keyframes era-beat { 50% { opacity: 0.35; transform: scale(1.12); } }
 .about-to-turn { animation: era-beat var(--beat, 0.4s) ease-in-out infinite; box-shadow: 0 0 0 2px rgba(255, 196, 92, 0.75); }
+
+/* On low screens the words go into the gap beside the hero's name, so they cover no panel */
+@media (max-height: 460px) {
+  .lore-card, .lore-card.ornate, .hint, .hint.ornate,
+  .touch-ui .lore-card, .touch-ui .lore-card.ornate, .touch-ui .hint, .touch-ui .hint.ornate {
+    left: calc(238px + var(--safe-l)); transform: none; top: calc(10px + var(--safe-t)); width: auto;
+    max-width: min(400px, calc(100 * var(--vw) - 492px - var(--safe-l) - var(--safe-r))); max-height: 72px; box-sizing: border-box; overflow: hidden;
+  }
+  .hint, .hint.ornate, .touch-ui .hint, .touch-ui .hint.ornate { font-size: 12px; line-height: 1.3; padding: 5px 12px; }
+}
+@media (max-height: 400px) {
+  .lore-card, .lore-card.ornate, .hint, .hint.ornate,
+  .touch-ui .lore-card, .touch-ui .lore-card.ornate, .touch-ui .hint, .touch-ui .hint.ornate {
+    left: calc(206px + var(--safe-l)); max-width: min(400px, calc(100 * var(--vw) - 452px - var(--safe-l) - var(--safe-r)));
+  }
+}
+/* …unless a fight's name or a boss stands there: then they go between the stick and the buttons */
+@media (max-height: 460px) {
+  body:has(.hud-guardian:not(.hidden), .hud-encounter:not(.hidden)) :is(.lore-card, .hint).ornate {
+    left: 50%; transform: translateX(-50%); top: auto; bottom: calc(10px + var(--safe-b)); max-width: min(400px, calc(38 * var(--vw)));
+  }
+}
