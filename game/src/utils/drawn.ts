@@ -6,7 +6,7 @@
  * everything else that moves has to be too: drawn at its last step it shudders against the
  * world whenever the player runs.
  */
-interface Point { x: number; y: number }
+interface Point { x: number; y: number; z?: number }
 
 /** A longer jump than this in one step is a blink or a respawn: show it there at once. */
 const JUMP = 1.2;
@@ -18,7 +18,7 @@ let alpha = 1;
 export function rememberStep(...groups: Iterable<Point>[]): void {
   for (const g of groups) for (const o of g) {
     const p = before.get(o);
-    if (p) { p.x = o.x; p.y = o.y; } else before.set(o, { x: o.x, y: o.y });
+    if (p) { p.x = o.x; p.y = o.y; p.z = o.z; } else before.set(o, { x: o.x, y: o.y, z: o.z });
   }
 }
 
@@ -30,8 +30,9 @@ export function setDrawAlpha(a: number): void {
 /** The position to draw this frame. */
 export function drawnAt(o: Point, out: Point = { x: 0, y: 0 }): Point {
   const p = before.get(o);
-  if (!p || Math.abs(o.x - p.x) > JUMP || Math.abs(o.y - p.y) > JUMP) { out.x = o.x; out.y = o.y; return out; }
+  if (!p || Math.abs(o.x - p.x) > JUMP || Math.abs(o.y - p.y) > JUMP) { out.x = o.x; out.y = o.y; out.z = o.z; return out; }
   out.x = p.x + (o.x - p.x) * alpha;
   out.y = p.y + (o.y - p.y) * alpha;
+  if (o.z !== undefined) out.z = (p.z ?? o.z) + (o.z - (p.z ?? o.z)) * alpha;
   return out;
 }

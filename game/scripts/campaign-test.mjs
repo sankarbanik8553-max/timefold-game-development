@@ -78,7 +78,7 @@ async function press(key, ms = 120) {
 
 try {
   // --- A fresh profile: nothing to continue, Level 1 is the only unlocked level
-  await page.goto(`${BASE}?side&quality=${QUALITY}&noadapt`);
+  await page.goto(`${BASE}?quality=${QUALITY}&noadapt`);
   await waitState('menu');
   await sleep(500);
   check('Fresh save: Continue is disabled', await page.locator('[data-m="continue"]').isDisabled());
@@ -111,7 +111,7 @@ try {
   // --- The altar
   await tf('teleport(24.6, 1)');
   await settle();
-  await holdUntil('KeyD', (q) => q.x > 25.4, 3000);
+  await holdUntil('KeyW', (q) => q.x > 25.4, 3000);
   await sleep(300);
   const near = (await tf('mech()')).near;
   check('Altar is in reach with an interact prompt', near === 'time-core' || /Time Core/.test(await page.locator('.interact-prompt').innerText()), `near=${near}`);
@@ -124,20 +124,20 @@ try {
   await page.locator('.lore-card').click().catch(() => {});
 
   // --- A real Time Shift: the rockfall blocks the Present, the Past is clear
-  await holdUntil('KeyD', () => false, 1500);
+  await holdUntil('KeyW', () => false, 1500);
   const blocked = (await pos()).x;
   check('The rockfall blocks the way in the Present', blocked < 30.6, `x=${blocked.toFixed(2)}`);
   await sleep(1300); // Time Core recharge
   await press('KeyT');
   await sleep(900);
   check('Time Shift → Past', (await tf('era()')) === 'past');
-  const passed = await holdUntil('KeyD', (q) => q.x > 33, 12000);
+  const passed = await holdUntil('KeyW', (q) => q.x > 33, 12000);
   check('In the Past the path past the rockfall is clear', passed, `x=${(await pos()).x.toFixed(2)}`);
 
   // --- Finish Level 1 (the rest is played in tests/wakingGrove.test.ts)
   await tf(`teleport(${(await tf('goal()')) - 1.4}, 4.6)`);
   await settle();
-  await holdUntil('KeyD', () => false, 1200);
+  await holdUntil('KeyW', () => false, 1200);
   await page.waitForFunction(() => window.__timefold.state() === 'complete', null, { timeout: 8000 }).catch(() => {});
   p = await prog();
   check('Level 1 complete is saved', (await tf('state()')) === 'complete' && p.completed.includes(1), JSON.stringify(p));
@@ -157,13 +157,13 @@ try {
   // (the meadow's ruin steps are jumped in the smoke test; start just before the chasm waystone)
   await tf('teleport(15.5, 1)');
   await settle();
-  await holdUntil('KeyD', (q) => q.x > 20.6, 8000);
+  await holdUntil('KeyW', (q) => q.x > 20.6, 8000);
   await settle();
   await sleep(300);
   check('Checkpoint in Level 2 saved', (await prog()).checkpointLevel === 'proto-forest-gate' && (await tf('checkpoint()')) === 'cp-chasm', await tf('checkpoint()'));
 
   // --- Reload the plain URL: Continue resumes Level 2
-  await page.goto(`${BASE}?side&quality=${QUALITY}&noadapt`);
+  await page.goto(`${BASE}?quality=${QUALITY}&noadapt`);
   await waitState('menu');
   await sleep(500);
   check('Continue is enabled after progress', !(await page.locator('[data-m="continue"]').isDisabled()));
@@ -226,7 +226,7 @@ try {
   // --- Visual check of Levels 3 and 4 (screenshots only with --shots)
   if (SHOTS) {
     for (const [n, x, y, name] of [[3, 37, 1, 'm4-06-thornwood-aerin'], [4, 66, 1, 'm4-07-heartwood-chamber'], [4, 81.2, 1, 'm4-08-fracture-rift'], [1, 28.8, 1, 'm4-09-rockfall'], [5, 2, 1, 'm5-01-drowned-causeway'], [5, 56, 1, 'm5-03-temporal-chamber'], [6, 66, 1, 'm5-04-vault-lift']]) {
-      await page.goto(`${BASE}?side&level=${n}&quality=${QUALITY}&noadapt`);
+      await page.goto(`${BASE}?level=${n}&quality=${QUALITY}&noadapt`);
       await waitState('menu');
       await tf("start('play')");
       await sleep(400);

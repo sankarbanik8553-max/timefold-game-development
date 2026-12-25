@@ -108,7 +108,7 @@ const startBot = () => page.evaluate(() => {
     }
     if (look) bot.looked = true;
     if (shift && !down.has('KeyT')) bot.shifts++;
-    key('ArrowRight', go > 0); key('ArrowLeft', go < 0);
+    key('ArrowUp', go > 0); key('ArrowDown', go < 0);
     key('KeyT', shift); key('KeyF', hit); key('KeyQ', look); key('Space', wave && (p.grounded || down.has('Space')));
     requestAnimationFrame(step);
   };
@@ -125,38 +125,38 @@ try {
   const touch = async (x) => { await tf(`teleport(${x}, 1)`); await prompt(/stone|glyph|touch/i); await press('KeyE', 160); await sleep(250); };
   for (const x of [15.6, 8.4, 12]) await touch(x);
   await tf('teleport(17.6, 1)');
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowUp');
   check('Level 12: answered backwards, the gate opens', Boolean(await until(async () => (await player()).x > 21, 20000)), JSON.stringify(await player()));
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowUp');
   await shot('caverns-01-gate');
 
   check('No Ruby yet', (await rubies()) === 0);
   await tf('teleport(47, 1)');
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowUp');
   check('The first Ruby is found on the road, and counted', Boolean(await until(async () => (await rubies()) === 1, 15000)), String(await rubies()));
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowUp');
   check('It is announced', /RUBY/i.test(await page.locator('.lore-card').innerText().catch(() => '')));
   await shot('caverns-02-ruby');
   await page.locator('.lore-card').click({ timeout: 3000 }).catch(() => {});
 
   await tf('teleport(53, 1)');
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowUp');
   await sleep(2500);
   const stopped = (await player()).x;
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowUp');
   await shot('caverns-03-wall');
   check('The false wall is solid', stopped < 55.4 && stopped > 54.5, stopped.toFixed(2));
   await press('KeyQ', 160);
   await sleep(600);
   await shot('caverns-04-wall-seen');
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowUp');
   check('Echo Sight opens it', Boolean(await until(async () => (await player()).x > 58, 15000)));
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowUp');
   await open(12);
   await tf('teleport(47, 1)');
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowUp');
   await until(async () => (await player()).x > 50, 15000);
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowUp');
   check('The same Ruby is never counted twice', (await rubies()) === 1);
 
   // ------------------------------------------------------------- Level 13

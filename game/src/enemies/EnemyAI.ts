@@ -59,6 +59,10 @@ let nextUid = 1;
 export class Enemy {
   uid = nextUid++;
   x = 0;
+  /** Across the road: they come at the hero from where he is (EnemyManager.across). */
+  z = 0;
+  /** Where across the road a shot goes. */
+  aimZ = 0;
   /** Feet height (top of the ground it walks on). */
   y = 0;
   vx = 0;

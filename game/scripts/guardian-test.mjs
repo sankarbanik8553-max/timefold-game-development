@@ -95,7 +95,7 @@ const startBot = () => page.evaluate(() => {
       else hit = tick % 2 === 0;
     }
     if (shift && !down.has('KeyT')) bot.shifts++;
-    key('ArrowRight', go > 0); key('ArrowLeft', go < 0);
+    key('ArrowUp', go > 0); key('ArrowDown', go < 0);
     key('KeyT', shift); key('KeyF', hit); key('Space', wave && (p.grounded || down.has('Space')));
     requestAnimationFrame(step);
   };

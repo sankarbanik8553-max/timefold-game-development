@@ -58,7 +58,7 @@ function tools(page) {
   }, name, ms);
   /** Write a save, as if these levels were finished, and open a level with it. */
   async function open(level, save = null, mode = 'play') {
-    await page.goto(`${BASE}?side&level=${level}&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
+    await page.goto(`${BASE}?level=${level}&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
     await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
     if (save) {
       await page.evaluate((data) => new Promise((res, rej) => {
@@ -180,7 +180,7 @@ async function fight() {
     const e = (await combat()).enemies[0];
     if (!e) break;
     await tf(`teleport(${e.x - 1.5}, 1)`);
-    await page.keyboard.press('KeyD');
+    await page.keyboard.press('KeyW');
     await page.keyboard.down('KeyF');
     broke = await see(() => { const x = window.__timefold.combat().enemies[0]; return x && !x.shielded && window.__timefold.combat().skills[2].ready < 1; }, null, 2500);
     await page.keyboard.up('KeyF');

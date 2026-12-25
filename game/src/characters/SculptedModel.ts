@@ -9,6 +9,7 @@ import type { SwingPose } from './WeaponModel';
 import { takePreloaded } from '../core/preload';
 import { PowerFx } from './PowerFx';
 import { AIR_GRACE, ClipBlend, gait } from './clipBlend';
+import { Leap } from './leap';
 
 /** Where a character's GLB is served from (the single place this path is built). */
 export function modelUrl(id: CharacterId): string {
@@ -87,6 +88,9 @@ export class SculptedModel {
   private actions = new Map<SculptClip, THREE.AnimationAction>();
   private blend!: ClipBlend<SculptClip>;
   private air = 0;
+  private leap = new Leap();
+  /** Bones turned over the clips this frame, as the clips had them. */
+  private laid = new Map<THREE.Object3D, THREE.Quaternion>();
   private hurt = 0;
   private readonly model: THREE.Object3D;
   /** Speed a moment ago; the gap to the speed now is how hard the hero is pushing off or braking. */
@@ -191,10 +195,13 @@ export class SculptedModel {
     this.power.setEffectiveWeight(CAST_WEIGHT * shown ** 3);
   }
 
-  update(dt: number, speed: number, grounded: boolean): void {
+  update(dt: number, speed: number, grounded: boolean, vy = 0): void {
+    // what was laid over the clips last frame comes off first
+    for (const [b, q] of this.laid) b.quaternion.copy(q);
+    this.laid.clear();
+    this.leap.step(dt, grounded, vy, speed);
     this.air = grounded ? 0 : this.air + dt;
-    if (this.air > AIR_GRACE) this.play('jump', 0.12);
-    else if (grounded) this.play(gait(speed, this.blend.current), 0.2);
+    if (grounded) this.play(gait(speed, this.blend.current), 0.2);
     this.blend.step(dt);
     for (const [name, a] of this.actions) {
       const w = this.blend.of(name);
@@ -203,8 +210,10 @@ export class SculptedModel {
     }
     const walk = this.actions.get('walk');
     const run = this.actions.get('run');
-    if (walk) walk.timeScale = THREE.MathUtils.clamp(speed / WALK_SPEED, 0.6, 2);
-    if (run) run.timeScale = THREE.MathUtils.clamp(speed / RUN_SPEED, 0.75, 1.5);
+    // nothing to push against in the air: the stride stops where it was
+    const stride = this.air > AIR_GRACE ? 0 : 1;
+    if (walk) walk.timeScale = stride * THREE.MathUtils.clamp(speed / WALK_SPEED, 0.6, 2);
+    if (run) run.timeScale = stride * THREE.MathUtils.clamp(speed / RUN_SPEED, 0.75, 1.5);
     // lean into the start of a run and back when stopping
     this.trailing += (speed - this.trailing) * Math.min(1, dt * 5);
     const lean = grounded ? THREE.MathUtils.clamp((speed - this.trailing) * 0.045, -0.12, 0.2) : 0;
@@ -214,6 +223,36 @@ export class SculptedModel {
     this.stepCast(dt);
     this.mixer.update(dt);
     this.fx?.update(dt);
+  }
+
+  /** The body of a jump, laid over the clips: it follows how fast he really rises or falls (`leap.ts`). */
+  poseJump(forward: THREE.Vector3): void {
+    const p = this.leap.pose();
+    this.model.position.y = -p.dip;
+    if (p.weight <= 0.001) return;
+    this.still = 0;
+    this.root.updateWorldMatrix(true, true);
+    const across = new THREE.Vector3().crossVectors(UP, forward);
+    const down = (a: number, out = 0) => new THREE.Vector3(0, -Math.cos(a), 0).addScaledVector(forward, Math.sin(a)).addScaledVector(across, out);
+    const chest = this.bones.get('Spine01') ?? this.bones.get('Spine02');
+    if (chest) this.turn(chest, across, p.lean * p.weight);
+    for (const [side, leg, arm, out] of [['Left', p.legs[0], p.arms[0], 1], ['Right', p.legs[1], p.arms[1], -1]] as const) {
+      const [thigh, shin, foot] = [`${side}UpLeg`, `${side}Leg`, `${side}Foot`].map((n) => this.bones.get(n));
+      if (thigh && shin && foot) {
+        const flat = foot.getWorldQuaternion(new THREE.Quaternion());
+        this.aim(thigh, shin, down(leg.thigh, out * 0.06), p.weight);
+        this.aim(shin, foot, down(leg.thigh - leg.knee, out * 0.03), p.weight);
+        const now = foot.getWorldQuaternion(new THREE.Quaternion());
+        // on the ground the sole stays flat; in the air the toes hang a little
+        this.rotateWorld(foot, flat.multiply(now.invert()).slerp(new THREE.Quaternion(), p.dip > 0 ? 0 : 0.6));
+      }
+      if (this.casting) continue;
+      const [upper, fore, hand] = [`${side}Arm`, `${side}ForeArm`, `${side}Hand`].map((n) => this.bones.get(n));
+      if (upper && fore && hand) {
+        this.aim(upper, fore, down(arm.raise, out * arm.out), p.weight);
+        this.aim(fore, hand, down(arm.raise + arm.bend, out * arm.out * 0.5), p.weight);
+      }
+    }
   }
 
   /** Just hit: a soft red glow that fades out over the moment of mercy (0: none). */
@@ -308,6 +347,7 @@ export class SculptedModel {
 
   /** Apply a rotation given in world space to a bone, and refresh what hangs on it. */
   private rotateWorld(bone: THREE.Object3D, q: THREE.Quaternion): void {
+    if (!this.laid.has(bone)) this.laid.set(bone, bone.quaternion.clone());
     const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion());
     bone.quaternion.premultiply(parent.clone().invert().multiply(q).multiply(parent));
     bone.updateWorldMatrix(false, true);

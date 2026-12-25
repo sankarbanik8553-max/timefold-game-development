@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PLAYER_TUNING } from '../config/physics';
+import { ROAD } from '../config/road';
 
 export type Rapier = typeof RAPIER;
 
@@ -16,8 +17,8 @@ export interface BoxSpec {
 }
 
 /**
- * Thin wrapper over a Rapier world. Gameplay is 2.5D: everything lives on the
- * z=0 plane, but colliders are real 3D boxes so the art can be fully 3D.
+ * Thin wrapper over a Rapier world. Everything solid reaches across the whole
+ * road (config/road.ts), however deep it is drawn.
  */
 export class PhysicsWorld {
   readonly world: RAPIER.World;
@@ -40,7 +41,7 @@ export class PhysicsWorld {
         .setTranslation(b.x, b.y, b.z ?? 0)
         .setRotation(quatZ(b.rotZ ?? 0)),
     );
-    return this.world.createCollider(this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, (b.d ?? 4) / 2), body);
+    return this.world.createCollider(this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, Math.max(b.d ?? 4, ROAD.solid) / 2), body);
   }
 
   /**
@@ -54,14 +55,14 @@ export class PhysicsWorld {
     const body = this.world.createRigidBody(
       this.R.RigidBodyDesc.fixed().setTranslation(b.x, b.y, b.z ?? 0),
     );
-    const collider = this.world.createCollider(this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, (b.d ?? 4) / 2), body);
+    const collider = this.world.createCollider(this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, Math.max(b.d ?? 4, ROAD.solid) / 2), body);
     return { body, collider };
   }
 
   addSensorBox(b: BoxSpec): RAPIER.Collider {
     const body = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(b.x, b.y, b.z ?? 0));
     return this.world.createCollider(
-      this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, (b.d ?? 4) / 2).setSensor(true),
+      this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, Math.max(b.d ?? 4, ROAD.solid) / 2).setSensor(true),
       body,
     );
   }
@@ -77,6 +78,13 @@ export class PhysicsWorld {
 
   step(): void {
     this.world.step();
+  }
+
+  /** Is this point inside something that stands still? (The camera keeps out of it.) */
+  solidAt(x: number, y: number, z: number): boolean {
+    let hit = false;
+    this.world.intersectionsWithPoint({ x, y, z }, () => { hit = true; return false; }, this.R.QueryFilterFlags.EXCLUDE_KINEMATIC | this.R.QueryFilterFlags.EXCLUDE_SENSORS);
+    return hit;
   }
 
   dispose(): void {

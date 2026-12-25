@@ -29,6 +29,10 @@ const PULSE_PUSH = 7;
 /** Seconds between a turret's shots. */
 const TURRET_EVERY = 1.2;
 const CUT_SPEED = 11;
+/** How far to each side a swing reaches. */
+const SWING_ACROSS = 1.5;
+/** Is this enemy no further than `reach` to the side? Without a side (tests on a line) it always is. */
+const level = (e: { z: number }, z: number | undefined, reach: number): boolean => z === undefined || Math.abs(e.z - z) <= reach;
 
 export interface CombatInput {
   attackPressed: boolean;
@@ -36,7 +40,7 @@ export interface CombatInput {
   attackHeld?: boolean;
   skillPressed?: boolean;
   guardPressed?: boolean;
-  player: { x: number; y: number; facing: number; character: CharacterId; era: Era };
+  player: { x: number; y: number; z?: number; facing: number; character: CharacterId; era: Era };
   field: FieldState | null;
   /** Aaron's Echo Sight is on (faded Echo Wisps can be seen and struck). */
   echoSight?: boolean;
@@ -171,8 +175,8 @@ export class CombatManager {
   }
 
   /** Bodies in the player's way: enemies on the ground can't be walked through (they can be jumped). */
-  bodies(): Box2[] {
-    return this.enemies.active.filter((e) => e.alive && !e.dormant && !e.phased && e.hover < 0.6).map((e) => e.hurtbox());
+  bodies(): (Box2 & { z: number })[] {
+    return this.enemies.active.filter((e) => e.alive && !e.dormant && !e.phased && e.hover < 0.6).map((e) => ({ ...e.hurtbox(), z: e.z }));
   }
 
   get posts(): ControlPostDef[] {
@@ -318,7 +322,7 @@ export class CombatManager {
     // enemies think and move
     const alive = this.vitality.alive;
     for (const m of this.enemies.update(dt, {
-      player: { x: p.x, y: p.y, alive },
+      player: { x: p.x, y: p.y, z: p.z, alive },
       timeScaleFor: (e) => slowAt(e.x, e.y + e.hover + e.cfg.height / 2),
       dormantFor: (e) => !enemyExistsIn(e.cfg, p.era),
       echoSight: inp.echoSight,
@@ -334,7 +338,7 @@ export class CombatManager {
     if (hb) {
       const fx = weaponFor(p.character).specialEffect;
       for (const e of this.enemies.active) {
-        if (!e.vulnerable || this.attack.hitThisSwing.has(e.uid) || !overlaps(hb, e.hurtbox())) continue;
+        if (!e.vulnerable || this.attack.hitThisSwing.has(e.uid) || !overlaps(hb, e.hurtbox()) || !level(e, p.z, SWING_ACROSS)) continue;
         this.attack.hitThisSwing.add(e.uid);
         if (!this.strike(e, this.attack.damage, p.x, ev) || !e.alive) continue;
         const delay = (fx.delayAttack ?? 0) + (e.cfg.machine ? fx.jamMachines ?? 0 : 0);
@@ -344,7 +348,7 @@ export class CombatManager {
       }
     }
 
-    if (hb) this.popEchoes(hb, ev);
+    if (hb) this.popEchoes(hb, ev, p.z);
 
     if (hb && g && !this.attack.hitThisSwing.has(GUARDIAN_UID)) {
       const hits = g.strikeBox(hb, this.attack.damage, p.era, inField);
@@ -359,7 +363,7 @@ export class CombatManager {
 
     // enemy attacks
     if (alive) {
-      const bolt = this.bolts.touching(playerBox(p.x, p.y));
+      const bolt = this.bolts.touching(playerBox(p.x, p.y), p.z);
       if (bolt) {
         this.bolts.remove(bolt);
         ev.push({ type: 'boltEnded', x: bolt.x, y: bolt.y });
@@ -369,14 +373,15 @@ export class CombatManager {
       }
       const s = this.vitality.invulnerable > 0 ? null : g?.strikeAt(playerBox(p.x, p.y), p.era);
       if (s) this.hurtPlayer(s.damage, s.fromX, null, p, ev);
-      for (const h of resolveEnemyAttacks(this.enemies.active, playerBox(p.x, p.y))) this.hurtPlayer(h.damage, h.fromX, h.enemy, p, ev);
+      for (const h of resolveEnemyAttacks(this.enemies.active, playerBox(p.x, p.y), p.z)) this.hurtPlayer(h.damage, h.fromX, h.enemy, p, ev);
     }
     return ev;
   }
 
   /** False echoes in `box` burst. They have no health and count for nothing. */
-  private popEchoes(box: Box2, ev: CombatEvent[]): void {
+  private popEchoes(box: Box2, ev: CombatEvent[], z?: number): void {
     for (const e of this.enemies.active) {
+      if (!level(e, z, 2.2)) continue;
       for (const d of e.decoys) {
         if (!overlaps(box, e.decoyBox(d))) continue;
         e.popDecoy(d);

@@ -14,7 +14,7 @@ const PORT = 4179;
 const QUALITY = (process.argv.find((a) => a.startsWith("--quality=")) ?? "--quality=low").split("=")[1];
 // Level 2 (The Forest Gate). Since Milestone 4, New Game starts Level 1; the
 // campaign test (scripts/campaign-test.mjs) covers that path.
-const URL = `http://localhost:${PORT}/?side&level=2&quality=${QUALITY}`;
+const URL = `http://localhost:${PORT}/?level=2&quality=${QUALITY}`;
 const SHOTS = process.argv.includes('--shots');
 const shotDir = 'docs/screenshots';
 if (SHOTS) mkdirSync(shotDir, { recursive: true });
@@ -80,7 +80,7 @@ async function approach(x, tol = 0.6) {
     const p = await pos();
     if (Math.abs(p.x - x) < tol) return true;
     const right = p.x < x;
-    await holdUntil(right ? 'KeyD' : 'KeyA', (q) => (right ? q.x > x - 0.3 : q.x < x + 0.3), 5000);
+    await holdUntil(right ? 'KeyW' : 'KeyS', (q) => (right ? q.x > x - 0.3 : q.x < x + 0.3), 5000);
     await settle();
   }
   return Math.abs((await pos()).x - x) < tol;
@@ -133,7 +133,7 @@ try {
   check('Jump/land SFX play from recorded files', a1.lastPlayed?.via === 'file', JSON.stringify(a1.lastPlayed));
 
   // 1. Walk to the collapsed bridge (Present)
-  await holdUntil('KeyD', (p) => p.x > 20.6, 20000, 600);
+  await holdUntil('KeyW', (p) => p.x > 20.6, 20000, 600);
   await settle();
   if (SHOTS) await page.screenshot({ path: `${shotDir}/02-chasm-present.png` });
   check('Reached chasm checkpoint', (await tf('checkpoint()')) === 'cp-chasm');
@@ -142,24 +142,24 @@ try {
   // to be unable to walk back (wall check zeroed his speed every step).
   await tf('teleport(23.35, 1.2)');
   await sleep(600);
-  const unstuck = await holdUntil('KeyA', (p) => p.x < 21.2, 10000);
+  const unstuck = await holdUntil('KeyS', (p) => p.x < 21.2, 10000);
   check('Can walk back off the bridge-stub corner', unstuck, await diag());
   await settle();
 
   // Walking into the chasm in the Present must fall and respawn
   // respawn = x jumps back from over the chasm to the checkpoint (x≈18)
   let maxX = 0;
-  const respawned = await holdUntil('KeyD', (p) => { maxX = Math.max(maxX, p.x); return maxX > 23 && p.x < 19.5; }, 15000);
+  const respawned = await holdUntil('KeyW', (p) => { maxX = Math.max(maxX, p.x); return maxX > 23 && p.x < 19.5; }, 15000);
   const pr = await pos();
   check('Falling into chasm respawns at checkpoint', respawned && pr.y > 0, `x=${pr.x.toFixed(2)} y=${pr.y.toFixed(2)}`);
   await settle();
-  await holdUntil('KeyD', (p) => p.x > 20.6, 20000, 600);
+  await holdUntil('KeyW', (p) => p.x > 20.6, 20000, 600);
   await settle();
   // On slow frames Aaron can slide onto the bridge stub (x > 21.8) where the
   // Past bridge would materialise; the game then (correctly) refuses the shift.
   // Step back onto solid ground first, like a player reading the warning would.
   if ((await pos()).x > 21.3) {
-    await holdUntil('KeyA', (p) => p.x < 21.2, 10000);
+    await holdUntil('KeyS', (p) => p.x < 21.2, 10000);
     await settle();
   }
 
@@ -170,11 +170,11 @@ try {
   const aShift = await tf('audio()');
   check('Past era warms the music bed', aShift.era === 'past' && aShift.lastPlayed?.name === 'shiftPast' && aShift.lastPlayed?.via === 'file', JSON.stringify({ era: aShift.era, last: aShift.lastPlayed }));
   if (SHOTS) await page.screenshot({ path: `${shotDir}/03-chasm-past-bridge.png` });
-  const crossed = await holdUntil('KeyD', (p) => p.x > 32, 15000, 700);
+  const crossed = await holdUntil('KeyW', (p) => p.x > 32, 15000, 700);
   check('Crossed the Past bridge', crossed && (await pos()).y > -0.5);
 
   // 3. Gate is sealed in the Past
-  await holdUntil('KeyD', (p) => p.x > 40.9, 15000);
+  await holdUntil('KeyW', (p) => p.x > 40.9, 15000);
   const pg = await pos();
   check('Sealed gate blocks in the Past', pg.x < 41.5, `x=${pg.x.toFixed(2)}`);
   if (SHOTS) await page.screenshot({ path: `${shotDir}/04-gate-past.png` });
@@ -183,12 +183,12 @@ try {
   await sleep(800);
   check('Shift back to Present', (await tf('era()')) === 'present');
   if (SHOTS) await page.screenshot({ path: `${shotDir}/05-gate-present-rubble.png` });
-  const passed = await holdUntil('KeyD', (p) => p.x > 46.5, 20000, 500);
+  const passed = await holdUntil('KeyW', (p) => p.x > 46.5, 20000, 500);
   check('Passed the ruined gate in the Present', passed);
   await settle();
 
   // 4. Cliff is too high in the Present
-  await holdUntil('KeyD', (p) => p.x > 53.3, 15000, 400);
+  await holdUntil('KeyW', (p) => p.x > 53.3, 15000, 400);
   await settle();
   const pc = await pos();
   check('Cliff blocks in the Present', pc.x < 54 && pc.y < 2, `x=${pc.x.toFixed(2)} y=${pc.y.toFixed(2)}`);
@@ -198,14 +198,14 @@ try {
   await sleep(300);
   check('Shift blocked when stairs would overlap Aaron', (await tf('era()')) === 'present');
   // step back clear of the stairs, then shift
-  await holdUntil('KeyA', (p) => p.x < 47.4, 10000);
+  await holdUntil('KeyS', (p) => p.x < 47.4, 10000);
   await settle();
   await sleep(1000);
   await page.keyboard.press('KeyT');
   await sleep(900);
   check('Shift to Past beside the stairs', (await tf('era()')) === 'past');
   if (SHOTS) await page.screenshot({ path: `${shotDir}/06-stairs-past.png` });
-  const climbed = await holdUntil('KeyD', (p) => p.x > 56 && p.y > 4, 20000, 450);
+  const climbed = await holdUntil('KeyW', (p) => p.x > 56 && p.y > 4, 20000, 450);
   check('Climbed the ancient stairs', climbed);
 
   // 5. Echo Gate — the mural awakens Echo Sight
@@ -223,7 +223,7 @@ try {
   await page.keyboard.press('KeyQ');
   await sleep(300);
   check('Echo Sight is locked before the mural', (await echo()).phase === 'locked');
-  await holdUntil('KeyD', (p) => p.x > 60, 15000, 450); // hop the column base
+  await holdUntil('KeyW', (p) => p.x > 60, 15000, 450); // hop the column base
   await settle();
   await approach(63);
   check('Interact prompt at the mural', (await prompt()).includes('mural'), `prompt="${await prompt()}" ${await diag()}`);
@@ -236,11 +236,11 @@ try {
   const e1 = await echo();
   check('Echo Sight activates (Q)', e1.phase === 'active' && e1.strength > 0.5, JSON.stringify(e1));
   if (SHOTS) await page.screenshot({ path: `${shotDir}/07-echo-sight-mural.png` });
-  await holdUntil('KeyD', (p) => p.x > 66, 12000);
+  await holdUntil('KeyW', (p) => p.x > 66, 12000);
   check('Echo-only memory fragment collected', (await mech()).collected.includes('memory-awakening'), JSON.stringify(await mech()));
 
   // The giant tree bars the way in the Past
-  await holdUntil('KeyD', (p) => p.x > 70.9, 8000);
+  await holdUntil('KeyW', (p) => p.x > 70.9, 8000);
   const pt = await pos();
   check('Ancient tree blocks in the Past', pt.x < 70.9, `x=${pt.x.toFixed(2)}`);
   await sleep(300);
@@ -249,7 +249,7 @@ try {
   check('Shift to Present (the tree has fallen)', (await tf('era()')) === 'present', await diag());
 
   // Echo Sight shows the priestess's echo and the order marks above the stones
-  await holdUntil('KeyD', (p) => p.x > 79.2, 16000);
+  await holdUntil('KeyW', (p) => p.x > 79.2, 16000);
   await settle();
   check('Echo Sight recharges', await waitEcho('ready'));
   await page.keyboard.press('KeyQ');
@@ -280,15 +280,15 @@ try {
 
   // 6. Reach the Time Shrine, gathering the last memory with Echo Sight
   check('Echo Sight ready again', await waitEcho('ready'));
-  await holdUntil('KeyD', (p) => p.x > 92.5, 16000);
+  await holdUntil('KeyW', (p) => p.x > 92.5, 16000);
   await page.keyboard.press('KeyQ');
   await sleep(400);
-  await holdUntil('KeyD', (p) => p.x > 97, 15000);
+  await holdUntil('KeyW', (p) => p.x > 97, 15000);
   await settle();
   // the road itself is crossed with real physics in tests/roads.test.ts
   const goal = await tf('goal()');
   await tf(`teleport(${goal - 2.5}, 4.6)`);
-  const reached = await holdUntil('KeyD', (p) => p.x > goal - 0.7, 15000, 700) || (await tf('state()')) === 'complete';
+  const reached = await holdUntil('KeyW', (p) => p.x > goal - 0.7, 15000, 700) || (await tf('state()')) === 'complete';
   await sleep(800);
   check('Reached the Time Shrine', reached, await diag());
   check('Memory fragment behind the door collected', (await mech()).collected.includes('memory-fracture'), JSON.stringify(await mech()));

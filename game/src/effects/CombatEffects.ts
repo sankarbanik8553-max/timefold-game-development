@@ -21,6 +21,9 @@ export class CombatEffects {
   private colGeo = new THREE.CylinderGeometry(0.5, 0.7, 3.2, 20, 1, true);
   private bolts: THREE.Group[] = [];
   private boltGeo = new THREE.SphereGeometry(0.16, 12, 8);
+  /** Where across the road the next effect is, and which way a swing goes. */
+  z = 0;
+  heading = 0;
   private shadeGeo = new THREE.SphereGeometry(0.4, 16, 12);
 
   constructor(private scene: THREE.Scene) {
@@ -31,19 +34,19 @@ export class CombatEffects {
   }
 
   /** The swing arc of a basic attack. */
-  swing(x: number, y: number, facing: number, range: number, color: string): void {
+  swing(x: number, y: number, range: number, color: string): void {
     this.arcMat.color.set(color);
     this.arc.visible = true;
     this.arcT = 0;
     const r = Math.max(0.6, range * 0.62);
     this.arc.scale.set(r / 0.95, r / 0.95, 1);
-    this.arc.position.set(x + facing * 0.25, y + 0.05, 0.35);
+    this.arc.position.set(x + Math.cos(this.heading) * 0.25, y + 0.05, this.z + Math.sin(this.heading) * 0.25);
     // a crescent opening forward: from above the head down to the feet
-    this.arc.rotation.set(0, facing > 0 ? 0 : Math.PI, -Math.PI * 0.47);
+    this.arc.rotation.set(0, -this.heading, -Math.PI * 0.47, 'YXZ');
   }
 
   /** Mirror the bolts in the air (reused meshes, one group per bolt). */
-  showBolts(live: readonly { x: number; y: number; vx: number; vy: number }[]): void {
+  showBolts(live: readonly { x: number; y: number; z: number; vx: number; vy: number; vz: number }[]): void {
     while (this.bolts.length < live.length) {
       const g = new THREE.Group();
       g.name = 'bolt';
@@ -60,8 +63,8 @@ export class CombatEffects {
       g.visible = Boolean(b);
       if (b) {
         const at = drawnAt(b);
-        g.position.set(at.x, at.y, 0.2);
-        g.rotation.z = Math.atan2(b.vy, b.vx);
+        g.position.set(at.x, at.y, at.z ?? 0);
+        g.rotation.set(0, -Math.atan2(b.vz, b.vx), Math.atan2(b.vy, Math.hypot(b.vx, b.vz)), 'YXZ');
       }
     });
   }
@@ -81,7 +84,7 @@ export class CombatEffects {
       this.warnings.push(w);
     }
     (w.column.material as THREE.MeshBasicMaterial).color.set(color);
-    w.group.position.set(x, y, 0);
+    w.group.position.set(x, y, this.z);
     w.group.visible = true;
     w.t = 0;
     w.life = life;

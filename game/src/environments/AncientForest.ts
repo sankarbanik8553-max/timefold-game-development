@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ROAD } from '../config/road';
 import { Backdrop } from './Backdrop';
 import type { GraphicsPreset } from '../config/graphics';
 import type { LevelDef } from '../levels/LevelData';
@@ -149,7 +150,7 @@ export class AncientForest {
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
       const c = this.sun.shadow.camera;
-      c.left = -16; c.right = 16; c.top = 12; c.bottom = -8; c.near = 1; c.far = 50;
+      c.left = -20; c.right = 20; c.top = 18; c.bottom = -14; c.near = 1; c.far = 50;
       this.sun.shadow.bias = -0.0004;
       this.sun.shadow.normalBias = 0.035;
       this.sun.shadow.radius = 3;
@@ -189,10 +190,10 @@ export class AncientForest {
       if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
     }
     // Deep ravine floor so chasms read as real depth (fades into fog) instead of open sky.
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(level.bounds.maxX - level.bounds.minX + 160, 120), this.M.rockDark);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(level.bounds.maxX - level.bounds.minX + 300, 260), this.M.rockDark);
     if (this.theme.water) this.buildWater(level);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set((level.bounds.minX + level.bounds.maxX) / 2, -11, -30);
+    floor.position.set((level.bounds.minX + level.bounds.maxX) / 2, -11, 0);
     this.group.add(floor);
     if (painted) {
       this.backdrop = new Backdrop(import.meta.env.BASE_URL ?? './', preset.textureSize >= 512 ? 8 : 4, this.theme.backdrop);
@@ -203,6 +204,8 @@ export class AncientForest {
     }
 
     this.splitInstances();
+    this.mirrorScenery();
+    this.buildPath(level);
     if (preset.godRays) this.buildShafts(minX, maxX);
     this.buildParticles(preset.particleCount);
   }
@@ -244,6 +247,63 @@ export class AncientForest {
     }
   }
 
+  /** The land beside the road is planted on one side and shown on both: the same plants again, mirrored, at no memory. */
+  private mirrorScenery(): void {
+    for (const im of this.group.children.filter((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh)) {
+      const p = new THREE.InstancedMesh(im.geometry, im.material, im.count);
+      p.instanceMatrix = im.instanceMatrix;
+      p.instanceColor = im.instanceColor;
+      p.boundingSphere = im.boundingSphere;
+      p.frustumCulled = im.frustumCulled;
+      p.castShadow = im.castShadow;
+      p.receiveShadow = im.receiveShadow;
+      p.scale.z = -1;
+      // the same row on both sides would show: this side is moved along
+      if (im.userData.shift) p.position.x = im.userData.shift;
+      this.group.add(p);
+      if (this.noAO.includes(im)) this.noAO.push(p);
+    }
+    for (const g of [...this.bigGears]) {
+      const m = g.clone();
+      m.position.z *= -1;
+      this.bigGears.push(m);
+      this.group.add(m);
+    }
+  }
+
+  /** The trodden way along the middle: it says where to go before any marker does. */
+  private buildPath(level: LevelDef): void {
+    if (typeof document === 'undefined') return;
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 256;
+    const g = c.getContext('2d')!, img = g.createImageData(64, 256), r = rng(77);
+    const edge = Array.from({ length: 256 }, (_, i) => 0.62 + 0.13 * Math.sin(i * 0.0982) + 0.08 * Math.sin(i * 0.2454 + 1));
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 64; x++) {
+      const v = Math.max(0, Math.min(1, (edge[y] - Math.abs(x - 31.5) / 32 + (r() - 0.5) * 0.16) * 3.4)) * 225, i = (y * 64 + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const alpha = new THREE.CanvasTexture(c);
+    alpha.wrapT = THREE.RepeatWrapping;
+    const mat = ((this.theme.scenery === 'trees' ? this.M.dirt : this.M.ruin) as THREE.MeshStandardMaterial).clone();
+    Object.assign(mat, { alphaMap: alpha, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    for (const b of level.blocks) {
+      if ((b.style !== 'ground' && b.style !== 'stone') || b.presence || b.w < 1.6) continue;
+      const geo = new THREE.PlaneGeometry(b.w, 3.9).rotateX(-Math.PI / 2);
+      const at = geo.attributes.position, uv = geo.attributes.uv, uv1 = new Float32Array(at.count * 2);
+      for (let i = 0; i < at.count; i++) {
+        uv1.set([at.getZ(i) / 3.9 + 0.5, (at.getX(i) + b.x) / 14], i * 2);
+        uv.setXY(i, (at.getX(i) + b.x) / 2, at.getZ(i) / 2);
+      }
+      geo.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(b.x, b.y + b.h / 2 + 0.035, 0);
+      m.receiveShadow = true;
+      this.group.add(m);
+    }
+    alpha.channel = 1;
+  }
+
   /** Trees near the road: real bark, crowns of photographed leaves. Behind them whole photographed trees. */
   private buildScannedTrees(leaves: THREE.Texture, minX: number, maxX: number, density: number) {
     const r = rng(11);
@@ -268,13 +328,13 @@ export class AncientForest {
         const bx = top(y) + side * len * 0.8, by = y + len * 0.45;
         for (let c = 0; c < (full ? 4 : 2); c++) {
           const s = 3.1 + r() * 1.9;
-          q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.2, (r() - 0.5) * 0.8));
+          q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.4 - 0.65, (r() - 0.5) * 0.8));
           put(boughs, bx + (r() - 0.5) * 2.6, by + (r() - 0.45) * 1.5, z + (r() - 0.3) * 1.6, r() < 0.5 ? -s : s, s * 0.85, s);
         }
       }
       for (let c = 0; c < (full ? 6 : 4); c++) {
         const s = 3.6 + r() * 1.8;
-        q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.2, (r() - 0.5) * 0.8));
+        q.setFromEuler(e.set((r() - 0.5) * 0.6, (r() - 0.5) * 1.4 - 0.65, (r() - 0.5) * 0.8));
         put(boughs, top(h) + (r() - 0.5) * 4.4, h + r() * 2.6, z + (r() - 0.4) * 2, r() < 0.5 ? -s : s, s * 0.8, s);
       }
     }
@@ -310,9 +370,9 @@ export class AncientForest {
         const n = Math.floor(b.w * 13 * preset.grassPerM2 * lush);
         for (let i = 0; i < n; i++) {
           const x = b.x - b.w / 2 + 0.35 + r() * (b.w - 0.7);
-          const z = 4.2 - Math.pow(r(), 0.85) * 13.5;
+          const z = -1.5 - Math.pow(r(), 0.85) * 11.5;
           // short where the hero walks and right in front of the lens, so nothing hides the road
-          const lane = Math.abs(z) < 0.8 ? 0.42 : z >= 0.8 ? 0.72 : 0.85 + Math.min(0.7, -z * 0.08);
+          const lane = z > -ROAD.half ? 0.5 : 0.85 + Math.min(0.7, -z * 0.08);
           const s = (0.75 + r() * 0.55) * (lush < 0.5 ? 0.7 : 1);
           q.setFromEuler(e.set(0, (r() - 0.5) * 1.4, 0));
           tufts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(s, s * lane, s)));
@@ -345,9 +405,8 @@ export class AncientForest {
         if (/fern|weed|flower/.test(n) && !this.leafMats.includes(m.mat)) this.turfMats.push(m.mat);
       });
     };
-    const behind = () => -1.9 - r() * 5.5;
-    const front = () => 2.6 + r() * 1.5;
-    const either = () => (r() < 0.62 ? behind() : front());
+    const behind = () => -ROAD.half - 0.5 - r() * 5.5;
+    const either = behind;
     const green = lush > 0;
     if (green) {
       scatter(['fern0', 'fern1', 'fern2'], lush >= 1 ? 1.5 : 4.5, [1.1, 2.1], either);
@@ -367,7 +426,7 @@ export class AncientForest {
         for (let x = b.x - b.w / 2 + 1; x < b.x + b.w / 2 - 1; x += (lush >= 1 ? 2.3 : 5) * (0.5 + r()) / k) {
           const z = -4.2 - r() * 9, s = 1.3 + r() * 1.6;
           for (let c = 0; c < 2; c++) {
-            q.setFromEuler(e.set(-0.1, (r() - 0.5) * 1.3, (r() - 0.5) * 0.5));
+            q.setFromEuler(e.set(-0.1, (r() - 0.5) * 1.3 - 0.6, (r() - 0.5) * 0.5));
             bushes.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (r() - 0.5) * s * 0.7, top + s * 0.36, z + c * 0.35), q, new THREE.Vector3(c ? s : -s, s * 0.9, s)));
           }
         }
@@ -385,7 +444,7 @@ export class AncientForest {
       for (const [z0, z1, gap] of lush >= 1 ? [[-14, -20, 5.5], [-24, -40, 5]] as const : [[-17, -34, 13]] as const) {
         for (let x = minX - 20; x < maxX + 20; x += gap * (0.6 + r() * 0.8) / k) {
           const s = 9 + r() * 6;
-          q.identity();
+          q.setFromEuler(e.set(0, -0.75 + (r() - 0.5) * 0.5, 0)); // turned to whoever comes along the road
           trees.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.4, z0 + (z1 - z0) * r()), q, new THREE.Vector3(r() < 0.5 ? -s : s, s * (0.9 + r() * 0.25), s)));
         }
       }
@@ -638,7 +697,7 @@ export class AncientForest {
       if (b.style !== 'ground') continue;
       for (let x = b.x - b.w / 2 + 0.8; x < b.x + b.w / 2 - 0.8; x += (1.8 + r() * 3.4) / k) {
         const h = 0.2 + r() * 0.45;
-        put(lists.small, x, b.y + b.h / 2 + h / 2 - 0.05, r() > 0.45 ? 2.9 + r() * 1.1 : -2.6 - r() * 1.4, 0.8, 0.08 + r() * 0.09, h);
+        put(lists.small, x, b.y + b.h / 2 + h / 2 - 0.05, -ROAD.half - 0.4 - r() * 1.6, 0.8, 0.08 + r() * 0.09, h);
       }
     }
     const crystal = new THREE.CylinderGeometry(0.04, 1, 1, 6);
@@ -837,9 +896,9 @@ export class AncientForest {
       depthWrite: false,
     });
     const width = level.bounds.maxX - level.bounds.minX + 160;
-    this.water = new THREE.Mesh(new THREE.PlaneGeometry(width, 56), this.waterMat);
+    this.water = new THREE.Mesh(new THREE.PlaneGeometry(width, 110), this.waterMat);
     this.water.rotation.x = -Math.PI / 2;
-    this.water.position.set((level.bounds.minX + level.bounds.maxX) / 2, w.present, -20);
+    this.water.position.set((level.bounds.minX + level.bounds.maxX) / 2, w.present, 0);
     this.water.renderOrder = 1;
     this.group.add(this.water);
     this.noAO.push(this.water);
@@ -861,7 +920,7 @@ export class AncientForest {
     geo.translate(0, -11, 0);
     for (let x = minX + 10; x < maxX; x += 9 + r() * 10) {
       const shaft = new THREE.Mesh(geo, this.shaftMat);
-      shaft.position.set(x, 16, -3 - r() * 8);
+      shaft.position.set(x, 16, (r() < 0.5 ? -1 : 1) * (4 + r() * 7));
       shaft.rotation.z = 0.42;
       shaft.scale.x = 0.6 + r() * 1.2;
       shaft.userData.phase = r() * 10;
@@ -944,8 +1003,8 @@ export class AncientForest {
     if (this.backdrop) this.backdrop.update(camera ?? focus);
     // shadow frustum follows the player so a small shadow map stays sharp
     // …and moves in whole shadow-map texels: moving by parts of one makes every shadow edge crawl while running
-    const texel = 32 / this.sun.shadow.mapSize.x;
-    const f = this.shadowFocus.set(focus.x, focus.y, 0);
+    const texel = 40 / this.sun.shadow.mapSize.x;
+    const f = this.shadowFocus.set(focus.x + 3, focus.y, 0);
     for (const axis of SHADOW_AXES) {
       const d = f.dot(axis);
       f.addScaledVector(axis, Math.round(d / texel) * texel - d);

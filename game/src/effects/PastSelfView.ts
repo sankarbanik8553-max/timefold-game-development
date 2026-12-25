@@ -54,7 +54,7 @@ export class PastSelfView {
     }
     if (m) { m.root.visible = true; m.update(dt, pose.speed, pose.grounded); }
     this.mat.color.setHex(COLOR[pose.era]);
-    this.root.position.set(pose.x, pose.y, player.z - 0.4);
+    this.root.position.set(pose.x, pose.y, -1.1);
     this.turn += (pose.facing - this.turn) * Math.min(1, dt * 14);
     this.root.rotation.y = THREE.MathUtils.lerp(-0.55, -Math.PI + 0.55, (1 - this.turn) / 2);
   }

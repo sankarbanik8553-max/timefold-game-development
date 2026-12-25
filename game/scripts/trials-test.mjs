@@ -86,7 +86,7 @@ async function approach(x, tol = 0.6) {
     const p = await pos();
     if (Math.abs(p.x - x) < tol) return true;
     const right = p.x < x;
-    await holdUntil(right ? 'KeyD' : 'KeyA', (q) => (right ? q.x > x - 0.3 : q.x < x + 0.3), 6000);
+    await holdUntil(right ? 'KeyW' : 'KeyS', (q) => (right ? q.x > x - 0.3 : q.x < x + 0.3), 6000);
     await settle();
   }
   return Math.abs((await pos()).x - x) < tol;
@@ -160,7 +160,7 @@ try {
   await sleep(1300);
   check('Aerin grows the vine bridge (Q)', (await tf('mech()')).used.includes('seed-bridge'), JSON.stringify((await tf('mech()')).used));
   await shot('m3-04-aerin-vine-bridge');
-  const crossed = await holdUntil('KeyD', (p) => p.x > 28.5, 16000);
+  const crossed = await holdUntil('KeyW', (p) => p.x > 28.5, 16000);
   await settle();
   check('Walked across the vine bridge in the Present', crossed && (await pos()).y > 0.5 && (await tf('era()')) === 'present', await diag());
 
@@ -185,7 +185,7 @@ try {
     if (attempt === 0) check('Kael opens his temporal field (Q)', (await who()).field === 'active', await diag());
     if (attempt === 0) await shot('m3-05-kael-temporal-field');
     // inside the field the causeway holds: Kael simply walks across
-    riftOk = await holdUntil('KeyD', (q) => q.x > 54 || q.y < -2, 20000) && (await pos()).y > 0.5;
+    riftOk = await holdUntil('KeyW', (q) => q.x > 54 || q.y < -2, 20000) && (await pos()).y > 0.5;
     if (!riftOk) await sleep(1500); // fell: the Time Core pulls Kael back to the rift waystone
     if (process.env.TRIALS_DEBUG) console.log(`  rift attempt ${attempt}: ${riftOk} fps=${await tf('fps()')} ${await diag()}`);
   }
@@ -208,7 +208,7 @@ try {
   await sleep(1500);
   check('Nyra repairs the generator and the gate opens', (await tf('mech()')).doors['works-gate'] === true, JSON.stringify(await tf('mech()')));
   await shot('m3-06-nyra-generator');
-  await holdUntil('KeyD', (p) => p.x > 84.5, 16000);
+  await holdUntil('KeyW', (p) => p.x > 84.5, 16000);
   await settle();
   await sleep(300);
 
@@ -223,14 +223,14 @@ try {
   check('Returning to Aaron is free', (await who()).active === 'aaron' && (await who()).switchesLeft === 0, await diag());
 
   // --- Finish
-  await holdUntil('KeyD', (p) => p.x > 91.5, 16000);
+  await holdUntil('KeyW', (p) => p.x > 91.5, 16000);
   await sleep(900);
   check('Trials complete screen shown', (await tf('state()')) === 'complete'
     && (await page.evaluate(() => document.querySelector('.complete h2')?.textContent)) === 'Trials Complete', await diag());
   await shot('m3-07-trials-complete');
 
   // --- Nothing was saved: the campaign has no checkpoint to continue from
-  await page.goto(`${BASE}?side&quality=${QUALITY}&noadapt`);
+  await page.goto(`${BASE}?quality=${QUALITY}&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 60000 });
   await sleep(400);
   const contDisabled = await page.locator('[data-m="continue"]').isDisabled();

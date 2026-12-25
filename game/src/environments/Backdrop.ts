@@ -10,11 +10,10 @@ import { takePreloaded } from '../core/preload';
  * three.js colour management. The planes stay centred on the camera; their texture scrolls at a
  * fraction of the camera speed, which reads as very distant parallax.
  */
-const DEPTH_Z = -92; // behind the farthest tree layer (-34…-48) and in front of the sky dome
+/** The painting goes all the way round, four times mirrored, so no edge shows. */
+const ROUND = 4;
 const HEIGHT = 118; // covers the view at fov 58 (portrait) from ~104 m away
 const ASPECT = 1376 / 768; // source images
-const PARALLAX = 0.18; // fraction of camera movement the far forest appears to move
-const MIRROR_SPAN = 1.0; // texture repeats per plane (mirrored, so edges never seam)
 
 /** Vertical alpha ramp for alphaMap (three.js reads the green channel): opaque at the bottom, clear at the top. */
 function mistRamp(): THREE.Texture {
@@ -58,7 +57,7 @@ function loadPainting(baseUrl: string, file: string): Promise<THREE.Texture | nu
 export class Backdrop {
   readonly group = new THREE.Group();
   /** Fog-coloured band that dissolves the far edge of the ground into the painting. */
-  readonly mist: THREE.Mesh;
+  readonly mist = new THREE.Group();
   private mistMat: THREE.MeshBasicMaterial;
   private present: THREE.MeshBasicMaterial;
   private past: THREE.MeshBasicMaterial;
@@ -76,12 +75,13 @@ export class Backdrop {
   }
 
   constructor(baseUrl: string, maxAnisotropy = 4, files = { present: 'backdrop-present.jpg', past: 'backdrop-past.jpg' }) {
-    const geo = new THREE.PlaneGeometry(this.width, HEIGHT);
+    const geo = new THREE.CylinderGeometry(this.width * ROUND / Math.PI / 2, this.width * ROUND / Math.PI / 2, HEIGHT, 48, 1, true);
     const mk = (file: string, transparent: boolean) => {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         fog: false,
         depthWrite: false,
+        side: THREE.BackSide,
         transparent,
         opacity: transparent ? 0 : 1,
         // the painting is already graded; tone mapping would flatten its contrast
@@ -92,7 +92,7 @@ export class Backdrop {
         if (!tex) return; // painting unavailable: the 3D layers and fog still read as a far forest
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.wrapS = THREE.MirroredRepeatWrapping;
-        tex.repeat.set(MIRROR_SPAN, 1);
+        tex.repeat.set(ROUND, 1);
         tex.anisotropy = maxAnisotropy;
         mat.map = tex;
         mat.visible = true;
@@ -105,12 +105,11 @@ export class Backdrop {
     this.past = mk(files.past, true);
     const a = new THREE.Mesh(geo, this.present);
     const b = new THREE.Mesh(geo, this.past);
-    b.position.z = 0.05;
+    b.scale.set(0.999, 1, 0.999);
     a.renderOrder = -0.6;
     b.renderOrder = -0.5;
     a.frustumCulled = b.frustumCulled = false;
     this.group.add(a, b);
-    this.group.position.z = DEPTH_Z;
 
     this.mistMat = new THREE.MeshBasicMaterial({
       color: 0x7fae9c,
@@ -119,10 +118,15 @@ export class Backdrop {
       depthWrite: false,
       fog: false,
     });
-    this.mist = new THREE.Mesh(new THREE.PlaneGeometry(260, 7), this.mistMat);
-    this.mist.position.set(0, 1.5, MIST_Z); // spans y −2 … 5 (ground tops sit near y 0)
-    this.mist.renderOrder = 1;
-    this.mist.frustumCulled = false;
+    const band = new THREE.PlaneGeometry(260, 7);
+    for (const side of [1, -1]) {
+      const m = new THREE.Mesh(band, this.mistMat);
+      m.position.set(0, 1.5, MIST_Z * side); // spans y −2 … 5 (ground tops sit near y 0)
+      if (side < 0) m.rotation.y = Math.PI;
+      m.renderOrder = 1;
+      m.frustumCulled = false;
+      this.mist.add(m);
+    }
   }
 
   setMistColor(c: THREE.Color): void {
@@ -144,17 +148,16 @@ export class Backdrop {
 
   update(camera: THREE.Vector3): void {
     this.group.position.x = camera.x;
+    this.group.position.z = camera.z;
     this.mist.position.x = camera.x;
     // vertical framing: the horizon follows the camera closely so the sky never shows a gap
     this.group.position.y = camera.y * 0.85 + 22;
-    const offset = (camera.x * PARALLAX) / this.width;
-    for (const t of this.textures) t.offset.x = offset;
   }
 
   dispose(): void {
     for (const t of this.textures) t.dispose();
     (this.group.children[0] as THREE.Mesh).geometry.dispose();
-    this.mist.geometry.dispose();
+    (this.mist.children[0] as THREE.Mesh).geometry.dispose();
     this.mistMat.alphaMap?.dispose();
   }
 }

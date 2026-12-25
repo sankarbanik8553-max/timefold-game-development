@@ -119,13 +119,13 @@ async function touchLaptop() {
   const { ctx, page } = await open({ viewport: { width: 1366, height: 768 }, hasTouch: true });
   await page.evaluate(() => window.__timefold.start('play'));
   const pad = page.locator('.touch-buttons');
-  await page.keyboard.press('KeyD'); // (emulated touch hardware always reports a coarse pointer)
+  await page.keyboard.press('KeyW'); // (emulated touch hardware always reports a coarse pointer)
   await page.waitForTimeout(300);
   check('touch laptop: playing with keys shows the keyboard layout', !(await pad.isVisible()));
   await page.touchscreen.tap(600, 300);
   await page.waitForTimeout(300);
   check('touch laptop: a finger brings up the on-screen controls', await pad.isVisible());
-  await page.keyboard.press('KeyD');
+  await page.keyboard.press('KeyW');
   await page.waitForTimeout(300);
   check('touch laptop: a key puts them away again', !(await pad.isVisible()));
   await ctx.close();

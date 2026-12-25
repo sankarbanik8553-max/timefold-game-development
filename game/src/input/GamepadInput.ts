@@ -26,6 +26,9 @@ export class GamepadInput implements InputSource {
     if (this.pad.buttons[15]?.pressed) x += 1;
     return x;
   }
+  takeLook(): { x: number; y: number } {
+    return this.pad ? { x: applyDeadzone(this.pad.axes[2] ?? 0) * 0.046, y: applyDeadzone(this.pad.axes[3] ?? 0) * 0.03 } : { x: 0, y: 0 };
+  }
   axisY(): number {
     return this.pad ? -applyDeadzone(this.pad.axes[1] ?? 0) : 0;
   }

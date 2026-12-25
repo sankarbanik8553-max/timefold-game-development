@@ -17,6 +17,9 @@ const BEAM_LIFE = 0.14;
 
 export class SkillEffects {
   readonly root = new THREE.Group();
+  /** Where across the road he is, and where the standing skills were cast. */
+  z = 0;
+  private castZ = 0;
   private ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 40), light(0));
   private disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), light(0));
   private ringT = RING_LIFE;
@@ -56,7 +59,7 @@ export class SkillEffects {
     this.turret.add(this.turretHead);
     this.turret.name = 'turret';
     this.disc.rotation.x = -Math.PI / 2;
-    this.wall.rotation.y = this.wallEdge.rotation.y = 1.15; // three-quarter on, so it reads as a wall ahead
+    this.wall.rotation.y = this.wallEdge.rotation.y = Math.PI / 2; // straight across the road
     this.wall.name = 'barrier';
     this.field.name = 'slow-field';
     this.guard.name = 'guard';
@@ -73,16 +76,17 @@ export class SkillEffects {
 
   /** The moment a skill is used. */
   cast(k: CombatSkill, x: number, y: number, facing: number, range: number, color: string): void {
+    this.castZ = this.z;
     this.color.set(color);
     if (k.id === 'timePulse' || k.id === 'shockPulse' || k.id === 'thornBurst') {
       this.ringT = 0;
       this.ringSize = range;
-      this.ring.position.set(x, y, 0.2);
-      this.disc.position.set(x, y - 0.78, 0);
+      this.ring.position.set(x, y - 0.5, this.z);
+      this.disc.position.set(x, y - 0.78, this.z);
     } else if (k.id === 'timeStrike') {
       this.slashT = 0;
       this.slash.scale.set(range * 0.62, 1.15, 1);
-      this.slash.position.set(x + facing * 0.5, y + 0.1, 0.35);
+      this.slash.position.set(x + facing * 0.5, y + 0.1, this.z);
       this.slash.rotation.set(0, facing > 0 ? 0 : Math.PI, -Math.PI * 0.4);
     }
   }
@@ -92,12 +96,12 @@ export class SkillEffects {
     this.ringT = 0;
     this.ringSize = 1.5;
     this.ring.position.copy(this.guard.visible ? this.guard.position : this.wall.position);
-    this.disc.position.set(this.ring.position.x, this.ring.position.y - 0.78, 0);
+    this.disc.position.set(this.ring.position.x, this.ring.position.y - 0.78, this.ring.position.z);
   }
 
   shot(x: number, y: number, tx: number, ty: number): void {
     this.beamT = 0;
-    this.beam.position.set((x + tx) / 2, (y + ty) / 2, 0.1);
+    this.beam.position.set((x + tx) / 2, (y + ty) / 2, this.z);
     this.beam.scale.set(Math.hypot(tx - x, ty - y), 1, 1);
     this.beam.rotation.z = Math.atan2(ty - y, tx - x);
     (this.beam.material as THREE.MeshBasicMaterial).color.set('#ffc777');
@@ -132,7 +136,7 @@ export class SkillEffects {
     if (g) {
       const pulse = calm ? 1 : 1 + 0.02 * Math.sin(t * 9);
       const fade = Math.min(1, g.left / 0.25); // thins just before it ends
-      this.guard.position.set(p.x, p.y + 0.05, 0);
+      this.guard.position.set(p.x, p.y + 0.05, p.z);
       this.guardRim.position.copy(this.guard.position);
       this.guard.scale.setScalar(pulse);
       this.guardRim.scale.setScalar(pulse);
@@ -143,7 +147,7 @@ export class SkillEffects {
     const f = sk.field;
     this.field.visible = this.fieldRim.visible = f !== null;
     if (f) {
-      this.field.position.set(f.x, f.y, 0);
+      this.field.position.set(f.x, f.y, this.castZ);
       this.fieldRim.position.copy(this.field.position);
       this.field.scale.setScalar(f.radius);
       this.fieldRim.scale.setScalar(f.radius);
@@ -154,7 +158,7 @@ export class SkillEffects {
     const c = sk.cut;
     this.cut.visible = c !== null;
     if (c) {
-      this.cut.position.set(c.x, c.y, 0.25);
+      this.cut.position.set(c.x, c.y, this.castZ);
       this.cut.rotation.set(0, c.dir > 0 ? 0 : Math.PI, -Math.PI * 0.45);
       this.color.set('#c79bff');
       this.tint(this.cut, 0.95);
@@ -172,7 +176,7 @@ export class SkillEffects {
     const u = sk.turret;
     this.turret.visible = u !== null;
     if (u) {
-      this.turret.position.set(u.x, u.y, 0);
+      this.turret.position.set(u.x, u.y, this.castZ);
       this.turret.scale.setScalar(Math.min(1, u.left * 3, 1));
       this.turretHead.rotation.y = u.facing > 0 ? 0 : Math.PI;
     }
@@ -198,7 +202,7 @@ export class SkillEffects {
     for (const e of this.held) {
       const g = this.snares[i++];
       const at = drawnAt(e);
-      g.position.set(at.x, at.y, 0);
+      g.position.set(at.x, at.y, at.z ?? 0);
       g.scale.set(e.cfg.halfWidth * 1.6, Math.min(1, e.fsm.elapsed * 6) * Math.max(0.7, e.cfg.height + e.hover), e.cfg.halfWidth * 1.6);
     }
     this.snares.forEach((g, n) => { g.visible = n < i; });

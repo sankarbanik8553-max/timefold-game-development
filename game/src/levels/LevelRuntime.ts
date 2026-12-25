@@ -100,10 +100,10 @@ export class LevelRuntime {
       // the same x its crystal sat at head height and read as a white glint beside the head.
       const sx = t.x - 0.9;
       const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.1, 6), M.ruin);
-      stone.position.set(sx, groundY + 0.55, -1.2);
+      stone.position.set(sx, groundY + 0.55, -2.2);
       stone.castShadow = true;
       const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this.crystalOff);
-      crystal.position.set(sx, groundY + 1.4, -1.2);
+      crystal.position.set(sx, groundY + 1.4, -2.2);
       this.root.add(stone, crystal);
       this.checkpoints.push({ trigger: t, crystal, active: false });
     }
@@ -115,7 +115,8 @@ export class LevelRuntime {
     this.goalRing = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.07, 6, 40), new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: 0.7, roughness: 0.3, emissive: 0x4a3000 }));
     this.goalCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), new THREE.MeshStandardMaterial({ color: 0x9ff3ff, emissive: 0x22d3ee, emissiveIntensity: 3, flatShading: true }));
     if (goal) {
-      this.goalGroup.position.set(goal.x, goal.y, -0.6);
+      this.goalGroup.position.set(goal.x, goal.y, 0);
+      this.goalGroup.rotation.y = Math.PI / 2; // the ring stands across the road
       const ring2 = this.goalRing.clone();
       ring2.scale.setScalar(0.7);
       ring2.rotation.y = Math.PI / 2;

@@ -44,21 +44,21 @@ const closeCard = async () => {
 };
 const walk = async (seconds) => {
   const t0 = (await tf('past()')).time;
-  await page.keyboard.down('KeyD');
+  await page.keyboard.down('KeyW');
   await until(`window.__timefold.past().time > ${t0 + seconds}`);
-  await page.keyboard.up('KeyD');
+  await page.keyboard.up('KeyW');
 };
 const finish = async () => {
   await tf(`teleport(${(await tf('goal()')) - 1.4}, 4.6)`);
-  await page.keyboard.down('KeyD');
+  await page.keyboard.down('KeyW');
   const ok = await until("window.__timefold.state() === 'complete'");
-  await page.keyboard.up('KeyD');
+  await page.keyboard.up('KeyW');
   return ok;
 };
 const star = (id) => page.locator(`.stars li.got[data-star="${id}"]`).count();
 
 // ---- first run
-await page.goto(`${BASE}?side&level=1&quality=low&noadapt`);
+await page.goto(`${BASE}?level=1&quality=low&noadapt`);
 await until("window.__timefold?.state() === 'menu'", 120000);
 await tf("start('new')");
 await closeCard();
@@ -109,7 +109,7 @@ const fit = await page.evaluate(() => {
 check('Results, stars and buttons are on a phone screen without scrolling', fit);
 
 // ---- kept in the save; setting; resumed run
-await page.goto(`${BASE}?side&level=1&quality=low&noadapt`);
+await page.goto(`${BASE}?level=1&quality=low&noadapt`);
 await until("window.__timefold?.state() === 'menu'", 120000);
 s = await tf('past()');
 check('Stars and best time survive a restart', s.record?.stars.join() === 'unbroken,racer' && s.record.best < first, JSON.stringify(s.record));

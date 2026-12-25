@@ -23,11 +23,15 @@ export class TouchInput implements InputSource {
   private freshTaps = new Set<Action>();
   private activeTaps = new Set<Action>();
   private radius = 56;
+  private look = { x: 0, y: 0 };
+  /** Fingers that turn the camera: anywhere on the right that is not a button, or sliding off one. */
+  private lookers = new Map<number, { x: number; y: number }>();
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
     this.root.className = 'touch-controls';
     this.root.innerHTML = `
+      <div class="touch-look-zone"></div>
       <div class="touch-stick-zone"></div>
       <div class="touch-stick"><div class="touch-knob"></div></div>
       <div class="touch-buttons">
@@ -71,6 +75,11 @@ export class TouchInput implements InputSource {
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);
 
+    const lookZone = this.root.querySelector<HTMLDivElement>('.touch-look-zone')!;
+    lookZone.addEventListener('pointerdown', (e) => { lookZone.setPointerCapture(e.pointerId); this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+    lookZone.addEventListener('pointermove', (e) => this.drag(e));
+    for (const t of ['pointerup', 'pointercancel'] as const) lookZone.addEventListener(t, (e) => this.lookers.delete(e.pointerId));
+
     this.root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((btn) => {
       const action = btn.dataset.action as Action;
       const press = (e: PointerEvent) => {
@@ -79,18 +88,35 @@ export class TouchInput implements InputSource {
         this.buttons.set(action, (this.buttons.get(action) ?? 0) + 1);
         this.freshTaps.add(action);
         btn.classList.add('pressed');
+        this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       };
       const release = (e: PointerEvent) => {
         e.preventDefault();
+        this.lookers.delete(e.pointerId);
         const n = Math.max(0, (this.buttons.get(action) ?? 0) - 1);
         this.buttons.set(action, n);
         if (n === 0) btn.classList.remove('pressed');
       };
       btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointermove', (e) => this.drag(e));
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     });
+  }
+
+  private drag(e: PointerEvent): void {
+    const p = this.lookers.get(e.pointerId);
+    if (!p) return;
+    this.look.x += (e.clientX - p.x) * 0.0062;
+    this.look.y += (e.clientY - p.y) * 0.0052;
+    p.x = e.clientX;
+    p.y = e.clientY;
+  }
+  takeLook(): { x: number; y: number } {
+    const l = this.look;
+    this.look = { x: 0, y: 0 };
+    return l;
   }
 
   private moveKnob(x: number, y: number): void {
@@ -104,9 +130,10 @@ export class TouchInput implements InputSource {
     this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
     const nx = dx / this.radius;
     const ny = -dy / this.radius;
-    // small inner deadzone so resting thumbs don't drift
-    this.vec.x = Math.abs(nx) < 0.18 ? 0 : nx;
-    this.vec.y = Math.abs(ny) < 0.18 ? 0 : ny;
+    // a resting thumb does not drift; past that the stick points every way evenly
+    const m = Math.hypot(nx, ny), k = m < 0.18 ? 0 : (m - 0.18) / 0.82 / m;
+    this.vec.x = nx * k;
+    this.vec.y = ny * k;
   }
 
   /** Reflect the active character's ability on the ✦ button (locked / ready / active / recharging). */
@@ -186,7 +213,6 @@ export class TouchInput implements InputSource {
     this.freshTaps.clear();
   }
   isDown(action: Action): boolean {
-    if (action === 'jump' && this.vec.y > 0.75) return false; // up on stick is not jump
     return (this.buttons.get(action) ?? 0) > 0 || this.activeTaps.has(action);
   }
   dispose(): void {

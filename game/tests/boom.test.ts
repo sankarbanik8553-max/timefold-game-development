@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Boom, freeLength } from '../src/open/Boom';
+import { Boom, freeLength } from '../src/camera/Boom';
 
 describe('the camera boom', () => {
   const trunk = (d: number, side: number) => Math.hypot(d - 3, side) < 0.45;

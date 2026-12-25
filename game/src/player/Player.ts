@@ -4,6 +4,7 @@ import { CharacterModel } from '../characters/CharacterModel';
 import type { CharacterId } from '../config/characters';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { InputManager } from '../input/InputState';
+import { ROAD } from '../config/road';
 import { createMoveState, resolveContacts, stepMovement, type MoveState } from './movement';
 
 export interface PlayerEvents {
@@ -14,7 +15,7 @@ export interface PlayerEvents {
 /**
  * The controllable character. Movement is computed by the pure movement
  * module, then resolved against level geometry by Rapier's kinematic
- * character controller. Gameplay is locked to the z = 0 plane.
+ * character controller. He walks freely on the whole width of the road.
  */
 /** |normal.y| below this (surface steeper than ~70°) counts as a wall. */
 const WALL_NORMAL_MAX_Y = 0.35;
@@ -24,7 +25,13 @@ export class Player {
   model = new CharacterModel('aaron');
   readonly position = new THREE.Vector3();
   readonly move: MoveState = createMoveState();
+  /** Along the road: 1 onward, -1 back. Fights use it. */
   facing = 1;
+  /** The way his body looks, in radians from the road's direction. */
+  heading = 0;
+  private turned = 0;
+  /** Hold the body towards this for a moment (a strike at an enemy beside him). */
+  private aim: { heading: number; left: number } | null = null;
   private body: RAPIER.RigidBody;
   private collider: RAPIER.Collider;
   private renderPos = new THREE.Vector3();
@@ -34,7 +41,7 @@ export class Player {
 
   private armed = false;
   /** Enemies in the way: they stop the player's stride but never push. */
-  bodies: readonly { x0: number; x1: number; y0: number; y1: number }[] = [];
+  bodies: readonly { x0: number; x1: number; y0: number; y1: number; z?: number }[] = [];
 
   private models = new Map<CharacterId, CharacterModel>();
 
@@ -86,24 +93,34 @@ export class Player {
     this.position.set(x, y, 0);
     this.prevPos.copy(this.position);
     Object.assign(this.move, createMoveState());
+    this.heading = this.turned = 0;
+    this.facing = 1;
+    this.aim = null;
   }
 
   /**
    * Fixed-step simulation. `carry` is how far a moving platform under the
    * player travels this step; it is added to the move so they stay in contact.
    */
-  fixedUpdate(dt: number, input: InputManager, carry: { dx: number; dy: number } = NO_CARRY): void {
+  fixedUpdate(dt: number, input: InputManager, carry: { dx: number; dy: number } = NO_CARRY, walk: { x: number; z: number } = { x: input.moveX, z: 0 }): void {
     this.prevPos.copy(this.position);
-    const x = this.frozen ? 0 : input.moveX;
+    const x = this.frozen ? 0 : walk.x, z = this.frozen ? 0 : walk.z;
     const jumped = stepMovement(this.move, {
-      x,
+      x, z,
       jumpPressed: !this.frozen && input.pressed('jump'),
       jumpHeld: !this.frozen && input.held('jump'),
     }, dt);
-    if (jumped) this.events.onJump?.();
+    if (jumped) {
+      // what he stood on was moving: he takes its speed with him
+      this.move.vx += carry.dx / dt;
+      if (carry.dy > 0) this.move.vy += carry.dy / dt;
+      this.events.onJump?.();
+    }
     if (Math.abs(x) > 0.1) this.facing = Math.sign(x);
+    if (Math.hypot(x, z) > 0.1) this.heading = Math.atan2(z, x);
+    if (this.aim && (this.aim.left -= dt) <= 0) this.aim = null;
 
-    const desired = { x: this.stopAtBodies(this.move.vx * dt), y: this.move.vy * dt, z: -this.position.z };
+    const desired = { x: this.stopAtBodies(this.move.vx * dt), y: this.move.vy * dt, z: this.stopAcross(this.move.vz * dt) };
     const ctrl = this.physics.controller;
     ctrl.computeColliderMovement(this.collider, desired);
     const moved = ctrl.computedMovement();
@@ -126,8 +143,9 @@ export class Player {
     const t = this.body.translation();
     const nx = t.x + moved.x + carry.dx;
     const ny = t.y + moved.y + carry.dy;
-    this.body.setNextKinematicTranslation({ x: nx, y: ny, z: 0 });
-    this.position.set(nx, ny, 0);
+    const nz = Math.max(-ROAD.half, Math.min(ROAD.half, t.z + moved.z));
+    this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
+    this.position.set(nx, ny, nz);
 
     if (!grounded) this.airTime += dt;
     if (grounded && !wasGrounded && this.airTime > 0.12) this.events.onLand?.(-impactVy);
@@ -138,7 +156,7 @@ export class Player {
   private stopAtBodies(dx: number): number {
     const { x, y } = this.position;
     for (const b of this.bodies) {
-      if (dx === 0 || y - 0.8 > b.y1 - 0.12 || y + 0.8 < b.y0) continue;
+      if (dx === 0 || y - 0.8 > b.y1 - 0.12 || y + 0.8 < b.y0 || this.beside(b) > 0) continue;
       const ahead = (b.x0 + b.x1) / 2 - x;
       if (ahead * dx <= 0) continue;
       const room = Math.max(0, Math.abs(ahead) - (b.x1 - b.x0) * 0.4 - 0.32);
@@ -147,6 +165,32 @@ export class Player {
       this.move.vx = 0;
     }
     return dx;
+  }
+
+  /** How far to the side an enemy's body is from touching his. */
+  private beside(b: { x0: number; x1: number; z?: number }): number {
+    return Math.abs((b.z ?? 0) - this.position.z) - (b.x1 - b.x0) * 0.4 - 0.3;
+  }
+
+  /** The same, for a step across the road. */
+  private stopAcross(dz: number): number {
+    const { x, y, z } = this.position;
+    for (const b of this.bodies) {
+      if (dz === 0 || y - 0.8 > b.y1 - 0.12 || y + 0.8 < b.y0 || Math.abs((b.x0 + b.x1) / 2 - x) > (b.x1 - b.x0) * 0.4 + 0.3) continue;
+      if (((b.z ?? 0) - z) * dz <= 0) continue;
+      const room = Math.max(0, this.beside(b));
+      if (Math.abs(dz) <= room) continue;
+      dz = Math.sign(dz) * room;
+      this.move.vz = 0;
+    }
+    return dz;
+  }
+
+  /** Turn to a strike: `dx`, `dz` is where it goes. */
+  strikeTowards(dx: number, dz: number): void {
+    if (Math.abs(dx) > 0.05) this.facing = Math.sign(dx);
+    this.heading = Math.atan2(dz, dx);
+    this.aim = { heading: this.heading, left: 0.32 };
   }
 
   /** True if the last controller move hit a near-vertical surface facing direction `dx`. */
@@ -163,8 +207,10 @@ export class Player {
   render(dt: number, alpha: number): void {
     this.renderPos.lerpVectors(this.prevPos, this.position, alpha);
     this.model.root.position.copy(this.renderPos);
-    this.model.setFacing(this.facing);
-    this.model.animate(dt, { speed: Math.abs(this.move.vx), grounded: this.move.grounded, vy: this.move.vy });
+    const want = this.aim?.heading ?? this.heading, off = Math.atan2(Math.sin(want - this.turned), Math.cos(want - this.turned));
+    this.turned += off * (1 - Math.exp(-14 * dt));
+    this.model.freeYaw = -this.turned;
+    this.model.animate(dt, { speed: Math.hypot(this.move.vx, this.move.vz), grounded: this.move.grounded, vy: this.move.vy });
   }
 
   get renderPosition(): THREE.Vector3 {

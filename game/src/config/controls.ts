@@ -30,7 +30,7 @@ export const GAMEPAD_BINDINGS: Partial<Record<Action, number[]>> = {
   characterSelect: [4], // LB
   pause: [9],         // Start
   attack: [1],        // B / Circle
-  skill: [12, 11],    // D-pad up / right stick
+  skill: [12, 11],    // D-pad up / press the right stick
   guard: [6],         // LT / L2
 };
 

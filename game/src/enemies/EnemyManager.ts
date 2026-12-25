@@ -7,7 +7,7 @@ import type { Era } from '../time/TimeState';
 export const MAX_ACTIVE_ENEMIES = 4;
 
 export interface ManagerContext {
-  player: { x: number; y: number; alive: boolean };
+  player: { x: number; y: number; z?: number; alive: boolean };
   /** Per-enemy time scale (Kael's field) and era presence. */
   timeScaleFor: (e: Enemy) => number;
   dormantFor: (e: Enemy) => boolean;
@@ -15,6 +15,11 @@ export interface ManagerContext {
   echoSight?: boolean;
   era?: Era;
 }
+
+/** Further off to the side than this an enemy does not begin a strike. */
+const STRIKE_ACROSS = 0.8;
+/** Two that come together keep this much apart, until they are close. */
+const SPREAD = 1.15;
 
 export type ManagerEvent = EnemyEvent | { type: 'despawned'; enemy: Enemy };
 
@@ -49,6 +54,7 @@ export class EnemyManager {
     const i = list?.findIndex((o) => o.cfg === cfg) ?? -1;
     const e = i >= 0 ? list!.splice(i, 1)[0] : new Enemy(cfg);
     e.spawn(x, y, bounds, facing, encounter);
+    e.z = e.aimZ = 0;
     this.active.push(e);
     return e;
   }
@@ -77,6 +83,24 @@ export class EnemyManager {
     return n;
   }
 
+  private slot(e: Enemy): number {
+    return ((e.uid % 3) - 1) * SPREAD;
+  }
+
+  /**
+   * Their step across the road. One that winds up or strikes keeps its line, so a step aside
+   * in time makes it miss: that is what the width of the road is for.
+   */
+  private across(e: Enemy, px: number, pz: number, t: number): void {
+    const st = e.state;
+    if (e.cfg.attack.bolt && (st !== 'prepareAttack' || e.fsm.elapsed < e.cfg.attack.telegraph - e.cfg.attack.bolt.lock)) e.aimZ = pz;
+    if (!e.alive || e.disabled || e.phased || e.snaredFor > 0 || !['patrol', 'chase', 'recover', 'idle'].includes(st)) return;
+    const near = st === 'chase' && Math.abs(e.x - px) < 3.2 && !e.cfg.attack.bolt;
+    const want = Math.max(-2.3, Math.min(2.3, (st === 'chase' ? pz : 0) + (near ? 0 : this.slot(e))));
+    const step = e.cfg.chaseSpeed * (st === 'chase' ? 0.7 : 0.25) * t;
+    e.z += Math.max(-step, Math.min(step, want - e.z));
+  }
+
   private attackers(): Enemy[] {
     return this.active.filter((e) => e.alive && !e.dormant && !e.phased && (e.state === 'prepareAttack' || e.state === 'attack'));
   }
@@ -89,6 +113,7 @@ export class EnemyManager {
         ground: this.ground,
         mayAttack: (me) => {
           const a = this.attackers();
+          if (ctx.player.z !== undefined && !me.cfg.attack.bolt && me.cfg.attack.shape !== 'burst' && Math.abs(me.z - ctx.player.z) > STRIKE_ACROSS) return false;
           return a.includes(me) || a.length < attackersFor(this.level);
         },
         timeScale: ctx.timeScaleFor(e),
@@ -97,6 +122,7 @@ export class EnemyManager {
         era: ctx.era,
       };
       out.push(...e.update(dt, ai));
+      if (ctx.player.z !== undefined && !ai.dormant) this.across(e, ctx.player.x, ctx.player.z, dt * ai.timeScale);
       if (e.finished) {
         this.despawn(e);
         out.push({ type: 'despawned', enemy: e });

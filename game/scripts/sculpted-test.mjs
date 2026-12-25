@@ -99,12 +99,12 @@ try {
   await shot('sculpted-01-trials-start');
 
   const p0 = await pos();
-  const walked = await holdUntil('KeyD', (p) => p.x > p0.x + 2.5);
+  const walked = await holdUntil('KeyW', (p) => p.x > p0.x + 2.5);
   check('Sculpted Aaron walks', walked, `x ${p0.x.toFixed(2)} → ${(await pos()).x.toFixed(2)}`);
-  await page.keyboard.down('KeyD');
+  await page.keyboard.down('KeyW');
   await sleep(500);
   await shot('sculpted-02-running');
-  await page.keyboard.up('KeyD');
+  await page.keyboard.up('KeyW');
   await page.keyboard.down('Space');
   await sleep(250);
   const pj = await pos();
@@ -120,17 +120,17 @@ try {
   await sleep(450);
   await shot('sculpted-05-cast');
   const c0 = await pos();
-  const ran = await holdUntil('KeyD', (p) => p.x > c0.x + 1);
+  const ran = await holdUntil('KeyW', (p) => p.x > c0.x + 1);
   check('He can still move while doing it', ran);
   check('The move ends by itself', await until(false));
   await page.keyboard.press('KeyT').then(() => until(true)).then(() => until(false)); // back to the time he started in
 
   // Recruit Aerin and switch to her at the grove waystone
-  await holdUntil(((await pos()).x < 6.5) ? 'KeyD' : 'KeyA', (p) => Math.abs(p.x - 6.5) < 0.6);
+  await holdUntil(((await pos()).x < 6.5) ? 'KeyW' : 'KeyS', (p) => Math.abs(p.x - 6.5) < 0.6);
   await sleep(400);
   await page.keyboard.press('KeyE');
   await sleep(500);
-  await holdUntil('KeyD', (p) => p.x > 10.7);
+  await holdUntil('KeyW', (p) => p.x > 10.7);
   await sleep(500);
   await page.keyboard.press('KeyC');
   await page.waitForSelector('.char-card', { timeout: 5000 });

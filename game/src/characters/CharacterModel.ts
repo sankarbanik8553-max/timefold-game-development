@@ -480,7 +480,9 @@ export class CharacterModel {
     this.root.rotation.y = lerpAngle(-this.quarter, -Math.PI + this.quarter, (1 - this.facingCurrent) / 2);
     if (this.freeYaw !== null) this.root.rotation.y = this.freeYaw;
     if (this.sculpt && this.body.visible === false) {
-      this.sculpt.update(dt, s.speed, s.grounded);
+      const y0 = this.root.rotation.y;
+      this.sculpt.update(dt, s.speed, s.grounded, s.vy);
+      this.sculpt.poseJump(FORWARD.set(Math.cos(y0), 0, -Math.sin(y0)));
       if (this.swingT < this.swingTime) {
         this.swingT += dt;
         const y = this.root.rotation.y;

@@ -108,7 +108,7 @@ try {
   check('The prism is then settled', /Steady light/.test(await prompt()), await prompt());
   await sleep(600);
   await shot('ch3-02-light-door');
-  check('Aaron walks through the open door to the waystone', await hold('KeyD', (p) => p.x > 20.2), `checkpoint ${await tf('checkpoint()')}`);
+  check('Aaron walks through the open door to the waystone', await hold('KeyW', (p) => p.x > 20.2), `checkpoint ${await tf('checkpoint()')}`);
   await until(async () => (await tf('checkpoint()')) === 'cp-gap');
 
   await open(7, 'resume');
@@ -118,7 +118,7 @@ try {
   await at(40);
   await press('KeyE');
   await shot('ch3-03-crystal-wall');
-  check('In the Past the crystal wall is gone', (await shift('past')) && await hold('KeyD', (p) => p.x > 49));
+  check('In the Past the crystal wall is gone', (await shift('past')) && await hold('KeyW', (p) => p.x > 49));
   await sleep(500);
   await shot('ch3-04-past');
   await at(52);
@@ -167,7 +167,7 @@ try {
   check('A Time Shift frees it: the light bridge appears', (await mech()).lights.includes('beam-bridge'));
   await sleep(1200);
   await shot('ch3-07-light-bridge');
-  check('The bridge carries Aaron over the gap', await hold('KeyD', (p) => p.x > 25 && p.y > 0.5), JSON.stringify(await tf('player()')));
+  check('The bridge carries Aaron over the gap', await hold('KeyW', (p) => p.x > 25 && p.y > 0.5), JSON.stringify(await tf('player()')));
 
   await shift('present');
   await at(35.6, 7.2);
@@ -194,7 +194,7 @@ try {
   await sleep(900);
   await shot('ch3-10-last-door');
   await at((await tf('goal()')) - 3.3); // past the road and its fights (tests/roads.test.ts, smoke:advanced)
-  await hold('KeyD', () => false, 1500);
+  await hold('KeyW', () => false, 1500);
   await until(async () => (await tf('state()')) === 'complete');
   const done = await page.locator('.overlay:not(.hidden)').last().innerText();
   check('Level 8 ends with the Chapter 3 ending', (await tf('state()')) === 'complete' && /End of Chapter 3/i.test(done) && /Abandoned City/.test(done), done.slice(0, 90).replace(/\n/g, ' | '));

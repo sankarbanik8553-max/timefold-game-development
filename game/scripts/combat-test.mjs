@@ -52,7 +52,7 @@ function helpers(page) {
     pos: () => tf('player()'),
     shot: async (name) => { if (SHOTS) await page.screenshot({ path: `${shotDir}/${name}.png` }); },
     async open(level) {
-      await page.goto(`${BASE}?side&level=${level}&quality=low&noadapt`);
+      await page.goto(`${BASE}?level=${level}&quality=low&noadapt`);
       await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
       await tf("start('play')");
       await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });
@@ -170,8 +170,8 @@ try {
     const live = s.enemies.filter((e) => e.state !== 'defeated').sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
     const t = live[0];
     if (!t) { await h.sleep(120); continue; }
-    const dir = t.x >= p.x ? 'ArrowRight' : 'ArrowLeft';
-    const away = dir === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
+    const dir = t.x >= p.x ? 'ArrowUp' : 'ArrowDown';
+    const away = dir === 'ArrowUp' ? 'ArrowDown' : 'ArrowUp';
     const d = Math.abs(t.x - p.x);
     if (t.state === 'prepareAttack' && d < 2.2) await h.press(away, 260);
     else if (d > 1.25) await h.press(dir, 70);

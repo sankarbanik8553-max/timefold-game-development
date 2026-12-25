@@ -294,6 +294,7 @@ kbd { font-family: var(--ui); background: rgba(255,255,255,0.12); border: 1px so
 
 /* ---------------------------------------------------------------- Touch controls */
 .touch-controls { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.touch-look-zone { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
 .touch-stick-zone { position: absolute; left: 0; bottom: 0; width: 45%; height: 65%; pointer-events: auto; touch-action: none; }
 .touch-stick { position: absolute; left: calc(110px + var(--safe-l)); top: calc(100% - 120px - var(--safe-b)); width: 120px; height: 120px; margin: -60px 0 0 -60px;
   border-radius: 50%; border: 2px solid rgba(212,166,64,0.45); background: rgba(9,22,46,0.35); pointer-events: none; opacity: 0.55; transition: opacity 0.15s; }
@@ -653,3 +654,13 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 .jm-title strong { font: 700 clamp(22px, 4.4vw, 46px) var(--display); color: #fff; }
 .journey.calm, .journey.calm * { animation: none !important; transition: none !important; }
 @media (max-height: 460px) { .jm-card { padding: 6px 26px; } .jm-card small, .jm-title small { font-size: 11px; } }
+
+/* ---------------------------------------------------------------- The way on */
+.way { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; width: 0; height: 0; transition: opacity 0.25s; }
+.way.hidden { opacity: 0; display: block; }
+.way i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(45deg); border-radius: 3px;
+  background: linear-gradient(135deg, #ffe9b0, #d99a2b); border: 1.5px solid rgba(20,14,2,0.55); animation: way-bob 1.6s ease-in-out infinite; }
+.way b { position: absolute; top: 14px; left: 0; transform: translateX(-50%); font: 700 12px/1 var(--font-ui, inherit); color: #fff; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.way.off i { animation: none; background: none; border: solid #f3b84a; border-width: 5px 5px 0 0; border-radius: 2px; transform: rotate(calc(var(--turn) + 45deg)); }
+@keyframes way-bob { 50% { margin-top: -5px; } }
+.reduce-motion .way i { animation: none; }

@@ -68,7 +68,9 @@ export abstract class BaseEnemyView {
   protected sculptYaw = SCULPT_YAW;
   private yaw = SCULPT_YAW;
   private lastFacing = 1;
-  private at = { x: 0, y: 0 };
+  private at = { x: 0, y: 0, z: 0 };
+  /** Towards the hero across the road, in radians. */
+  private heading = 0;
   /** Bar shows once the enemy has noticed the player or taken damage. */
   private engaged = false;
 
@@ -119,7 +121,17 @@ export abstract class BaseEnemyView {
 
   private place(e: Enemy): void {
     const at = drawnAt(e, this.at);
-    this.root.position.set(at.x, at.y, 0);
+    this.root.position.set(at.x, at.y, at.z);
+  }
+
+  /** On the road: turned towards the hero, the bar towards the camera. Call after `update`. */
+  face(e: Enemy, hero: THREE.Vector3, camera: THREE.Vector3, dt: number): void {
+    this.open = true;
+    const p = this.root.position, chase = e.alive && e.state !== 'patrol' && e.state !== 'idle';
+    const want = chase ? Math.max(-0.95, Math.min(0.95, Math.atan2(hero.z - p.z, Math.max(0.6, Math.abs(hero.x - p.x))))) * -e.facing : 0;
+    if (e.state !== 'attack') this.heading += (want - this.heading) * (1 - Math.exp(-9 * dt));
+    this.root.rotation.y = this.heading;
+    this.signs.rotation.y = Math.atan2(camera.x - p.x, camera.z - p.z) - this.heading;
   }
 
   /** Open places: stand here, turned this way, with the bar towards the camera. Call after `update`. */
@@ -993,7 +1005,7 @@ export class EnemyViews {
 
   constructor(private scene: THREE.Scene) {}
 
-  sync(enemies: readonly Enemy[], elapsed: number, reduceMotion: boolean, echo = 0): void {
+  sync(enemies: readonly Enemy[], elapsed: number, reduceMotion: boolean, echo = 0, eye?: { hero: THREE.Vector3; camera: THREE.Vector3; dt: number }): void {
     const keep = new Set<number>();
     for (const e of enemies) {
       keep.add(e.uid);
@@ -1005,6 +1017,7 @@ export class EnemyViews {
         this.live.set(e.uid, v);
       }
       v.update(e, elapsed, reduceMotion, echo);
+      if (eye) v.face(e, eye.hero, eye.camera, eye.dt);
     }
     for (const [uid, v] of this.live) {
       if (keep.has(uid)) continue;

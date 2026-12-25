@@ -48,7 +48,7 @@ const combat = () => tf('combat()');
 const pos = () => tf('player()');
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${shotDir}/${name}.png` }); };
 async function open(level) {
-  await page.goto(`${BASE}?side&level=${level}&quality=low&noadapt`);
+  await page.goto(`${BASE}?level=${level}&quality=low&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await tf("start('play')");
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });
@@ -94,8 +94,8 @@ async function fight(encounter, arenaMin, budgetMs, opts = {}) {
     const t = live[0];
     if (!t) { await sleep(150); continue; }
     if (opts.echo && (await tf('echo()')).phase === 'ready') await press('KeyQ', 60);
-    const dir = t.x >= p.x ? 'ArrowRight' : 'ArrowLeft';
-    const away = dir === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
+    const dir = t.x >= p.x ? 'ArrowUp' : 'ArrowDown';
+    const away = dir === 'ArrowUp' ? 'ArrowDown' : 'ArrowUp';
     const d = Math.abs(t.x - p.x);
     if ((t.state === 'prepareAttack' || t.state === 'attack') && d < 1.75) await press(away, 160); // the reach is 1.35: no further back than needed, or a slow computer walks to and fro for ever
     else if (t.state === 'prepareAttack' || t.state === 'attack') await sleep(60);

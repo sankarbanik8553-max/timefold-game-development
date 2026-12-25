@@ -80,7 +80,7 @@ function tools(page) {
     const e = await foe();
     if (!e || e.state === 'defeated') return;
     await at(e.x - 1.35);
-    await press('KeyD', 60);
+    await press('KeyW', 60);
     await press('KeyF', 90);
     await sleep(250);
   }

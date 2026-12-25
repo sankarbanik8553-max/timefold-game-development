@@ -23,10 +23,13 @@ import { EventBus } from './EventBus';
 import { InputManager } from '../input/InputState';
 import { KeyboardInput } from '../input/KeyboardInput';
 import { GamepadInput } from '../input/GamepadInput';
+import { MouseInput } from '../input/MouseInput';
 import { TouchInput } from '../input/TouchInput';
 import { loadRapier, PhysicsWorld } from '../physics/PhysicsWorld';
 import { Player } from '../player/Player';
-import { SideViewCamera } from '../camera/SideViewCamera';
+import { RoadCamera } from '../camera/RoadCamera';
+import { WayMarker } from '../ui/WayMarker';
+import { nextPlace } from '../levels/wayOn';
 import { AncientForest } from '../environments/AncientForest';
 import { THEMES } from '../environments/themes';
 import { LevelRuntime } from '../levels/LevelRuntime';
@@ -103,7 +106,11 @@ export interface DebugHandle {
   scene: () => THREE.Scene;
   camera: () => THREE.Camera;
   state: () => GameState | 'loading';
-  player: () => { x: number; y: number; grounded: boolean };
+  player: () => { x: number; y: number; z: number; grounded: boolean };
+  /** Turn the camera (radians), as a thumb would. */
+  turn: (dx: number, dy?: number) => void;
+  /** Where the marker points. */
+  way: () => { x: number; y: number } | null;
   move: () => Record<string, number | boolean>;
   era: () => Era;
   checkpoint: () => string;
@@ -153,7 +160,9 @@ const COLLECT_HEADING: Record<CollectibleKind, string> = {
 export class Game {
   private renderer!: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private cam!: SideViewCamera;
+  private cam!: RoadCamera;
+  private mouse: MouseInput | null = null;
+  private way!: WayMarker;
   private physics!: PhysicsWorld;
   private env!: AncientForest;
   private level!: LevelRuntime;
@@ -324,8 +333,7 @@ export class Game {
       this.ui?.toast('Graphics context lost — restoring…', 'warn');
     });
 
-    this.cam = new SideViewCamera(1);
-    this.cam.bounds = { minX: this.levelDef.bounds.minX + 4, maxX: this.levelDef.bounds.maxX - 4 };
+    this.cam = new RoadCamera(1, (x, y, z) => this.physics.solidAt(x, y, z));
     this.cam.sensitivity = s.cameraSensitivity;
 
     onStep('world', THEMES[this.levelDef.environment].loadingText);
@@ -352,6 +360,11 @@ export class Game {
     onStep('interface', 'Preparing controls and interface…');
     this.input.add(new KeyboardInput());
     this.input.add(new GamepadInput());
+    this.mouse = new MouseInput(this.renderer.domElement);
+    this.mouse.active = () => this.state === 'playing';
+    this.mouse.onFreed = () => this.setPaused(true);
+    this.input.add(this.mouse);
+    this.way = new WayMarker(this.container);
     this.touch = new TouchInput(this.container);
     this.input.add(this.touch); // was missing: on-screen controls drew but never reached gameplay
     this.applyTouchVisibility(s);
@@ -612,6 +625,7 @@ export class Game {
   }
 
   private setPaused(p: boolean): void {
+    if (p) this.mouse?.free();
     if (p && this.state === 'playing') {
       this.state = 'paused';
       this.ui.showPause(true);
@@ -689,22 +703,39 @@ export class Game {
 
     if (this.state === 'menu') {
       // slow cinematic drift behind the title screen
-      const x = 6 + Math.sin(this.elapsed * 0.05) * 10;
-      this.tmpV.set(x, 1.2, 0);
-      this.cam.update(dt, this.tmpV, 1, 0, true);
+      this.tmpV.set(this.levelDef.spawn.x + 2 + Math.sin(this.elapsed * 0.05) * 2, this.levelDef.spawn.y + 0.4, 0);
+      this.cam.yaw = Math.sin(this.elapsed * 0.05) * 0.12;
+      this.cam.update(dt, this.tmpV, true);
     } else {
-      // a guardian fight is framed on both fighters, so neither hides behind the edge or the thumb buttons
-      const g = this.combat.guardian;
-      const duel = g !== null && (g.fighting || g.state === 'discover' || g.state === 'falling');
       const p = this.player.renderPosition;
-      this.tmpV.copy(p);
-      if (duel) this.tmpV.x += Math.max(-4, Math.min(4, (g.x - p.x) / 2));
-      this.cam.update(dt, this.tmpV, duel ? 0 : this.player.facing, duel ? 0 : this.player.move.vx, this.player.move.grounded);
+      const l = this.input.takeLook(dt);
+      if (this.state === 'playing') this.cam.turn(l.x, l.y);
+      this.cam.update(this.state === 'paused' ? 0 : dt, p, this.player.move.grounded);
     }
+    this.showWay();
     if (this.ui.journey.open) return; // the map covers the whole screen
     this.post?.setSun(this.env.sunInSky);
     if (this.post) this.post.render(this.elapsed, this.save.data.settings.reduceMotion);
     else this.renderer.render(this.scene, this.cam.camera);
+  }
+
+  /** Where the stick points, as seen by the camera. Full tilt is full speed in every direction. */
+  private walk(): { x: number; z: number } {
+    const { moveX: x, moveY: y } = this.input, l = Math.max(1, Math.hypot(x, y));
+    return this.cam.walk(x / l, y / l);
+  }
+
+  /** A strike goes to the enemy he means: the nearest one in reach, or straight on. */
+  private faceNearest(): void {
+    const p = this.player.position, reach = weaponFor(this.roster.active).basic.range + 1.3, g = this.combat.guardian;
+    let best: { dx: number; dz: number } | null = null, far = reach;
+    for (const e of this.combat.enemies.active) {
+      if (!e.vulnerable || Math.abs(e.y - (p.y - 0.8)) > 2.5) continue;
+      const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+      if (d < far) { far = d; best = { dx, dz }; }
+    }
+    if (!best && g?.fighting && Math.abs(g.x - p.x) < reach + 1.5) best = { dx: g.x - p.x, dz: -p.z };
+    if (best) this.player.strikeTowards(best.dx, best.dz);
   }
 
   /** Any fight going on, guardian included? */
@@ -730,7 +761,7 @@ export class Game {
     const p0 = this.player.position;
     const carry = this.level.mech.stepPlatforms(dt, p0.x, p0.y, this.player.move.vy);
     this.player.bodies = this.combat.enabled ? this.combat.bodies() : [];
-    this.player.fixedUpdate(dt, inp, carry);
+    this.player.fixedUpdate(dt, inp, carry, this.walk());
     this.physics.step();
     this.levelTime += dt;
     if (this.wholeRun) {
@@ -746,12 +777,13 @@ export class Game {
 
     // Combat: the player's swing, encounters, enemies (no-op in levels without encounters)
     if (this.combat.enabled) {
+      if (inp.pressed('attack') || inp.pressed('skill')) this.faceNearest();
       const events = this.combat.update(dt, {
         attackPressed: inp.pressed('attack'),
         attackHeld: inp.held('attack'),
         skillPressed: inp.pressed('skill'),
         guardPressed: inp.pressed('guard'),
-        player: { x: p.x, y: p.y, facing: this.player.facing, character: this.roster.active, era: this.time.era },
+        player: { x: p.x, y: p.y, z: p.z, facing: this.player.facing, character: this.roster.active, era: this.time.era },
         field: this.field.active ? { active: true, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius } : null,
         echoSight: this.echo.active,
       });
@@ -1303,10 +1335,12 @@ export class Game {
   private handleCombat(events: CombatEvent[]): boolean {
     const calm = this.save.data.settings.reduceMotion;
     for (const e of events) {
+      this.atSide('enemy' in e && typeof e.enemy === 'object' ? e.enemy.z : this.player.position.z);
       switch (e.type) {
         case 'swing':
           this.audio.play('swing');
-          this.combatFx.swing(e.x, e.y, e.facing, e.weapon.basic.range, e.weapon.color);
+          this.combatFx.heading = this.player.heading;
+          this.combatFx.swing(e.x, e.y, e.weapon.basic.range, e.weapon.color);
           this.player.model.swing();
           break;
         case 'skill': {
@@ -1533,10 +1567,16 @@ export class Game {
     return false;
   }
 
+  /** Effects appear where their cause is across the road. */
+  private atSide(z: number): void {
+    this.abilityFx.z = this.combatFx.z = this.skillFx.z = z;
+  }
+
   /** Per rendered frame: enemy views, combat light, HUD, mercy flicker. */
   private renderCombat(dt: number): void {
     if (!this.combat.enabled) return;
-    this.enemyViews.sync(this.combat.enemies.active, this.elapsed, this.save.data.settings.reduceMotion, this.echo.strength);
+    this.enemyViews.sync(this.combat.enemies.active, this.elapsed, this.save.data.settings.reduceMotion, this.echo.strength,
+      { hero: this.player.renderPosition, camera: this.cam.camera.position, dt });
     this.combatFx.showBolts(this.combat.bolts.live);
     for (const v of this.postViews) {
       const boss = this.combat.guardian?.def.posts?.includes(v.def) ? this.combat.guardian : null;
@@ -1585,6 +1625,7 @@ export class Game {
   private completeLevel(): void {
     if (this.state !== 'playing') return;
     this.state = 'complete';
+    this.mouse?.free();
     this.player.frozen = true;
     this.audio.play('solve');
     let missions: MissionOutcome | undefined;
@@ -1650,6 +1691,7 @@ export class Game {
     const p = this.player.position;
     const atWaystone = this.level.activeCheckpointNear(p.x, p.y) !== null;
     this.state = 'paused';
+    this.mouse?.free();
     const savedUnlocked = new Set(this.save.data.unlockedCharacters);
     this.ui.showCharacterSelect(
       {
@@ -1690,6 +1732,23 @@ export class Game {
     this.abilityFx.burst(p.x, p.y, CHARACTERS[id].color, 36, 3, 0.12, 0.9);
     const c = CHARACTERS[id];
     this.ui.toast(free && id === 'aaron' ? 'Back to Aaron (free switch)' : `${c.name} · ${c.title}`, 'success');
+  }
+
+  // ------------------------------------------------------------------ the way on
+  /** Where he has to go next. Nowhere while a fight holds him. */
+  private wayTo(): { x: number; y: number } | null {
+    if (this.fighting) return null;
+    const m = this.level.mech, g = this.combat.guardian;
+    if (g?.spear === 'free') return { x: g.def.spear.x, y: g.def.spear.y + 1.4 };
+    return nextPlace(this.levelDef, this.objectiveIndex, (id) => m.isUsed(id) || m.isSolved(id));
+  }
+
+  private showWay(): void {
+    const to = this.state === 'playing' && !this.ui.journey.open ? this.wayTo() : null;
+    if (!to) { this.way.hide(); return; }
+    const p = this.player.renderPosition;
+    this.tmpV.set(to.x, to.y, 0);
+    this.way.show(this.tmpV, this.cam.camera, Math.hypot(to.x - p.x, p.z), this.device.touch);
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1737,7 +1796,9 @@ export class Game {
       scene: () => this.scene,
       camera: () => this.cam.camera,
       state: () => (this.ready ? this.state : 'loading'),
-      player: () => ({ x: this.player.position.x, y: this.player.position.y, grounded: this.player.move.grounded }),
+      turn: (dx, dy = 0) => this.cam.turn(dx, dy),
+      way: () => this.wayTo(),
+      player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, grounded: this.player.move.grounded }),
       move: () => ({ ...this.player.move, jumpHeld: this.input.held('jump') }),
       era: () => this.time.era,
       checkpoint: () => this.checkpoint.id,
