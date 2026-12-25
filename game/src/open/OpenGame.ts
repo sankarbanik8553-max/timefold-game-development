@@ -112,7 +112,7 @@ export class OpenGame {
   private told = new Set<string>();
   private guide: Guide;
   private guideView!: GuideView;
-  private flight: { t: number; high: number[] } | null = null;
+  private flight: { t: number; high: number[]; back: number } | null = null;
   private introEl = document.createElement('div');
   private v = new THREE.Vector3();
   private readonly portrait = window.matchMedia('(orientation: portrait)');
@@ -403,7 +403,10 @@ export class OpenGame {
     if (this.state !== 'playing') return;
     const e = this.guide.brief.end, p = this.sim.pos, lv = this.story?.level;
     const high = Array.from({ length: 25 }, (_, i) => { const k = i / 24, x = e.x + (p.x - e.x) * k, z = e.z + (p.z - e.z) * k; let h = 0; for (const o of [-7, 0, 7]) h = Math.max(h, groundAt('aetheria', x, z + o)); return h; });
-    this.flight = { t: 0, high };
+    // as far back from the end as the air is free
+    let back = 6;
+    while (back < 15 && ![1, 2.5].some((o) => solidAt('aetheria', e.x, high[0] + 6, e.z + back + o))) back += 0.5;
+    this.flight = { t: 0, high, back };
     this.introEl.innerHTML = `<div><i>${lv ? `LEVEL ${lv.number}` : 'OPEN PLACE'}</i><h2>${lv?.name ?? 'The Broken Plaza'}</h2><p>${this.guide.brief.why}</p></div><span>${this.device.touch ? 'Tap to skip' : 'Click or press a key to skip'}</span>`;
     this.introEl.classList.add('on');
     this.hud.show(false);
@@ -426,7 +429,8 @@ export class OpenGame {
     if (f.t >= LOOK + (still ? 0.6 : FLIGHT)) { this.land(); return; }
     const k = still ? 0 : smooth(0, 1, (f.t - LOOK) / FLIGHT), home = this.camera.position;
     const i = Math.min(23, Math.floor(k * 24)), rise = f.high[i] + (f.high[i + 1] - f.high[i]) * (k * 24 - i);
-    const over = this.v.set(e.x + (home.x - e.x) * k, rise + 7 + Math.sin(k * Math.PI) * 9, e.z + 15 - Math.min(f.t, LOOK) * (still ? 0 : 0.8) + (home.z - e.z - 13) * k);
+    const over = this.v.set(e.x + (home.x - e.x) * k, rise + 7 - (15 - f.back) * 0.25 * (1 - k) + Math.sin(k * Math.PI) * 9, e.z + f.back - Math.min(f.t, LOOK) * (still ? 0 : 0.8) + (home.z - e.z - f.back + LOOK * 0.8) * k);
+    writeNear(0);
     const near = smooth(0.72, 1, k);
     const eye = over.lerp(home, near).clone(), down = -0.3 * (1 - near) + this.look.y * near;
     this.camera.position.copy(eye);
@@ -675,7 +679,9 @@ export class OpenGame {
     const rx = w * 0.33, ry = h * 0.3, x = p.x * w / 2, y = -p.y * h / 2;
     if (!back && Math.hypot(x / rx, y / ry) < 1) { this.hud.way({ x: w / 2 + x, y: h / 2 + y, off: false, turn: 0, far }); return; }
     const a = back ? Math.atan2(-sy, sx || 0.01) : Math.atan2(y, x);
-    this.hud.way({ x: w / 2 + Math.cos(a) * rx, y: h / 2 + Math.sin(a) * ry, off: true, turn: a, far });
+    // at the sides it stays above the stick and the buttons
+    const c = Math.cos(a), dy = Math.abs(c) > 0.45 ? Math.min(Math.sin(a) * ry, -h * 0.07) : Math.sin(a) * ry;
+    this.hud.way({ x: w / 2 + c * rx, y: h / 2 + dy, off: true, turn: a, far });
   }
 
   private goal(): Goal {

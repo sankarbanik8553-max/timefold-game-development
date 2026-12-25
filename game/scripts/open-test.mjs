@@ -14,7 +14,7 @@ if (part === 'all') {
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 const PORT = { moves: 4321, worlds: 4322, touch: 4323, looks: 4324 }[part];
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'pipe', detached: true });
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock', '--outDir', process.env.DIST ?? 'dist'], { stdio: 'pipe', detached: true });
 process.on('exit', () => { try { process.kill(-server.pid, 'SIGTERM'); } catch {} });
 await new Promise((res, rej) => {
   setTimeout(() => rej(new Error('preview server did not start')), 40000).unref();
@@ -39,7 +39,7 @@ const open = async (quality = 'low') => {
   await page.goto(`http://localhost:${PORT}/?level=open&quality=${quality}&noadapt&shaders`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 90000 });
 };
-const play = async (which = 'new') => { await page.click(`[data-m="${which}"]`); await until(async () => (await T('state()')) === 'playing'); };
+const play = async (which = 'new') => { await page.click(`[data-m="${which}"]`); await until(async () => (await T('state()')) === 'playing'); await T('skip()'); };
 
 if (part === 'looks') {
   for (const q of ['medium', 'high']) {
