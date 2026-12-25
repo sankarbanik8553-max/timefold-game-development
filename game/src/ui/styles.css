@@ -684,3 +684,6 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
     left: 50%; transform: translateX(-50%); top: auto; bottom: calc(10px + var(--safe-b)); max-width: min(400px, calc(38 * var(--vw)));
   }
 }
+/* They only fade in there: the other entrance slides them across from the middle */
+@keyframes wordsIn { from { opacity: 0; } }
+@media (max-height: 460px) { :is(.lore-card, .hint), :is(.lore-card, .hint).ornate { animation: wordsIn 0.4s ease-out; } }
