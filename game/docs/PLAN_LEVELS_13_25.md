@@ -324,7 +324,7 @@ One simple rule set, so that players can learn it:
 
 Every level asks for two of the three together, never all at once before Level 24.
 Loop: explore → discover → solve → encounter → overcome → earn → progress. Secrets always pay, and are never needed.
-No daily streaks, no timers that push, no grinding.
+No streaks that can be lost, no timers that push, no grinding. (A daily gift that waits for the player: see `REWARDS.md`.)
 
 ## 8. After your choice
 
