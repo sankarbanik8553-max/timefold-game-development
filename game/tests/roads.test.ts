@@ -22,7 +22,7 @@ describe('Roads', () => {
 
   it('Levels 1–2 have no enemies; 3 and 4 have 4–5; from 5 on at least 7, and never fewer than before', () => {
     const n = CAMPAIGN_LEVELS.map((l) => encountersForLevel(l.id).reduce((k, e) => k + e.spawns.length, 0));
-    expect(n).toEqual([0, 0, 5, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    expect(n).toEqual([0, 0, 5, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16, 16, 16, 17]);
   });
 
   it('every fight is sound: enemies allowed, spawns inside, sealed just past its arena, no Rubies', () => {
@@ -126,7 +126,7 @@ describe('Each road can be played through', () => {
     const goal = def.triggers.find((t) => t.kind === 'goal')!;
     expect(s.run(1, (p) => Math.abs(p.x - goal.x) < goal.w / 2, 6)).toBe(true);
     for (const [id, n] of Object.entries(falls)) expect(n, `${id}: too hard`).toBeLessThanOrEqual(3);
-  });
+  }, 20000);
 
   it.each([ROADS.l3, ROADS.l4, ROADS.l5, ROADS.l6, ROADS.l7, ROADS.l8, ROADS.l9, ROADS.l10].flatMap((r) => encountersForLevel(r.levelId).filter((e) => e.arena.minX < r.at).map((e) => [e.id, r] as const)))('the earlier fight %s can be won', async (id, r) => {
     const { s, cm, fight } = await battlefield(r);

@@ -124,7 +124,42 @@ const DEVELOPED: Record<number, LevelDetails> = {
     description: 'The bottom of the caverns, where every echo gathers. The Echo Guardian remembers all of it: the second boss.',
     puzzleCategory: 'Echo Sight, light and a boss', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)', 'Nature Manipulation (Aerin, optional route)'],
     collectibles: ['2 Rubies', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
-    rewards: ['The third Time Spear', 'The end of Chapter 5'],
+    rewards: ['The third Time Spear', 'The Night of the Great Fracture'],
+  },
+  14: {
+    name: 'The Crystal Cathedral', objective: 'Follow the song upward',
+    description: 'A hall as tall as a mountain, all of crystal. Every crystal in it hums the same six notes, and not every floor in it is real.',
+    puzzleCategory: 'Three paths, light and hidden clues', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The light of the great crystal'],
+  },
+  15: {
+    name: 'The Lost Settlement', objective: 'Find who is giggling',
+    description: 'An empty village, a thousand years old, and somebody in it is still playing hide and seek.',
+    puzzleCategory: 'Hide and seek with Echo Sight', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The story of Mira, in five parts'],
+  },
+  16: {
+    name: 'The Memory Labyrinth', objective: 'Leave the room',
+    description: 'The same room, again and again. Three doorways, and something is always different.',
+    puzzleCategory: 'Spot what is different', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The way out of a lie'],
+  },
+  17: {
+    name: 'The Shattered Observatory', objective: 'Ride the sky machine',
+    description: 'Great golden wheels turn in the dark. The Chronari used them to look at what comes next.',
+    puzzleCategory: 'Riding the wheels and a star map', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['A look through the last lens'],
+  },
+  18: {
+    name: 'The Heart of Echoes', objective: 'Listen to the beat of time',
+    description: 'Here time turns by itself, on a beat. Aaron cannot command it. He can only listen.',
+    puzzleCategory: 'Moving on the beat of time', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['A memory of the Great Fracture'],
   },
 };
 

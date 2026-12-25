@@ -12,6 +12,11 @@ import { WORKSHOP } from './data/workshop';
 import { WARDENS_WORKS } from './data/wardensWorks';
 import { ANSWERING_DARK } from './data/answeringDark';
 import { MEMORY_WELL } from './data/memoryWell';
+import { CRYSTAL_CATHEDRAL } from './data/crystalCathedral';
+import { LOST_SETTLEMENT } from './data/lostSettlement';
+import { MEMORY_LABYRINTH } from './data/memoryLabyrinth';
+import { SHATTERED_OBSERVATORY } from './data/shatteredObservatory';
+import { HEART_OF_ECHOES } from './data/heartOfEchoes';
 
 /**
  * The campaign levels that are built: Chapter 1 (Levels 1–4, Milestone 4),
@@ -25,7 +30,8 @@ export const CAMPAIGN_LEVELS: readonly LevelDef[] = [
   DROWNED_CAUSEWAY, STILLWATER_VAULT,
   PRISM_ROAD, STILLPOINT,
   GEAR_STREET, WORKSHOP, WARDENS_WORKS,
-  ANSWERING_DARK, MEMORY_WELL,
+  ANSWERING_DARK, MEMORY_WELL, CRYSTAL_CATHEDRAL, LOST_SETTLEMENT,
+  MEMORY_LABYRINTH, SHATTERED_OBSERVATORY, HEART_OF_ECHOES,
 ];
 
 export function campaignLevel(n: number): LevelDef | undefined {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BlockDef, DecorDef } from '../levels/LevelData';
 import type { Materials } from './materials';
-import { ROAD } from '../config/road';
+import { LANES, ROAD } from '../config/road';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bakeWorldUVs, canopyGeometry, mergeByMaterial, trunkGeometry } from './realism';
@@ -127,6 +127,10 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       g.add(box(b.w * 0.92, 0.12, S * 0.96, M.moss, 0, b.h / 2 - 0.02, 0));
       const glyph = box(b.w * 0.5, 0.08, 0.02, M.rockDark, 0, 0, S / 2 + 0.01);
       g.add(glyph);
+      break;
+    }
+    case 'pane': {
+      g.add(box(b.w, b.h, S, M.ruin));
       break;
     }
     case 'bridge': {
@@ -498,6 +502,79 @@ export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group
       }
       g.add(new THREE.Mesh(mergeGeometries(strokes)!, M.chronariGlow));
       g.rotation.x = -0.06;
+      break;
+    }
+    case 'gateway': {
+      // stands across one path: two posts with a beam between them, and a lantern on top
+      g.position.z = LANES[d.lane ?? 1];
+      for (const z of [-0.98, 0.98]) g.add(box(0.34, 2.5, 0.2, M.ruinPast, 0, 1.25, z));
+      g.add(box(0.44, 0.3, 2.2, M.ruinPast, 0, 2.6, 0), box(0.5, 0.08, 2.3, M.gold, 0, 2.78, 0));
+      const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.27, 0), d.dark ? M.rockDark : M.chronariGlow);
+      lamp.position.y = 3.12;
+      g.add(lamp);
+      break;
+    }
+    case 'wheel': {
+      // the frame its seats hang on; the seats themselves are moving platforms
+      const R = d.scale ?? 5;
+      g.scale.setScalar(1);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.12, 6, 64), M.gold);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.07, 6, 48), M.gold);
+      const hub = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 1), M.chronariGlow);
+      g.add(rim, inner, hub);
+      for (let i = 0; i < 8; i++) {
+        const spoke = box(R, 0.1, 0.1, M.ruinPast, 0, 0, 0);
+        const a = (i / 8) * Math.PI * 2;
+        spoke.position.set(Math.cos(a) * R / 2, Math.sin(a) * R / 2, 0);
+        spoke.rotation.z = a;
+        g.add(spoke);
+      }
+      break;
+    }
+    case 'house': {
+      const past = d.presence !== 'present', w = 5, h = 3.4, deep = 3.4;
+      const wall = past ? M.ruinPast : M.ruin;
+      g.add(box(w, h, 0.3, wall, 0, h / 2, -deep), box(0.3, h, deep, wall, -w / 2, h / 2, -deep / 2));
+      if (past) {
+        g.add(box(0.3, h, deep, wall, w / 2, h / 2, -deep / 2), box(w, h, 0.3, wall, 0, h / 2, 0));
+        for (const s of [-1, 1]) {
+          const roof = box(w + 0.9, 0.18, deep * 0.72, M.rockDark, 0, h + 0.78, -deep / 2 + s * deep * 0.3);
+          roof.rotation.x = s * 0.72;
+          g.add(roof);
+        }
+        g.add(box(1.1, 2.1, 0.12, M.bark, -1.1, 1.05, 0.16));
+        for (const x of [0.6, 1.7]) g.add(box(0.7, 0.8, 0.08, M.gold, x, 1.9, 0.16), box(0.56, 0.66, 0.1, M.chronariGlow, x, 1.9, 0.17));
+      } else {
+        // only what stone keeps: broken walls, a doorway, rubble
+        for (let x = -w / 2; x < w / 2; x += 0.62) {
+          if (x > -1.7 && x < -0.5) continue;
+          const y = 0.7 + r() * 1.7;
+          g.add(box(0.62, y, 0.3, wall, x + 0.31, y / 2, 0));
+        }
+        g.add(box(1.5, 0.26, 0.4, wall, -1.1, 2.3, 0));
+        for (let i = 0; i < 5; i++) g.add(box(0.4 + r() * 0.4, 0.3, 0.4, wall, (r() - 0.5) * w, 0.15, 0.4 + r() * 0.3));
+      }
+      break;
+    }
+    case 'songWindow': {
+      // a tall window of dark glass in a gold frame: in every column one light burns, high, middle or low
+      const notes = d.notes ?? [], w = notes.length * 0.8 + 0.5, h = 3;
+      g.add(box(w, h, 0.12, M.rockDark, 0, 2.5, 0));
+      for (const y of [1, 4]) g.add(box(w + 0.3, 0.16, 0.34, M.gold, 0, y, 0));
+      for (const x of [-w / 2, w / 2]) g.add(box(0.2, 4.1, 0.4, M.ruin, x, 2.05, 0));
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(w / 2, 0.1, 6, 28, Math.PI), M.gold);
+      arch.position.y = 4;
+      arch.scale.y = 0.45;
+      g.add(arch);
+      notes.forEach((n, i) => {
+        const x = (i - (notes.length - 1) / 2) * 0.8;
+        for (let k = 0; k < 3; k++) {
+          const pane = new THREE.Mesh(new THREE.OctahedronGeometry(k === n ? 0.27 : 0.11, 0), k === n ? M.chronariGlow : M.fracture);
+          pane.position.set(x, 3.4 - k * 0.9, 0.12);
+          pane.scale.z = 0.4;
+          g.add(pane);
+        }
+      });
       break;
     }
     case 'stalagmite': {

@@ -1,3 +1,4 @@
+import type { Lane } from '../config/road';
 import type { Presence } from '../time/TimeState';
 import type { CharacterId } from '../config/characters';
 import type { EnvironmentId } from '../environments/themes';
@@ -8,7 +9,9 @@ export type BlockStyle = 'ground' | 'stone' | 'ruinStone' | 'bridge' | 'gate' | 
   /** Fracture-twisted thorn wall (Chapter 1). */
   | 'thorns'
   /** Fracture crystal: a jagged wall of frozen time. */
-  | 'crystal';
+  | 'crystal'
+  /** A plain slab, the very picture of a mirage's (see EchoDef). */
+  | 'pane';
 
 export interface BlockDef {
   id?: string;
@@ -17,6 +20,8 @@ export interface BlockDef {
   d?: number;
   presence?: Presence;
   style: BlockStyle;
+  /** Stands on these paths only (neighbours; 0 back, 1 middle, 2 front). Default: all three. */
+  lanes?: Lane[];
   /** When false the block is decorative only (no collider). */
   solid?: boolean;
 }
@@ -26,8 +31,13 @@ export interface TriggerDef {
   /**
    * 'objective' regions only advance the objective (no visual).
    * 'secret' marks a hidden room (spec §13.5): found once, saved, shown with `lore`.
+   * 'warp': a way that leads back: whoever enters it stands at `to` again.
    */
-  kind: 'checkpoint' | 'goal' | 'hint' | 'objective' | 'secret';
+  kind: 'checkpoint' | 'goal' | 'hint' | 'objective' | 'secret' | 'warp';
+  /** Only on these paths (default: all three). */
+  lanes?: Lane[];
+  /** warp: where it leads. */
+  to?: { x: number; y: number };
   x: number; y: number; w: number; h: number;
   text?: string;
   /** Wording for touch where swapping key names is not enough (see wordingFor in ui/device.ts). */
@@ -49,10 +59,23 @@ export interface DecorDef {
     /** Abandoned City: a great bronze gear, a dead machine with its pipes, a street lamp. */
     | 'gear' | 'machine' | 'lampPost'
     /** Echo Caverns: a wall of glowing writing, a group of stone teeth. */
-    | 'inscription' | 'stalagmite';
+    | 'inscription' | 'stalagmite'
+    /** Crystal Cathedral: a great window whose lights are a tune (see `notes`). */
+    | 'songWindow'
+    /** Lost Settlement: a home behind the road; lit in the Past, roofless in the Present. */
+    | 'house'
+    /** Memory Labyrinth: a doorway over one path (`lane`), with a lantern that burns or not (`dark`). */
+    | 'gateway'
+    /** Shattered Observatory: the hub and spokes of a wheel (`scale` = how far out its seats are). */
+    | 'wheel';
   x: number; y: number; z: number;
   scale?: number;
   presence?: Presence;
+  /** songWindow: one light for each beat, high (0), middle (1) or low (2). */
+  notes?: Lane[];
+  /** gateway: the path it stands over; its lantern is out. */
+  lane?: Lane;
+  dark?: boolean;
 }
 
 /** Chronari glyphs carved on stones, murals and Echo Sight symbols. */
@@ -183,6 +206,10 @@ export interface MoverDef extends BoxDef {
   dy: number;
   /** Seconds for a full there-and-back cycle at normal speed. */
   period: number;
+  /** A seat of a great wheel: it circles (x, y) this far out, over the top to the right. dx and dy are not used. */
+  orbit?: number;
+  /** Where in its cycle it begins, 0 to 1 (wheel: 0 is the left side). */
+  start?: number;
 }
 
 /**
@@ -191,12 +218,16 @@ export interface MoverDef extends BoxDef {
  *  - path:   invisible pathway platform, solid only while Echo Sight is active,
  *            With `presence` it belongs to a memory of one age and carries only there,
  *  - veil:   a wall that was never built: only an echo of one. Solid until Echo Sight sees through it,
+ *  - mirage: a stone that is only remembered. It looks like any other but carries nobody;
+ *            Echo Sight sees through it,
  *  - ghost:  replay of a previous event — a Chronari figure walking a route and
  *            touching switches in order (puzzle clue).
  */
 export interface EchoDef {
   id: string;
-  kind: 'symbol' | 'path' | 'ghost' | 'veil';
+  kind: 'symbol' | 'path' | 'ghost' | 'veil' | 'mirage';
+  /** path, veil, mirage, symbol: on these paths only (neighbours). */
+  lanes?: Lane[];
   /** path, veil: the age it belongs to (default both). */
   presence?: 'present' | 'past';
   x: number;
@@ -226,8 +257,26 @@ export interface CollectibleDef {
   presence?: Presence;
   /** Memory fragments are only visible (and collectable) through Echo Sight. */
   echoOnly?: boolean;
+  /** The path it lies on: only whoever walks there picks it up (default: any). */
+  lane?: Lane;
   lore: LoreEntry;
 }
+
+/**
+ * Hide and seek with an echo (Level 15): a child who hides again each time it is found. Only
+ * Echo Sight shows it; without it there is a small light and what it said last. Found often
+ * enough, it opens a door.
+ */
+export interface SeekDef {
+  id: string;
+  hides: { x: number; y: number; lane: Lane; era?: 'present' | 'past'; found: LoreEntry }[];
+  opens: string;
+  /** Objective while nothing is found yet; each find moves one further. */
+  objective: number;
+}
+
+/** A stretch of road where the age changes by itself, on a beat, always after a warning (Level 18). */
+export interface RhythmDef { from: number; to: number; every: number; warn: number }
 
 export interface LevelDef {
   id: string;
@@ -268,4 +317,6 @@ export interface LevelDef {
   movers?: MoverDef[];
   beams?: BeamDef[];
   mirrors?: MirrorDef[];
+  seek?: SeekDef;
+  rhythm?: RhythmDef;
 }

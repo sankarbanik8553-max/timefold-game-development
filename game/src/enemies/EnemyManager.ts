@@ -92,7 +92,7 @@ export class EnemyManager {
     const st = e.state, bolt = e.cfg.attack.bolt;
     if (bolt && (st !== 'prepareAttack' || e.fsm.elapsed < e.cfg.attack.telegraph - bolt.lock)) e.aimZ = pz;
     if (!e.alive || e.disabled || e.phased || e.snaredFor > 0 || (st !== 'patrol' && st !== 'chase' && st !== 'recover' && st !== 'idle')) return;
-    const near = st === 'chase' && Math.abs(e.x - px) < 3.6, his = laneOf(pz);
+    const near = (st === 'chase' || st === 'recover') && Math.abs(e.x - px) < 3.6, his = laneOf(pz);
     const want = near && !bolt ? his : st === 'chase' && !bolt ? (his + e.uid) % 3 : (e.uid * 2) % 3;
     if (want === laneOf(e.laneZ)) e.laneFor = 0;
     else if ((e.laneFor += t) > NOTICE) { e.laneZ = LANES[want]; e.laneFor = 0; }
@@ -112,7 +112,7 @@ export class EnemyManager {
         ground: this.ground,
         mayAttack: (me) => {
           const a = this.attackers();
-          if (ctx.player.z !== undefined && !me.cfg.attack.bolt && me.cfg.attack.shape !== 'burst' && Math.abs(me.z - ctx.player.z) > STRIKE_ACROSS) return false;
+          if (ctx.player.z !== undefined && !me.cfg.attack.bolt && Math.abs(me.z - ctx.player.z) > STRIKE_ACROSS) return false;
           return a.includes(me) || a.length < attackersFor(this.level);
         },
         timeScale: ctx.timeScaleFor(e),

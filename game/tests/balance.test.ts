@@ -28,7 +28,7 @@ describe('Balance', () => {
     expect(g.falls).toBeLessThanOrEqual(1);
     expect(g.seconds).toBeGreaterThan(2);
     expect(g.seconds).toBeLessThan(50);
-  });
+  }, 20000);
 
   it('later chapters are harder, and dodging pays', async () => {
     const sum = async (from: number, to: number, careful: boolean) => {

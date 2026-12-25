@@ -4,9 +4,9 @@ import { CHARACTERS, CHARACTER_ORDER, DEFAULT_CHARACTER, SWITCH_RULES } from '..
 
 /** Guards the master specification's fixed rules (spec §7, §8, §11, §26). */
 describe('master specification invariants', () => {
-  it('has exactly 8 chapters and 20 levels distributed 4+2+2+3+2+2+3+2', () => {
+  it('has exactly 8 chapters over the 50 levels of the world map', () => {
     expect(CHAPTERS).toHaveLength(8);
-    expect(CHAPTERS.map((c) => c.levels.length)).toEqual([4, 2, 2, 3, 2, 2, 3, 2]);
+    expect(CHAPTERS.map((c) => c.levels.length)).toEqual([4, 2, 2, 3, 8, 8, 11, 12]);
     const all = CHAPTERS.flatMap((c) => c.levels);
     expect(all).toEqual(Array.from({ length: TOTAL_LEVELS }, (_, i) => i + 1));
   });

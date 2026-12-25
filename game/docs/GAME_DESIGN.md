@@ -16,17 +16,17 @@ Explore · Solve · Manipulate Time · Switch Characters · Progress the Story.
 Explore the area → use abilities → solve the puzzle → reach a checkpoint → unlock lore/rewards.
 
 ## Structure
-8 chapters, 20 levels (4+2+2+3+2+2+3+2):
+8 chapters, 50 levels (4+2+2+3+8+8+11+12):
 | Ch | Region | Levels | Key beats |
 |---|---|---|---|
 | 1 | Ancient Forest | 1–4 | Discover the Time Core, learn core mechanics, **recruit Aerin (L3)** |
 | 2 | Sunken Ruins | 5–6 | Submerged ruins, temporal chambers, **recruit Kael (L6)** |
 | 3 | Crystal Canyons | 7–8 | Energy puzzles, Chronari experiments, hidden routes |
 | 4 | Abandoned City | 9–11 | Ancient machinery, generators, **recruit Nyra (L10)**, Boss: The Warden |
-| 5 | Echo Caverns | 12–13 | Echo Sight challenges, memory fragments, Boss: Echo Guardian |
-| 6 | Temporal Peaks | 14–15 | Unstable time zones, complex platforming, combined abilities |
-| 7 | Time Lab | 16–18 | Chronari research, the true history, the Keeper revealed, Boss: The Collapsed Core |
-| 8 | Final Timeline | 19–20 | Confront the Keeper, restore the flow of time, ending choice |
+| 5 | Echo Caverns | 12–19 | Echo Sight challenges, memory fragments, Boss: Echo Guardian |
+| 6 | Temporal Peaks | 20–27 | Unstable time zones, complex platforming, combined abilities |
+| 7 | Time Lab | 28–38 | Chronari research, the true history, the Keeper revealed, Boss: The Collapsed Core |
+| 8 | Final Timeline | 39–50 | Confront the Keeper, restore the flow of time, ending choice |
 
 ## Characters & switching
 Aaron (Time Shift, Echo Sight) is always available; Aerin, Kael and Nyra join at L3/L6/L10.

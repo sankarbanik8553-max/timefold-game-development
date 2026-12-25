@@ -10,7 +10,7 @@ GLTF/GLB loading is planned for authored assets (none shipped yet).
 index.html            loading screen, rotate hint, fullscreen button
 src/main.ts           boot, WebGL check, fatal error display
 src/core/             Game (state machine, loop, orchestration), EventBus
-src/config/           characters, abilities, levels (8 chapters/20 levels), controls, physics, graphics presets
+src/config/           characters, abilities, levels (8 chapters/50 levels), controls, physics, graphics presets
 src/input/            InputManager + Keyboard / Gamepad / Touch sources
 src/player/           pure movement model + Rapier kinematic Player
 src/characters/       AaronModel (procedural placeholder)

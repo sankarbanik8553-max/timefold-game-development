@@ -1,4 +1,5 @@
 import type { BlockDef, DecorDef, DoorDef, LevelDef, MoverDef, TriggerDef } from './LevelData';
+import type { Lane } from '../config/road';
 import type { EncounterDef } from './data/encounters';
 
 /**
@@ -27,6 +28,8 @@ export interface RoadFight {
 export type RoadPiece =
   | { kind: 'walk'; w: number }
   | { kind: 'gap' } | { kind: 'stones' } | { kind: 'mover' } | { kind: 'steps' }
+  /** From Level 14: stones over a chasm that lead from path to path; walls that leave one path open. */
+  | { kind: 'paths' } | { kind: 'walls' }
   /** A bridge that stands in one age only. */
   | { kind: 'bridge'; in: 'past' | 'present' }
   | RoadFight;
@@ -38,11 +41,11 @@ export interface RoadDef {
   at: number;
   /** Height of that ground. */
   top: number;
-  look: 'forest' | 'ruins' | 'canyon' | 'city' | 'cavern';
+  look: 'forest' | 'ruins' | 'canyon' | 'city' | 'cavern' | 'village';
   pieces: RoadPiece[];
 }
 
-const WIDTH = { gap: 10, stones: 17, mover: 14, steps: 14, bridge: 13, fight: 25 } as const;
+const WIDTH = { gap: 10, stones: 17, mover: 14, steps: 14, bridge: 13, paths: 21, walls: 17, fight: 25 } as const;
 export const pieceWidth = (p: RoadPiece): number => (p.kind === 'walk' ? p.w : WIDTH[p.kind]);
 export const roadLength = (r: RoadDef): number => r.pieces.reduce((n, p) => n + pieceWidth(p), 0);
 /** Each piece with the x where it starts. */
@@ -50,6 +53,12 @@ export function placed(r: RoadDef): { piece: RoadPiece; x: number }[] {
   let x = r.at;
   return r.pieces.map((piece) => { const at = x; x += pieceWidth(piece); return { piece, x: at }; });
 }
+
+/** The paths piece: which paths each stone reaches over. He changes path where a stone reaches over two. */
+export const PATH_STONES: Lane[][] = [[1], [0, 1], [0], [0, 1], [1, 2], [2], [1, 2]];
+export const PATH_STONE = 2.4;
+/** The walls piece: the paths each wall closes. */
+export const PATH_WALLS: Lane[][] = [[0, 1], [1, 2], [0, 1]];
 
 export const sealId = (encounter: string): string => `seal:${encounter}`;
 /** The wall of light that closes a fight's way out. Too tall to jump. */
@@ -85,6 +94,7 @@ const SCENERY: Record<RoadDef['look'], DecorDef['kind'][]> = {
   ruins: ['pillar', 'brokenPillar', 'statue', 'arch', 'rock'],
   canyon: ['crystals', 'pillar', 'crystals', 'statue', 'rock'],
   city: ['lampPost', 'machine', 'gear', 'lampPost', 'brokenPillar'],
+  village: ['house', 'lampPost', 'brokenPillar', 'house', 'statue'],
   cavern: ['stalagmite', 'crystals', 'inscription', 'stalagmite', 'brokenPillar'],
 };
 
@@ -100,7 +110,9 @@ function build(r: RoadDef, ground: BlockDef): { blocks: BlockDef[]; triggers: Tr
   const waystone = (x: number, n: number) => out.triggers.push({ id: `cp-road-${n}`, kind: 'checkpoint', x, y: top + 1, w: 1.6, h: 3 });
   const scenery = SCENERY[r.look];
   let k = 0;
-  const scene = (x: number) => { const kind = scenery[k++ % scenery.length]; out.decor.push({ kind, x, y: top, z: kind === 'mushrooms' ? 1.3 : kind === 'arch' ? -3 : -2.5 }); };
+  const scene = (x: number) => { const kind = scenery[k++ % scenery.length];
+    if (kind === 'house') { for (const presence of ['past', 'present'] as const) out.decor.push({ kind, x, y: top, z: -4.4, presence }); return; }
+    out.decor.push({ kind, x, y: top, z: kind === 'mushrooms' ? 1.3 : kind === 'arch' ? -3 : -2.5 }); };
 
   placed(r).forEach(({ piece: p, x }, n) => {
     open(x);
@@ -139,6 +151,15 @@ function build(r: RoadDef, ground: BlockDef): { blocks: BlockDef[]; triggers: Tr
         open(x + 11);
         break;
       }
+      case 'paths':
+        waystone(x + 0.6, n);
+        close(x + 2);
+        PATH_STONES.forEach((lanes, i) => out.blocks.push({ x: x + 2 + PATH_STONE * (i + 0.5), y: top - 0.3, w: PATH_STONE, h: 0.6, style: 'ruinStone', lanes }));
+        open(x + 2 + PATH_STONE * PATH_STONES.length);
+        break;
+      case 'walls':
+        for (const [i, lanes] of PATH_WALLS.entries()) out.blocks.push({ x: x + 4 + i * 4.5, y: top + 1.6, w: 1.1, h: 3.2, style: 'ruinStone', lanes });
+        break;
       case 'steps':
         slab(x + 2, 2.4, 1.1, 1.1);
         slab(x + 4.4, 3, 2.2, 2.2);

@@ -313,6 +313,12 @@ export class UI {
   setSwitches(left: number, max: number): void {
     this.switchesText.textContent = `Character switches: ${left} / ${max}`;
   }
+  /** The age is about to turn by itself: the core flickers faster and faster (0 to 1). */
+  setEraWarning(k: number): void {
+    const el = this.eraLabel.parentElement!;
+    el.classList.toggle('about-to-turn', k > 0);
+    if (k > 0) el.style.setProperty('--beat', `${(0.42 - 0.26 * k).toFixed(2)}s`);
+  }
   setTimeCore(past: boolean, readiness: number, enabled: boolean): void {
     const circ = 2 * Math.PI * 18;
     this.coreRing.style.strokeDasharray = `${circ}`;
@@ -669,8 +675,7 @@ export class UI {
    * played once unlocked; the rest are listed honestly as in development.
    */
   showChapters(chapters: ChapterProgress[], onPlay: (level: number) => void): void {
-    const lvl = (l: LevelProgress | { number: number; built: false }) => {
-      if (!l.built) return `<div class="lvl-card off"><span class="lvl-n">${l.number}</span><span class="lvl-name">In development</span></div>`;
+    const lvl = (l: ChapterProgress['levels'][number]) => {
       const p = l as LevelProgress;
       const total = Object.values(p.found).reduce((a, [f, t]) => [a[0] + f, a[1] + t], [0, 0]);
       const state = p.completed ? 'Completed' : p.unlocked ? 'Unlocked' : `Complete Level ${p.number - 1} first`;
@@ -681,6 +686,12 @@ export class UI {
         <span class="lvl-finds">Finds ${total[0]}/${total[1]} · Hidden ${p.secrets[0]}/${p.secrets[1]}</span>
       </button>`;
     };
+    // what is not built yet is one honest card for each chapter, not a wall of empty ones
+    const ahead = (levels: ChapterProgress['levels']) => {
+      const off = levels.filter((l) => !l.built).map((l) => l.number);
+      return off.length ? `<div class="lvl-card off"><span class="lvl-n">${off[0]}${off.length > 1 ? `–${off[off.length - 1]}` : ''}</span><span class="lvl-name">In development</span></div>` : '';
+    };
+    const last = Math.max(...chapters.flatMap((c) => c.levels.filter((l) => l.built).map((l) => l.number)));
     this.chapters.innerHTML = `
       <div class="panel modal wide chapters ornate">
         <h2>Chapters</h2>
@@ -688,10 +699,10 @@ export class UI {
           ${chapters.map((c) => `
             <section class="chapter ${c.built ? '' : 'unbuilt'} ${CHAPTER_ART[c.id] ? 'has-art' : ''}"${CHAPTER_ART[c.id] ? ` style="--ch-art:url('${uiArt(CHAPTER_ART[c.id])}')"` : ''}>
               <h3><span class="ch-n">Chapter ${c.id}</span> ${c.name}${c.completed ? ' <span class="ch-done">✓</span>' : ''}</h3>
-              <div class="lvl-row">${c.levels.map(lvl).join('')}</div>
+              <div class="lvl-row">${c.levels.filter((l) => l.built).map(lvl).join('')}${ahead(c.levels)}</div>
             </section>`).join('')}
         </div>
-        <p class="muted chapters-msg" role="status">Chapters 1–${chapters.filter((c) => c.built).length} are playable. The later ones are shown so you can see the whole journey; they are not built yet.</p>
+        <p class="muted chapters-msg" role="status">Levels 1–${last} are playable. The later ones are shown so you can see the whole journey; they are not built yet.</p>
         <button class="btn btn-primary" data-x="close">Back</button>
       </div>`;
     this.show(this.chapters);

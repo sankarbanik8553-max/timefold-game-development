@@ -5,11 +5,12 @@ import { Player } from '../../src/player/Player';
 import { InputManager, type InputSource } from '../../src/input/InputState';
 import { makeMaterials } from '../../src/environments/materials';
 import { TimeState } from '../../src/time/TimeState';
+import { Rhythm } from '../../src/time/Rhythm';
 import { EchoSight } from '../../src/time/EchoSight';
 import type { MechEvent } from '../../src/levels/Mechanisms';
 import { FIXED_DT } from '../../src/config/physics';
 import type { Action } from '../../src/config/controls';
-import { pieceWidth, placed, type RoadDef } from '../../src/levels/road';
+import { PATH_STONE, pieceWidth, placed, type RoadDef } from '../../src/levels/road';
 import type { LevelDef } from '../../src/levels/LevelData';
 import { ABILITIES, TEMPORAL_FIELD } from '../../src/config/abilities';
 
@@ -42,6 +43,7 @@ export class Sim {
   physics!: PhysicsWorld;
   level!: LevelRuntime;
   player!: Player;
+  rhythm: Rhythm | null = null;
 
   static async create(def: LevelDef): Promise<Sim> {
     const s = new Sim();
@@ -50,6 +52,7 @@ export class Sim {
     const scene = new THREE.Scene();
     s.level = new LevelRuntime(def, scene, s.physics, makeMaterials());
     s.level.setEra('present', true);
+    if (def.rhythm) s.rhythm = new Rhythm(def.rhythm);
     s.player = new Player(s.physics, scene, def.spawn);
     s.physics.step();
     s.input.add(s.script);
@@ -66,13 +69,31 @@ export class Sim {
       this.player.fixedUpdate(FIXED_DT, this.input, carry);
       this.physics.step();
       this.time.update(FIXED_DT);
+      if (this.rhythm) {
+        const q = this.pos, { flip } = this.rhythm.update(FIXED_DT, q.x);
+        if (flip && flip !== this.time.era) { this.time.cooldownLeft = 0; if (!this.shift().ok) this.rhythm.wait(); }
+      }
       this.echo.update(FIXED_DT);
       this.field.update(FIXED_DT);
       const p = this.pos;
-      this.level.mech.setEcho(this.echo.strength, this.echo.active, p.x, p.y);
+      this.level.mech.setEcho(this.echo.strength, this.echo.active, p.x, p.y, p.z);
       this.level.mech.setTemporalField({ active: this.field.active, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius });
       this.level.mech.update(FIXED_DT, 0);
+      // only the way back is asked for here: a level tells of a hidden place once, and that belongs to the test
+      const to = this.level.warpAt(p.x, p.y, this.time.era, p.z)?.to;
+      if (to) this.player.teleport(to.x, to.y);
     }
+  }
+
+  /** Step to a path. */
+  lane(n: 0 | 1 | 2): boolean {
+    for (let i = 0; i < 4 && this.player.lane !== n; i++) {
+      this.script.y = Math.sign(this.player.lane - n);
+      this.step(3);
+      this.script.y = 0;
+      this.step(26);
+    }
+    return this.player.lane === n;
   }
 
   /** Use the nearest interactable as the active character, as pressing E would. */
@@ -151,7 +172,14 @@ export class Sim {
       if (p.kind === 'gap') ok = over(x + 3.4, x + 7.2);
       else if (p.kind === 'stones') ok = over(x + 1.8, x + 4.6) && over(x + 5.6, x + 8.4) && over(x + 9.4, x + 12.2) && over(x + 13.2, x + 15.9);
       else if (p.kind === 'steps') ok = this.run(1, (q) => q.x >= end - 1, 12, true);
-      else if (p.kind === 'mover') {
+      else if (p.kind === 'paths') {
+        // stop on every stone that reaches over two paths and step across
+        const goes = [1, 0, 0, 1, 2, 2, 1] as const;
+        goes.forEach((to, i) => { if (ok) { this.run(1, (q) => q.x >= x + 2 + PATH_STONE * (i + 0.42), 6); this.step(8); ok = this.lane(to); } });
+      } else if (p.kind === 'walls') {
+        ([2, 0, 2] as const).forEach((to, i) => { ok &&= this.run(1, (q) => q.x >= x + 1.8 + i * 4.5, 6); this.step(8); ok &&= this.lane(to); });
+        ok &&= this.run(1, (q) => q.x >= x + 15, 4) && this.lane(1);
+      } else if (p.kind === 'mover') {
         const slab = () => this.level.mech.platforms.moverPosition(`road-mover-${placed(r).findIndex((o) => o.x === x)}`)!;
         this.goTo(x + 0.7);
         for (let i = 0; i < 900 && !(slab().x < x + 3.4); i++) this.step();
@@ -177,7 +205,7 @@ export class Sim {
 
   shift() {
     const p = this.pos;
-    const r = this.time.shift((t) => this.level.checkShiftSafety(t, p.x, p.y));
+    const r = this.time.shift((t) => this.level.checkShiftSafety(t, p.x, p.y, p.z));
     if (r.ok) this.level.setEra(this.time.era);
     return r;
   }

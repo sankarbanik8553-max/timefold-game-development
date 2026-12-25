@@ -20,7 +20,7 @@ Status keys: ✅ implemented · 🟡 partial / placeholder · ⏳ planned (miles
 | Mode: single player, story-driven | Single player; story beats via hints/objectives | 🟡 (cutscenes ⏳ M3) |
 | World: Aetheria | `config/levels.ts` chapters, far Chronari towers in backdrop | 🟡 |
 | Core mechanic: Time Core | `time/TimeState.ts`, `TemporalObject.ts`, HUD core ring | ✅ Time Shift |
-| 8 chapters / 20 levels (4+2+2+3+2+2+3+2) | `config/levels.ts` (`CHAPTERS`, `TOTAL_LEVELS`), asserted in `tests/spec.test.ts` | ✅ data / ⏳ content |
+| 8 chapters / 50 levels | `config/levels.ts` (`CHAPTERS`, `TOTAL_LEVELS`), asserted in `tests/spec.test.ts` | ✅ data / ⏳ content |
 | 4 playable characters | `config/characters.ts` | ✅ data / 🟡 only Aaron playable |
 
 ## 2. Core Pillars

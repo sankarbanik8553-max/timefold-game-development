@@ -1,3 +1,4 @@
+import { TOTAL_LEVELS } from '../config/levels';
 import type { CharacterId } from '../config/characters';
 import type { StarId } from '../progression/missions';
 import type { GraphicsQuality } from '../config/graphics';
@@ -131,7 +132,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   return {
     version: SAVE_VERSION,
     completedLevels: Array.isArray(r.completedLevels)
-      ? [...new Set(r.completedLevels.filter((n) => Number.isInteger(n) && n >= 1 && n <= 20))]
+      ? [...new Set(r.completedLevels.filter((n) => Number.isInteger(n) && n >= 1 && n <= TOTAL_LEVELS))]
       : d.completedLevels,
     unlockedCharacters: Array.isArray(r.unlockedCharacters)
       ? ([...new Set(['aaron', ...r.unlockedCharacters.filter((c) => validChars.includes(c as string))])] as CharacterId[])

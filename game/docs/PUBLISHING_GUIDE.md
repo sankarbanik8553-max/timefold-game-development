@@ -33,5 +33,5 @@ npm run android:apk    # → android/app/build/outputs/apk/debug/app-debug.apk
 container that isn't reachable — use the itch.io draft page or a private hosted preview instead.
 
 ## Pre-release checklist
-Final art & audio with recorded licences (ASSET_MANIFEST) · all 20 levels · device testing matrix
+Final art & audio with recorded licences (ASSET_MANIFEST) · all 50 levels · device testing matrix
 (TESTING_CHECKLIST) · privacy policy (save data is local only; no tracking) · store assets · age rating questionnaire.

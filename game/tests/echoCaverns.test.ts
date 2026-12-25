@@ -70,10 +70,10 @@ describe('Chapter 5 level data', () => {
       expect(t.touchText ?? t.text, t.id).not.toMatch(/\([A-Z]\)/);
     }
   });
-  it('Rubies begin in Level 12: three there, two in Level 13', () => {
+  it('Rubies begin in Level 12: three there, two in Level 13, one in each after', () => {
     const per = CAMPAIGN_LEVELS.map((d) => (d.collectibles ?? []).filter((c) => c.kind === 'ruby').length);
     expect(per.slice(0, RUBY_FIRST_LEVEL - 1).every((n) => n === 0)).toBe(true);
-    expect(per.slice(RUBY_FIRST_LEVEL - 1)).toEqual([3, 2]);
+    expect(per.slice(RUBY_FIRST_LEVEL - 1)).toEqual([3, 2, 1, 1, 1, 1, 1]);
   });
   it('the first Ruby lies on the road at walking height: it cannot be missed', () => {
     const first = ANSWERING_DARK.collectibles!.find((c) => c.id === 'ruby-first')!;

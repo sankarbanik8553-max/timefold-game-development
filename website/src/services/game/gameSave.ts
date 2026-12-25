@@ -38,6 +38,11 @@ export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
   { number: 11, id: 'ch4-wardens-works' },
   { number: 12, id: 'ch5-answering-dark' },
   { number: 13, id: 'ch5-memory-well' },
+  { number: 14, id: 'ch5-crystal-cathedral' },
+  { number: 15, id: 'ch5-lost-settlement' },
+  { number: 16, id: 'ch5-memory-labyrinth' },
+  { number: 17, id: 'ch5-shattered-observatory' },
+  { number: 18, id: 'ch5-heart-of-echoes' },
 ];
 
 export type GraphicsSetting = 'auto' | 'low' | 'medium' | 'high';

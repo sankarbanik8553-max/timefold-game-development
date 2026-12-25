@@ -19,7 +19,7 @@ export class TemporalObject {
   constructor(
     readonly presence: Presence,
     readonly collider: RAPIER.Collider | null,
-    readonly bounds: { x: number; y: number; w: number; h: number } | null,
+    readonly bounds: { x: number; y: number; w: number; h: number; lanes?: readonly number[] } | null,
     content: THREE.Object3D,
     echoMaterial: THREE.Material | null,
   ) {

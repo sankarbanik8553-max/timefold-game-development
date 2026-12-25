@@ -40,6 +40,7 @@ function recruitmentGuard(levelNumber: number, id: CharacterId): string | null {
 import { TimeState, type Era } from '../time/TimeState';
 import { TimeShiftEffect } from '../effects/TimeShiftEffect';
 import { EchoSightEffect } from '../effects/EchoSightEffect';
+import { Rhythm } from '../time/Rhythm';
 import { EchoSight } from '../time/EchoSight';
 import type { MechEvent } from '../levels/Mechanisms';
 import { PostFX } from '../effects/PostFX';
@@ -223,7 +224,11 @@ export class Game {
   private readonly pinned = new URLSearchParams(location.search).get('comfort');
   private readonly noAdapt = new URLSearchParams(location.search).has('noadapt');
 
+  /** Set where the age turns by itself somewhere in this level. */
+  private rhythm: Rhythm | null = null;
+
   constructor(private container: HTMLElement, private levelDef: LevelDef) {
+    if (levelDef.rhythm) this.rhythm = new Rhythm(levelDef.rhythm);
     this.field.unlocked = true;
     this.field.label = 'Temporal field';
   }
@@ -529,6 +534,7 @@ export class Game {
     this.player.setCharacter('aaron');
     this.ui.setCharacter('aaron', this.preview);
     this.time.reset('present');
+    this.rhythm?.reset();
     this.level.setEra('present', true);
     this.env.setEraBlend(0);
     this.fx.setEra(false);
@@ -761,6 +767,8 @@ export class Game {
       this.teachSkills(dt);
     }
 
+    if (this.rhythm) this.beat(dt);
+
     // Echo Sight: tick, then let mechanisms reveal/solidify (never inside Aaron)
     const wasActive = this.echo.active;
     this.echo.update(dt);
@@ -769,7 +777,7 @@ export class Game {
     this.field.update(dt);
     if (fieldWas && !this.field.active) this.audio.play('fieldOff');
     const mech = this.level.mech;
-    mech.setEcho(this.echo.strength, this.echo.active, p.x, p.y);
+    mech.setEcho(this.echo.strength, this.echo.active, p.x, p.y, p.z);
     mech.setTemporalField({ active: this.field.active, x: p.x, y: p.y, radius: TEMPORAL_FIELD.radius });
 
     // Interactables (E / touch hand button)
@@ -786,9 +794,12 @@ export class Game {
       else if (near) this.useInteractable(near);
     }
     this.handleMech(mech.takePending());
-    this.handleMech(mech.checkPickups(p.x, p.y, this.time.era, this.echo.strength));
+    this.handleMech(mech.checkPickups(p.x, p.y, this.time.era, this.echo.strength, p.z));
 
-    const hit = this.level.query(p.x, p.y, this.time.era);
+    this.handleMech(mech.checkSeek(p.x, p.y, p.z, this.time.era, this.echo.strength));
+
+    const hit = this.level.query(p.x, p.y, this.time.era, p.z);
+    if (hit.warp?.to) this.leadBack(hit.warp.to);
     if (hit.checkpoint) {
       this.checkpoint = { id: hit.checkpoint.id, x: hit.checkpoint.x, y: hit.checkpoint.y, era: this.time.era };
       if (!this.preview) this.save.data.checkpoint = { level: this.levelDef.id, id: hit.checkpoint.id };
@@ -956,6 +967,7 @@ export class Game {
           break;
         case 'lore':
           this.ui.showLore(e.heading ?? 'CHRONARI MURAL', e.lore.title, e.lore.text);
+          if (e.found !== undefined) { this.audio.play('collect'); this.advanceObjective(this.levelDef.seek!.objective + e.found); this.persistMech(); }
           break;
         case 'dormant':
           this.audio.play('dormant');
@@ -1145,6 +1157,12 @@ export class Game {
   }
 
   private tryTimeShift(): void {
+    if (this.rhythm?.holds(this.player.position.x)) {
+      this.audio.play('deny');
+      this.fx.deny();
+      this.ui.toast('Time does not listen to you here. Listen to it: it turns on a beat.', 'info');
+      return;
+    }
     if (!this.hasCore) {
       this.audio.play('deny');
       if (this.elapsed - this.lastTimeDeny > 1.5) {
@@ -1164,7 +1182,7 @@ export class Game {
       return;
     }
     const p = this.player.position;
-    const res = this.time.shift((target) => this.level.checkShiftSafety(target, p.x, p.y));
+    const res = this.time.shift((target) => this.level.checkShiftSafety(target, p.x, p.y, p.z));
     if (!res.ok) {
       this.audio.play('deny');
       this.fx.deny();
@@ -1172,6 +1190,11 @@ export class Game {
       return;
     }
     this.showPower();
+    this.eraTurned();
+  }
+
+  /** The other age is here: world, sound and picture follow. */
+  private eraTurned(): void {
     const past = this.time.era === 'past';
     this.level.setEra(this.time.era);
     this.audio.play(past ? 'shiftPast' : 'shiftPresent');
@@ -1179,6 +1202,19 @@ export class Game {
     const sp = this.worldToScreen(this.player.renderPosition);
     this.fx.play(sp.x, sp.y, past);
     if (!this.save.data.settings.reduceMotion) this.cam.addShake(0.08);
+  }
+
+  /** Where time will not listen to Aaron it turns by itself, always after a warning. */
+  private beat(dt: number): void {
+    const p = this.player.position;
+    const b = this.rhythm!.update(dt, p.x);
+    this.ui.setEraWarning(b.warn);
+    if (b.tick) this.audio.play('switch');
+    if (b.flip === null || b.flip === this.time.era) return;
+    this.time.cooldownLeft = 0;
+    const res = this.time.shift((target) => this.level.checkShiftSafety(target, p.x, p.y, p.z));
+    if (!res.ok) { this.rhythm!.wait(); return; }
+    this.eraTurned();
   }
 
   private updateEraVisuals(): void {
@@ -1208,9 +1244,18 @@ export class Game {
     this.ui.setPastSelf(on && this.state === 'playing' ? this.past!.lead(this.levelTime, this.farthest = Math.max(this.levelTime < 0.2 ? p.x : this.farthest, p.x)) : null);
   }
 
+  /** A way that leads back to where it began: no harm done, but he has to find the right one. */
+  private leadBack(to: { x: number; y: number }): void {
+    this.player.teleport(to.x, to.y);
+    this.cam.snap(this.player.position);
+    this.audio.play(this.time.era === 'past' ? 'shiftPast' : 'shiftPresent');
+    this.ui.toast('This is where you came in…', 'info');
+  }
+
   private respawn(): void {
     this.falls++;
     const cp = this.checkpoint;
+    this.rhythm?.reset();
     // restore the era the checkpoint was reached in, so the route is always valid
     if (this.time.era !== cp.era) {
       this.time.era = cp.era;

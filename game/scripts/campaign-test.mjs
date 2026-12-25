@@ -90,7 +90,8 @@ try {
     playable: document.querySelectorAll('button.lvl-card:not(.locked)').length,
     chapters: document.querySelectorAll('.chapter').length,
   }));
-  check('Chapters lists 8 chapters and 20 levels; 7 are "in development"', cards.chapters === 8 && cards.all === 20 && cards.off === 7, JSON.stringify(cards));
+  const BUILT = 18; // levels in src/levels/campaign.ts
+  check('Chapters lists 8 chapters, every built level, and one honest "in development" card for each unfinished chapter', cards.chapters === 8 && cards.all - cards.off === BUILT && cards.off === 4, JSON.stringify(cards));
   check('Only Level 1 is playable on a fresh save', cards.playable === 1);
   await shot('m4-01-chapters-fresh');
   await page.locator('.overlay:not(.hidden) [data-x="close"]').click();
@@ -184,14 +185,7 @@ try {
   const lv = await page.evaluate(() => [...document.querySelectorAll('button.lvl-card')].map((b) => ({
     n: Number(b.dataset.lv), done: b.classList.contains('done'), locked: b.classList.contains('locked'),
   })));
-  check('Chapters: Level 1 done, Level 2 open, Levels 3–13 locked', JSON.stringify(lv) === JSON.stringify([
-    { n: 1, done: true, locked: false }, { n: 2, done: false, locked: false },
-    { n: 3, done: false, locked: true }, { n: 4, done: false, locked: true },
-    { n: 5, done: false, locked: true }, { n: 6, done: false, locked: true },
-    { n: 7, done: false, locked: true }, { n: 8, done: false, locked: true },
-    { n: 9, done: false, locked: true }, { n: 10, done: false, locked: true }, { n: 11, done: false, locked: true },
-    { n: 12, done: false, locked: true }, { n: 13, done: false, locked: true },
-  ]), JSON.stringify(lv));
+  check('Chapters: Level 1 done, Level 2 open, the rest locked', lv.length === BUILT && lv.every((l, i) => l.n === i + 1 && l.done === (i === 0) && l.locked === (i > 1)), JSON.stringify(lv));
   await shot('m4-05-chapters-progress');
   // a locked level explains itself instead of starting
   await page.locator('button.lvl-card[data-lv="4"]').click({ force: true }); // aria-disabled: still tappable, explains why

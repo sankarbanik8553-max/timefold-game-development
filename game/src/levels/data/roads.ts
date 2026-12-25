@@ -13,6 +13,9 @@ const steps = { kind: 'steps' } as const;
 const past = { kind: 'bridge', in: 'past' } as const;
 const present = { kind: 'bridge', in: 'present' } as const;
 
+const paths = { kind: 'paths' } as const;
+const walls = { kind: 'walls' } as const;
+
 export const ROADS = {
   l1: {
     level: 1, levelId: 'ch1-waking-grove', at: 87.3, top: 3.6, look: 'forest',
@@ -162,6 +165,96 @@ export const ROADS = {
         kind: 'fight', id: 'l13-last-chorus', name: 'The Last Chorus', objective: 'Reach the bottom', enemies: ['riftHound', 'memoryPhantom', 'thornCrawler', 'crystalStalker', 'shadowling'], together: 3, bell: true,
       },
       steps, stones, walk(14),
+    ],
+  },
+  l14: {
+    level: 14, levelId: 'ch5-crystal-cathedral', at: 88, top: 8, look: 'cavern',
+    pieces: [
+      walk(6), paths,
+      {
+        kind: 'fight', id: 'l14-choir', name: 'The Silent Choir', objective: 'Let the choir rest', enemies: ['memoryPhantom', 'shadowling', 'echoWisp', 'crystalStalker', 'riftHound'], together: 3, bell: true,
+      },
+      walls, gap, stones,
+      {
+        kind: 'fight', id: 'l14-glass-aisle', name: 'The Glass Aisle', objective: 'Hold the aisle', enemies: ['crystalStalker', 'riftHound', 'thornCrawler', 'memoryPhantom', 'crystalStalker'], together: 3,
+      },
+      mover, paths, steps, past,
+      {
+        kind: 'fight', id: 'l14-last-bell', name: 'The Last Bell', objective: 'Ring in the light', enemies: ['riftHound', 'shadowling', 'memoryPhantom', 'shadowling', 'crystalStalker', 'riftHound'], together: 2, bell: true,
+      },
+      walls, stones, walk(14),
+    ],
+  },
+  l15: {
+    level: 15, levelId: 'ch5-lost-settlement', at: 82, top: 0, look: 'village',
+    pieces: [
+      walk(6), walls, gap,
+      {
+        kind: 'fight', id: 'l15-back-yards', name: 'The Back Yards', objective: 'They were waiting', enemies: ['riftHound', 'shadowling', 'riftHound', 'thornCrawler', 'memoryPhantom'], together: 3, bell: true,
+      },
+      paths, steps, present,
+      {
+        kind: 'fight', id: 'l15-market-day', name: 'Market Day', objective: 'Clear the market', enemies: ['shadowling', 'thornCrawler', 'echoWisp', 'crystalStalker', 'shadowling'], together: 3,
+      },
+      stones, mover, walls, past,
+      {
+        kind: 'fight', id: 'l15-last-watch', name: 'The Last Watch', objective: 'Reach the bell', enemies: ['memoryPhantom', 'riftHound', 'crystalStalker', 'shadowling', 'thornCrawler', 'riftHound'], together: 2, bell: true,
+      },
+      paths, gap, walk(14),
+    ],
+  },
+  l16: {
+    level: 16, levelId: 'ch5-memory-labyrinth', at: 79, top: 0, look: 'cavern',
+    pieces: [
+      walk(6), paths, walls,
+      {
+        kind: 'fight', id: 'l16-twice-met', name: 'Twice Met', objective: 'You know them already', enemies: ['memoryPhantom', 'shadowling', 'memoryPhantom', 'riftHound', 'shadowling'], together: 2, bell: true,
+      },
+      gap, stones, past, steps,
+      {
+        kind: 'fight', id: 'l16-wrong-turn', name: 'The Wrong Turn', objective: 'Find the way out', enemies: ['thornCrawler', 'echoWisp', 'crystalStalker', 'shadowling', 'riftHound'], together: 3, bell: true,
+      },
+      mover, paths, walls, present,
+      {
+        kind: 'fight', id: 'l16-the-corrector', name: 'The Correctors', objective: 'Keep your memory', enemies: ['chronariDrone', 'memoryPhantom', 'shadowling', 'thornCrawler', 'memoryPhantom', 'crystalStalker'], together: 2, post: true,
+      },
+      stones, gap, walk(18),
+    ],
+  },
+  l17: {
+    level: 17, levelId: 'ch5-shattered-observatory', at: 74, top: 0, look: 'city',
+    pieces: [
+      walk(6), walls, mover,
+      {
+        kind: 'fight', id: 'l17-lookouts', name: 'The Lookouts', objective: 'Do not be seen', enemies: ['chronariDrone', 'shadowling', 'chronariDrone', 'riftHound', 'shadowling'], together: 2, post: true,
+      },
+      paths, steps, gap, past,
+      {
+        kind: 'fight', id: 'l17-lens-hall', name: 'The Hall of Lenses', objective: 'Cross the hall', enemies: ['crystalStalker', 'echoWisp', 'memoryPhantom', 'thornCrawler', 'shadowling'], together: 2,
+      },
+      stones, mover, paths, present, walls,
+      {
+        kind: 'fight', id: 'l17-night-shift', name: 'The Night Shift', objective: 'Reach the last lens', enemies: ['chronariDrone', 'riftHound', 'memoryPhantom', 'shadowling', 'shadowling', 'crystalStalker'], together: 2, post: true,
+      },
+      gap, walk(22),
+    ],
+  },
+  l18: {
+    level: 18, levelId: 'ch5-heart-of-echoes', at: 72, top: 0, look: 'cavern',
+    pieces: [
+      walk(6), paths, present,
+      {
+        kind: 'fight', id: 'l18-first-beat', name: 'The First Beat', objective: 'Stand your ground', enemies: ['riftHound', 'memoryPhantom', 'shadowling', 'crystalStalker', 'riftHound'], together: 3, bell: true,
+      },
+      stones, walls, mover, steps,
+      {
+        kind: 'fight', id: 'l18-second-beat', name: 'The Second Beat', objective: 'Do not lose the beat', enemies: ['thornCrawler', 'riftHound', 'echoWisp', 'memoryPhantom', 'shadowling', 'riftHound'], together: 2, bell: true,
+      },
+      gap, paths, past, walls, mover,
+      {
+        kind: 'fight', id: 'l18-silence', name: 'The Silence After', objective: 'Reach the still centre', enemies: ['memoryPhantom', 'crystalStalker', 'riftHound', 'shadowling', 'shadowling', 'memoryPhantom'], together: 2, bell: true,
+      },
+      stones, gap, walk(20),
     ],
   },
 } satisfies Record<string, RoadDef>;

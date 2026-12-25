@@ -106,7 +106,7 @@ Nothing mandatory depends on collectibles (§13.4).
 ## Campaign progression (`src/progression/Progression.ts`, `src/levels/campaign.ts`)
 - Built levels: 1–4 (Chapter 1). Level n unlocks when n−1 is completed (`completedLevels`).
 - **New Game** resets progress (settings kept) and starts Level 1. **Continue** resumes the saved checkpoint
-  in any level, else the next unlocked level. **Chapters** shows all 8 chapters / 20 levels; unbuilt levels
+  in any level, else the next unlocked level. **Chapters** shows all 8 chapters / 50 levels; unbuilt levels
   are labelled "In development" and cannot be started. A locked level explains what unlocks it.
 - One level per page: changing level navigates to `?level=N` with a one-shot `sessionStorage` autostart
   (`timefold:autostart`), so Next Level / Continue / level select start play straight after loading.

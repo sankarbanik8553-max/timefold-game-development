@@ -1,8 +1,19 @@
 # Development Status
 
+## Side view, three paths, Levels 14-18 (2026-12-25, user requests)
+✅ **The side view is back** as the main game. Three paths run into the picture (back, middle, front); stick or keys up and down step between them.
+✅ **A true jump** (gravity, push-off, landing, body movement) and nothing left floating: trees and slabs stand on something.
+✅ **Levels 14-18** (Echo Caverns), each with an idea of its own: 14 light and false floors, 15 hide and seek, 16 rooms that repeat,
+   17 riding great wheels, 18 time that turns by itself on a beat. 18 of 50 levels are built.
+✅ Every obstacle of these levels is crossed by a simulated player with real physics (`tests/crystalCathedral`, `lostSettlement`, `deepCaverns`).
+✅ **Fixed**: enemies that recover close to the player now stay on the player's path, so blows can reach them.
+- The free-camera versions are kept on the branches `open-world-version`, `side-view-version` (before the paths) and `wide-road-version`.
+- Not done: Levels 19-25; the Guardian of Level 13 still has all phases and gives the third Time Spear (planned: Level 19). Not tested on a real phone;
+  no person has judged the difficulty.
+
 ## The open test place and the new picture (2026-12-24, waiting for the owner's review)
 ✅ **Open test place** (`?level=open`): free movement and camera, fold the land, three goals, sky flying, a live portal to the Underfold.
-   Own save; not part of any level. See OPEN_PLACE_DESIGN.md. Suite: `npm run smoke:open`.
+   Own save; not part of any level. Design: branch `open-world-version`. Suite: `npm run smoke:open`.
 ✅ **Picture, everywhere** (user request): micro detail on every scanned surface (`environments/microDetail.ts`), sun rays, sharper picture and
    deeper contrast (`effects/PostFX.ts`), leaves that let light through, finer shadows. No new files and no credits.
 ✅ **Softer glow** (user request: "too much bright"): `effects/softGlow.ts`, weaker bloom and glow lights.
@@ -13,7 +24,7 @@
 - Not tested on a real phone. Flying and folding poses are made in code. Levels 1–13 keep their side view until they are rebuilt, one chapter at a time.
 
 ## Prototype: movement and the second dimension (2026-12-24, waiting for the owner's review)
-✅ A separate test room (`?level=fold`): Three Paths, Sky Moves, The Fold and the Underfold working together. See PROTOTYPE_MOVEMENT.md.
+✅ A separate test room (`?level=fold`): Three Paths, Sky Moves, The Fold and the Underfold working together. Design: branch `open-world-version`.
 - Not part of any level. Levels 14 and later are not started. Not tested on a real phone.
 
 ## Milestone 8: Echo Caverns, the Echo Guardian, Rubies, the journey map (2026-12-24)

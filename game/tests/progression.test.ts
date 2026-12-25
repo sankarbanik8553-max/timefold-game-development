@@ -19,19 +19,19 @@ import { WAYSTONE_TRIALS } from '../src/levels/data/waystoneTrials';
 import { CHAPTERS, TOTAL_LEVELS } from '../src/config/levels';
 
 describe('Campaign registry (Chapters 1–5)', () => {
-  it('holds Chapter 1 (Levels 1–4), Chapter 2 (5–6), Chapter 3 (7–8), Chapter 4 (9–11) and Chapter 5 (12–13), each in its chapter', () => {
-    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  it('holds Chapter 1 (Levels 1–4), Chapter 2 (5–6), Chapter 3 (7–8), Chapter 4 (9–11) and Chapter 5 (from 12), each in its chapter', () => {
+    expect(CAMPAIGN_LEVELS.map((d) => d.number)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
     for (const d of CAMPAIGN_LEVELS) {
       expect(d.preview).toBeFalsy();
       expect(CHAPTERS.find((c) => c.id === d.chapter)!.levels).toContain(d.number);
     }
-    expect(new Set(CAMPAIGN_LEVELS.map((d) => d.id)).size).toBe(13);
+    expect(new Set(CAMPAIGN_LEVELS.map((d) => d.id)).size).toBe(CAMPAIGN_LEVELS.length);
     expect(campaignLevel(3)).toBe(THORNWOOD);
     expect(campaignLevel(6)).toBe(STILLWATER_VAULT);
     expect(campaignLevel(8)).toBe(STILLPOINT);
     expect(campaignLevel(11)).toBe(WARDENS_WORKS);
     expect(campaignLevel(13)).toBe(MEMORY_WELL);
-    expect(campaignLevel(14)).toBeUndefined();
+    expect(campaignLevel(CAMPAIGN_LEVELS.length + 1)).toBeUndefined();
   });
 
   it('each chapter has its own environment', () => {
@@ -39,7 +39,7 @@ describe('Campaign registry (Chapters 1–5)', () => {
     for (const d of CAMPAIGN_LEVELS) expect(d.environment).toBe(env[d.chapter]);
   });
 
-  it('does not change the chapter structure (8 chapters, 20 levels)', () => {
+  it('does not change the chapter structure (8 chapters, 50 levels)', () => {
     expect(CHAPTERS.length).toBe(8);
     expect(CHAPTERS.flatMap((c) => c.levels)).toEqual(Array.from({ length: TOTAL_LEVELS }, (_, i) => i + 1));
     expect(CHAPTERS[0].levels).toEqual([1, 2, 3, 4]);
@@ -84,12 +84,13 @@ describe('Progression rules', () => {
     expect(p.unlocked).toBe(false);
   });
 
-  it('lists all 20 levels; unbuilt ones are marked, never playable', () => {
+  it('lists all 50 levels; unbuilt ones are marked, never playable', () => {
     const ch = campaignProgress(CAMPAIGN_LEVELS, defaultSave());
     expect(ch.length).toBe(8);
-    expect(ch[0].built && ch[1].built && ch[2].built && ch[3].built && ch[4].built).toBe(true);
+    expect(ch[0].built && ch[1].built && ch[2].built && ch[3].built).toBe(true);
+    expect(ch[4].levels.filter((l) => l.built).map((l) => l.number)).toEqual([12, 13, 14, 15, 16, 17, 18]);
     expect(ch.slice(5).every((c) => !c.built && c.levels.every((l) => !l.built))).toBe(true);
-    expect(ch.flatMap((c) => c.levels).length).toBe(20);
+    expect(ch.flatMap((c) => c.levels).length).toBe(50);
   });
 
   it('Continue resumes a checkpoint, else the next unlocked level, else nothing', () => {
@@ -108,7 +109,7 @@ describe('Progression rules', () => {
     expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 9, resume: false });
     s.completedLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]; // a save from before Chapter 5 goes on to Level 12
     expect(continueTarget(CAMPAIGN_LEVELS, s)).toEqual({ level: 12, resume: false });
-    s.completedLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+    s.completedLevels = CAMPAIGN_LEVELS.map((l) => l.number);
     expect(continueTarget(CAMPAIGN_LEVELS, s)).toBeNull();
     // a checkpoint in a level that no longer exists is ignored
     s.checkpoint = { level: 'gone', id: 'x' };
@@ -121,7 +122,7 @@ describe('Progression rules', () => {
     expect(nextBuiltLevel(CAMPAIGN_LEVELS, 6)?.number).toBe(7);
     expect(nextBuiltLevel(CAMPAIGN_LEVELS, 8)?.number).toBe(9);
     expect(nextBuiltLevel(CAMPAIGN_LEVELS, 11)?.number).toBe(12);
-    expect(nextBuiltLevel(CAMPAIGN_LEVELS, 13)).toBeUndefined();
+    expect(nextBuiltLevel(CAMPAIGN_LEVELS, CAMPAIGN_LEVELS.length)).toBeUndefined();
   });
 
   it('the Time Core must be taken in Level 1; every other level has it', () => {

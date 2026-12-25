@@ -1,7 +1,7 @@
 # TIMEFOLD — The World That Changes
 
 Cinematic 2.5D adventure-puzzle platformer (Three.js + TypeScript + Vite + Rapier), for web/itch.io and
-Android (Capacitor). Current state: **Chapters 1–5 (Levels 1–13)** are playable: The Ancient Forest,
+Android (Capacitor). Current state: **Chapters 1–5 (Levels 1–18)** are playable: The Ancient Forest,
 Sunken Ruins, Crystal Canyons, Abandoned City and Echo Caverns. Chapter 1: find the Time Core (L1), learn Echo Sight (L2), recruit Aerin
 (L3) and cross the Fracture Rift (L4), with hidden places, memories, relics, data logs and Time Shards.
 Chapters 6–8 (Levels 14–20) are not built yet and are shown as "In development". The **Waystone Trials**

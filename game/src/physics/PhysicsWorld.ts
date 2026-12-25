@@ -14,6 +14,8 @@ export interface BoxSpec {
   x: number; y: number; z?: number;
   w: number; h: number; d?: number;
   rotZ?: number;
+  /** Stands on some of the paths only: `d` is its true depth. */
+  narrow?: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ export class PhysicsWorld {
         .setTranslation(b.x, b.y, b.z ?? 0)
         .setRotation(quatZ(b.rotZ ?? 0)),
     );
-    return this.world.createCollider(this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, Math.max(b.d ?? 4, ROAD.solid) / 2), body);
+    return this.world.createCollider(this.R.ColliderDesc.cuboid(b.w / 2, b.h / 2, (b.narrow ? b.d ?? ROAD.solid : Math.max(b.d ?? 4, ROAD.solid)) / 2), body);
   }
 
   /**

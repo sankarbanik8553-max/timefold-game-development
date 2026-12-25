@@ -35,8 +35,8 @@ export const MEMORY_WELL: LevelDef = layRoad({
   },
   outro: 'The Guardian looks at each of you in turn, as if it were writing you down. Then it steps aside, and for the first time in a thousand years the well is quiet.',
   chapterEnding: {
-    title: 'End of Chapter 5 · Echo Caverns',
-    text: 'The last echo is the oldest. A hall, a great machine, a quiet and polite voice: "Hold this one." Then the sound of every clock in the world stopping between two ticks — and breaking. That was the Great Fracture. Not an attack. Not an accident. An order. "It did not want to," says Kael. "Listen. It said no. It said no, and they turned it on." The voice that gave the order has no name in the well. Someone has cut it out. Aerin lifts her head: far above, wind, and a smell of cold stone. "They moved it again," she says. "Up. As far up as there is."',
+    title: 'The Night of the Great Fracture',
+    text: 'The last echo is the oldest. A hall, a great machine, a quiet and polite voice: "Hold this one." Then the sound of every clock in the world stopping between two ticks — and breaking. That was the Great Fracture. Not an attack. Not an accident. An order. "It did not want to," says Kael. "Listen. It said no. It said no, and they turned it on." The voice that gave the order has no name in the well. Someone has cut it out. Behind the well, a wall that somebody built in a hurry. Aerin puts her hand on it. "There is a road in there," she says. "A forgotten one. And somebody is singing at the other end."',
   },
   objectives: [
     'Go down to the well',

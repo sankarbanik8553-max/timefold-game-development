@@ -78,6 +78,20 @@ describe('Enemies on three paths', () => {
     expect(struck).toBe(true);
   });
 
+  it.each(CAMPAIGN_LEVELS.flatMap((l) => encountersForLevel(l.id).map((e) => [e.id, l, e] as const)))('%s: whoever is close by comes to his path and can be struck there', (_id, l, d) => {
+    const cm = new CombatManager(l, encountersForLevel(l.id));
+    cm.startLevel();
+    const at = { x: d.arena.minX + 5, y: d.arena.groundY + 0.82, z: LANES[2], facing: 1 as const, character: 'aaron' as const, era: 'present' as const };
+    let met = 0, seen = 0;
+    for (let i = 0; i < 1500; i++) {
+      cm.vitality.heal();
+      cm.update(FIXED_DT, { attackPressed: false, player: at, field: null });
+      const close = cm.enemies.active.filter((e) => e.alive && !e.phased && !e.cfg.attack.bolt && Math.abs(e.x - at.x) < 2);
+      if (i > 600 && close.length) { seen++; if (close.some((e) => Math.abs(e.z - at.z) < 0.7)) met++; }
+    }
+    if (seen > 120) expect(met / seen).toBeGreaterThan(0.6);
+  });
+
   it('a blow on another path misses', () => {
     const { cm, at, step } = battle();
     for (let i = 0; i < 1200 && !cm.enemies.active.some((e) => e.attackBox() && !e.cfg.attack.bolt && e.cfg.attack.shape !== 'burst'); i++) step();

@@ -14,7 +14,8 @@ import { CHARACTERS, type CharacterId } from '../config/characters';
 import { CharacterModel } from '../characters/CharacterModel';
 import { recruitmentProblem } from '../characters/CharacterRoster';
 import { Platforms, type TemporalFieldState } from './Platforms';
-import { ROAD } from '../config/road';
+import { HidingChild } from './HidingChild';
+import { acrossOf, LANES, laneOf, ROAD, solidZ } from '../config/road';
 
 /** Doors, veils and light bridges reach across all three paths. */
 const S = ROAD.slab;
@@ -22,7 +23,7 @@ const S = ROAD.slab;
 /** Gameplay events produced by mechanisms; Game turns them into UI, audio and save. */
 export type MechEvent =
   | { type: 'awaken'; ability: 'echoSight'; lore?: LoreEntry }
-  | { type: 'lore'; lore: LoreEntry; heading?: string }
+  | { type: 'lore'; lore: LoreEntry; heading?: string; found?: number }
   | { type: 'stone'; id: string; outcome: SequenceOutcome }
   | { type: 'dormant'; text: string }
   | { type: 'doorOpened'; id: string }
@@ -103,10 +104,13 @@ interface Recruit {
 export const AERIN_COLOR = 0x7dff8a;
 /** Nyra's identity colour (spec §7: orange / gold, mechanical). */
 export const NYRA_COLOR = 0xffa53a;
+/** Does something on these paths touch a hero at depth z? */
+const reaches = (lanes: EchoDef['lanes'], z: number): boolean => !lanes || Math.abs(z - solidZ(lanes)) < acrossOf(lanes).solid / 2 + 0.34;
+
 interface PathPlatform {
   def: EchoDef;
   rect: Rect;
-  collider: RAPIER.Collider;
+  collider: RAPIER.Collider | null;
   mat: THREE.Material & { opacity: number };
   edge: THREE.LineBasicMaterial;
   solid: boolean;
@@ -143,6 +147,7 @@ export class Mechanisms {
   private used = new Set<string>();
   private echoStrength = 0;
   private era: Era = 'present';
+  private child: HidingChild | null = null;
   private vines = new Map<string, Vine>();
   private generators = new Map<string, Generator>();
   private recruits = new Map<string, Recruit>();
@@ -172,6 +177,7 @@ export class Mechanisms {
     this.beams.retrace();
     for (const e of def.echoes ?? []) this.buildEcho(e);
     for (const c of def.collectibles ?? []) this.buildPickup(c);
+    if (def.seek) { this.child = new HidingChild(def.seek); this.root.add(this.child.group); }
     this.validate();
   }
 
@@ -365,13 +371,14 @@ export class Mechanisms {
   }
 
   /** Pick up collectibles Aaron touches. Echo-only ones need Echo Sight to be visible. */
-  checkPickups(px: number, py: number, era: Era, echoStrength: number): MechEvent[] {
+  checkPickups(px: number, py: number, era: Era, echoStrength: number, pz = 0): MechEvent[] {
     const out: MechEvent[] = [];
     const pr = playerRect(px, py);
     for (const p of this.pickups) {
       if (p.taken || p.previously) continue;
       if (p.def.presence && !existsIn(p.def.presence, era)) continue;
       if (p.def.echoOnly && echoStrength < 0.5) continue;
+      if (p.def.lane !== undefined && p.def.lane !== laneOf(pz)) continue;
       if (!rectsOverlap(pr, { x: p.def.x, y: p.def.y, w: 0.8, h: 0.8 })) continue;
       p.taken = true;
       p.anim = 0;
@@ -379,6 +386,20 @@ export class Mechanisms {
     }
     return out;
   }
+
+  /** Found! The child laughs and hides somewhere else, or opens the door when it has been found everywhere. */
+  checkSeek(px: number, py: number, pz: number, era: Era, echoStrength: number): MechEvent[] {
+    const c = this.child;
+    if (!c || c.at >= c.def.hides.length || echoStrength < 0.5 || !c.near(px, py, pz, era)) return [];
+    const h = c.def.hides[c.at];
+    this.used.add(c.key(c.at));
+    c.at++;
+    const out: MechEvent[] = [{ type: 'lore', lore: h.found, heading: `HIDE AND SEEK · ${c.at} OF ${c.def.hides.length}`, found: c.at }];
+    if (c.at === c.def.hides.length && this.openDoor(c.def.opens)) out.push({ type: 'doorOpened', id: c.def.opens });
+    return out;
+  }
+  /** How often the hiding child has been found. */
+  get found(): number { return this.child?.at ?? 0; }
 
   /** Mark collectibles already found on earlier visits (save data). */
   markPreviouslyCollected(ids: Set<string>): void {
@@ -417,11 +438,12 @@ export class Mechanisms {
       r.joined = this.used.has(r.def.id);
       r.anim = r.joined ? 1 : 0;
     }
+    this.child?.restore(this.used);
     for (const d of this.doors.values()) {
       if (d.def.style === 'seal') continue; // the fights decide (setSeal)
       const opener = this.def.puzzles?.find((p) => p.opens === d.def.id);
       const vine = [...this.vines.values()].find((v) => v.def.opens === d.def.id);
-      const open = (opener ? this.puzzles.get(opener.id)!.solved : false) || this.poweredDoor(d.def.id) || (vine?.grown ?? false) || this.beams.opensDoor(d.def.id);
+      const open = (opener ? this.puzzles.get(opener.id)!.solved : false) || this.poweredDoor(d.def.id) || (vine?.grown ?? false) || this.beams.opensDoor(d.def.id) || (this.child?.def.opens === d.def.id && this.child.at >= this.child.def.hides.length);
       d.open = open;
       d.anim = open ? 1 : 0;
       d.collider.setEnabled(!open);
@@ -453,16 +475,16 @@ export class Mechanisms {
    * never inside Aaron (same safety rule as Time Shift): a platform overlapping
    * him waits until he has moved clear.
    */
-  setEcho(strength: number, active: boolean, px: number, py: number): void {
+  setEcho(strength: number, active: boolean, px: number, py: number, pz = 0): void {
     this.echoStrength = strength;
     const pr = playerRect(px, py);
     for (const p of this.paths) {
       const here = !p.def.presence || existsIn(p.def.presence, this.era);
       const on = here && (p.veil ? !active : active);
-      const solid = on && (p.solid || !rectsOverlap(pr, p.rect, 0.02));
+      const solid = on && (p.solid || !rectsOverlap(pr, p.rect, 0.02) || !reaches(p.def.lanes, pz));
       if (solid !== p.solid) {
         p.solid = solid;
-        p.collider.setEnabled(solid);
+        p.collider?.setEnabled(solid);
       }
     }
   }
@@ -486,6 +508,7 @@ export class Mechanisms {
       p.mat.opacity = here ? 0.03 + 0.32 * e : 0.02 * e;
       p.edge.opacity = here ? 0.05 + 0.85 * e : 0.16 * e;
     }
+    this.child?.update(dt, e, this.era);
     for (const g of this.ghosts) this.updateGhost(g, dt, e);
     for (const s of this.stones.values()) {
       if (s.flash > 0) {
@@ -779,30 +802,32 @@ export class Mechanisms {
     if (e.kind === 'symbol') {
       const tex = echoSymbolTexture(e.glyph ?? 'sun', e.marks ?? 1);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.echoMat(ECHO_COLOR, 1, tex));
-      m.position.set(e.x, e.y, -0.6);
+      m.position.set(e.x, e.y, e.lanes ? acrossOf(e.lanes).z : -0.6);
       m.renderOrder = 5;
       this.root.add(m);
       return;
     }
-    if (e.kind === 'veil') {
+    const a = acrossOf(e.lanes ?? [0, 1, 2]);
+    const deep = e.lanes ? { d: a.solid, z: solidZ(e.lanes), narrow: true } : { d: 4 };
+    if (e.kind === 'veil' || e.kind === 'mirage') {
       const w = e.w ?? 1.4;
-      const h = e.h ?? 6;
-      const collider = this.physics.addStaticBox({ x: e.x, y: e.y, w, h, d: 4 });
-      const mat = (this.M.rock as THREE.MeshStandardMaterial).clone();
+      const h = e.h ?? (e.kind === 'mirage' ? 0.4 : 6);
+      const collider = e.kind === 'veil' ? this.physics.addStaticBox({ x: e.x, y: e.y, w, h, ...deep }) : null;
+      const mat = ((e.kind === 'mirage' ? this.M.ruin : this.M.rock) as THREE.MeshStandardMaterial).clone();
       mat.transparent = true;
-      const geo = new THREE.BoxGeometry(w, h, S, 2, 6, 6);
+      const geo = e.kind === 'mirage' ? new THREE.BoxGeometry(w, h, a.drawn) : new THREE.BoxGeometry(w, h, a.drawn, 2, 6, 6);
       // a rough face: the same shove for every corner that shares a place, so no gaps open
       const at = geo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < at.count; i++) {
+      if (e.kind === 'veil') for (let i = 0; i < at.count; i++) {
         const k = Math.sin(at.getX(i) * 12.9 + at.getY(i) * 7.3 + at.getZ(i) * 5.1) * 0.13;
         at.setXYZ(i, at.getX(i) + k, at.getY(i), at.getZ(i) + k);
       }
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = mesh.receiveShadow = true;
-      mesh.position.set(e.x, e.y, 0);
+      mesh.position.set(e.x, e.y, a.z);
       const edge = new THREE.LineBasicMaterial({ color: ECHO_COLOR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, S)), edge);
+      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, a.drawn)), edge);
       lines.position.copy(mesh.position);
       lines.renderOrder = 4;
       this.root.add(mesh, lines);
@@ -812,12 +837,12 @@ export class Mechanisms {
     if (e.kind === 'path') {
       const w = e.w ?? 1.6;
       const h = e.h ?? 0.3;
-      const collider = this.physics.addStaticBox({ x: e.x, y: e.y, w, h, d: 4 });
+      const collider = this.physics.addStaticBox({ x: e.x, y: e.y, w, h, ...deep });
       collider.setEnabled(false);
       const mat = new THREE.MeshBasicMaterial({ color: ECHO_COLOR, transparent: true, opacity: 0.03, depthWrite: false, blending: THREE.AdditiveBlending });
-      const geo = new THREE.BoxGeometry(w, h, S);
+      const geo = new THREE.BoxGeometry(w, h, a.drawn);
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(e.x, e.y, 0);
+      mesh.position.set(e.x, e.y, a.z);
       const edge = new THREE.LineBasicMaterial({ color: ECHO_COLOR, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending });
       const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edge);
       mesh.add(lines);
@@ -903,7 +928,7 @@ export class Mechanisms {
 
   private buildPickup(c: CollectibleDef): void {
     const group = new THREE.Group();
-    group.position.set(c.x, c.y, 0.2);
+    group.position.set(c.x, c.y, c.lane === undefined ? 0.2 : LANES[c.lane]);
     const mats: (THREE.Material & { opacity: number })[] = [];
     if (c.kind === 'memory') {
       const m = new THREE.MeshStandardMaterial({ color: 0xd9ccff, emissive: 0xa78bfa, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0.1, transparent: true, flatShading: true });

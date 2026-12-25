@@ -10,6 +10,7 @@ import { TemporalObject } from '../time/TemporalObject';
 import { existsIn, type Era, type ShiftCheck } from '../time/TimeState';
 import { buildBlock, buildDecor, buildPier } from '../environments/props';
 import { landAt, pierUnder, RAVINE } from '../environments/footing';
+import { acrossOf, laneOf, ROAD, solidZ } from '../config/road';
 import type { Materials } from '../environments/materials';
 import { Mechanisms } from './Mechanisms';
 
@@ -20,6 +21,7 @@ export interface TriggerHits {
   objective?: TriggerDef;
   /** A hidden room entered for the first time this run. */
   secret?: TriggerDef;
+  warp?: TriggerDef;
 }
 
 interface CheckpointVisual {
@@ -60,15 +62,20 @@ export class LevelRuntime {
 
     def.blocks.forEach((b, i) => {
       const solid = b.solid !== false;
-      const collider = solid ? physics.addStaticBox({ x: b.x, y: b.y, w: b.w, h: b.h, d: b.d ?? 4 }) : null;
+      const collider = solid ? physics.addStaticBox({ x: b.x, y: b.y, w: b.w, h: b.h, d: b.lanes ? acrossOf(b.lanes).solid : b.d ?? 4, z: b.lanes ? solidZ(b.lanes) : 0, narrow: !!b.lanes }) : null;
       const mesh = buildBlock(b, M, 1000 + i);
       const foot = pierUnder(b, def.blocks);
       if (foot !== null) mesh.add(buildPier(b.w, b.h / 2, b.y - foot, M, b.presence === 'past'));
+      if (b.lanes) {
+        const a = acrossOf(b.lanes);
+        mesh.scale.z = a.drawn / ROAD.slab;
+        mesh.position.z = a.z;
+      }
       if (b.presence && b.presence !== 'both') {
         const to = new TemporalObject(
           b.presence,
           collider,
-          solid ? { x: b.x, y: b.y, w: b.w, h: b.h } : null,
+          solid ? { x: b.x, y: b.y, w: b.w, h: b.h, lanes: b.lanes } : null,
           mesh,
           M.echo,
         );
@@ -147,11 +154,12 @@ export class LevelRuntime {
    * Safety rule: never let a solid object materialise inside the player.
    * Returns a blocked result if any target-era solid overlaps the player.
    */
-  checkShiftSafety(target: Era, px: number, py: number): ShiftCheck {
+  checkShiftSafety(target: Era, px: number, py: number, pz = 0): ShiftCheck {
     const pr = playerRect(px, py);
     for (const t of this.temporal) {
       if (!t.bounds || !t.collider) continue;
       if (!existsIn(t.presence, target)) continue;
+      if (t.bounds.lanes && !t.bounds.lanes.includes(laneOf(pz))) continue;
       if (rectsOverlap(pr, t.bounds, 0.02)) {
         return { ok: false, reason: 'Something solid would appear where you stand. Step aside first.' };
       }
@@ -159,13 +167,19 @@ export class LevelRuntime {
     return { ok: true };
   }
 
-  /** Returns triggers newly entered this frame. */
-  query(px: number, py: number, era: Era): TriggerHits {
+  /** The doorway that leads back, if he stands in one. */
+  warpAt(px: number, py: number, era: Era, pz = 0): TriggerDef | undefined {
     const pr = playerRect(px, py);
-    const out: TriggerHits = {};
+    return this.def.triggers.find((t) => t.kind === 'warp' && (!t.era || t.era === era) && (!t.lanes || t.lanes.includes(laneOf(pz))) && rectsOverlap(pr, t));
+  }
+
+  /** Returns triggers newly entered this frame. */
+  query(px: number, py: number, era: Era, pz = 0): TriggerHits {
+    const pr = playerRect(px, py);
+    const out: TriggerHits = { warp: this.warpAt(px, py, era, pz) };
     for (const t of this.def.triggers) {
       const r: Rect = t;
-      if (!rectsOverlap(pr, r)) continue;
+      if (!rectsOverlap(pr, r) || (t.lanes && !t.lanes.includes(laneOf(pz)))) continue;
       if (t.kind === 'checkpoint') {
         const cp = this.checkpoints.find((c) => c.trigger === t);
         if (cp && !cp.active) {

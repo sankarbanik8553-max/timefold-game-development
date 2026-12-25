@@ -51,6 +51,13 @@ export interface TemporalFieldState {
   radius: number;
 }
 
+/** Where a moving platform is at a point of its cycle (0 to 1). */
+export function moverAt(d: MoverDef, phase: number, k = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2)): { x: number; y: number } {
+  if (d.orbit === undefined) return { x: d.x + d.dx * k, y: d.y + d.dy * k };
+  const a = Math.PI - phase * Math.PI * 2;
+  return { x: d.x + Math.cos(a) * d.orbit, y: d.y + Math.sin(a) * d.orbit };
+}
+
 /**
  * Platforms touched by Kael's Temporal Control (spec §7):
  *  - unstable stones that phase in and out in the Present (a visible, fixed
@@ -109,9 +116,8 @@ export class Platforms {
   reset(): void {
     this.clock = 0;
     for (const m of this.movers) {
-      m.phase = 0;
-      m.x = m.def.x;
-      m.y = m.def.y;
+      m.phase = m.def.start ?? 0;
+      Object.assign(m, moverAt(m.def, m.phase));
       m.body.setTranslation({ x: m.x, y: m.y, z: 0 }, true);
     }
     for (const u of this.unstables) {
@@ -168,8 +174,7 @@ export class Platforms {
       const speed = m.slowed ? FIELD_SLOW : 1;
       const phase = (m.phase + (dt / m.def.period) * speed) % 1;
       const k = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-      const nx = m.def.x + m.def.dx * k;
-      const ny = m.def.y + m.def.dy * k;
+      const { x: nx, y: ny } = moverAt(m.def, phase, k);
       const top = m.y + m.def.h / 2;
       // riding: feet on the top and not jumping away (grounding flickers while the lift accelerates)
       const riding = vy <= 0.5 && Math.abs(foot - top) < 0.16 && Math.abs(px - m.x) < m.def.w / 2 + PLAYER_TUNING.capsuleRadius * 0.8;

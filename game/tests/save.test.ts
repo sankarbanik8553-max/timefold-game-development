@@ -14,7 +14,7 @@ describe('save data', () => {
 
   it('filters invalid values and clamps settings', () => {
     const s = sanitizeSave({
-      completedLevels: [1, 2, 2, 25, -1, 3.5, '4'],
+      completedLevels: [1, 2, 2, 51, -1, 3.5, '4'],
       unlockedCharacters: ['kael', 'hacker', 'kael'],
       timeShards: -50,
       settings: { musicVolume: 9, sfxVolume: -1, graphics: 'ultra', cameraSensitivity: 0.1 },
