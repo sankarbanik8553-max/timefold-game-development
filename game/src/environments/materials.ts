@@ -28,7 +28,7 @@ export function makeMaterials() {
     echo: new THREE.LineBasicMaterial({
       color: 0x5fe8ff,
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.2, // a hint of what stands there in the other time, never brighter than he is
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),

@@ -14,8 +14,9 @@ export class SideViewCamera {
   private side = 0;
   private groundY = 0;
   private shake = 0;
-  distance = 11.5;
-  height = 2.4;
+  /** Near enough that he is what one looks at, far enough to see the next jump. */
+  distance = 10.2;
+  height = 2.25;
   sensitivity = 1;
   bounds = { minX: -Infinity, maxX: Infinity };
 

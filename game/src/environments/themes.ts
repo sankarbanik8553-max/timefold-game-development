@@ -29,6 +29,8 @@ export interface EnvTheme {
   looks: Record<'present' | 'past', EraLook>;
   backdrop: { present: string; past: string };
   /** Loading-screen line while this world is built. */
+  /** Photographs used in its place together with the fine scenery. */
+  fineBackdrop?: { present: string; past: string };
   loadingText: string;
   /** What stands behind the play lane. */
   scenery: 'trees' | 'colonnade' | 'crystals' | 'city' | 'caves' | 'peaks';
@@ -64,8 +66,8 @@ const ANCIENT_FOREST: EnvTheme = {
   id: 'ancientForest',
   looks: {
     present: {
-      skyTop: c(0x2f6f8f), skyHorizon: c(0xa8d8c4), fog: c(0x7fae9c), sun: c(0xfff0cf), sunIntensity: 2.6,
-      hemiSky: c(0xbfe6ff), hemiGround: c(0x2f4a2a), hemiIntensity: 1.1, particle: c(0x9cffd8),
+      skyTop: c(0x7fa6bd), skyHorizon: c(0xe2ead8), fog: c(0xb4c2ac), sun: c(0xfff0d6), sunIntensity: 2.6,
+      hemiSky: c(0xe2eef0), hemiGround: c(0x4a4a30), hemiIntensity: 1.35, particle: c(0x9cffd8),
       foliage: c(0x2f7f3a), foliageLight: c(0x5aa84a), shaftOpacity: 0.22,
     },
     past: {
@@ -75,6 +77,7 @@ const ANCIENT_FOREST: EnvTheme = {
     },
   },
   backdrop: { present: 'backdrop-present.jpg', past: 'backdrop-past.jpg' },
+  fineBackdrop: { present: 'forest-present.jpg', past: 'forest-past.jpg' },
   loadingText: 'Growing the Ancient Forest…',
   scenery: 'trees',
   grass: 1,
@@ -82,6 +85,11 @@ const ANCIENT_FOREST: EnvTheme = {
     surfaces: ['grass', 'soil', 'moss', 'rock', 'masonry', 'bark', 'metal', 'wood'],
     models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2', 'fern0', 'fern1', 'fern2', 'weed0', 'weed1', 'flower0', 'flower1', 'stump', 'log'],
     cards: ['leaves', 'grass-cards', 'trees'],
+    fine: {
+      surfaces: ['litter', 'path'],
+      models: ['oakTrunk', 'oakLimbs', 'oldTrunk', 'oldLimbs', 'bentTrunk', 'bentLimbs', 'stump2', 'log2', 'branch0', 'branch1', 'branch2', 'bark0', 'bark1'],
+      cards: ['brush'],
+    },
   },
   scan: {
     grass: ['grass', 0x626f38], grassDark: ['grass', 0x4c572d], dirt: ['soil', 0x65523e], dirtDark: ['soil', 0x4a3b2d],
@@ -89,7 +97,7 @@ const ANCIENT_FOREST: EnvTheme = {
     ruin: ['masonry', 0x8c8778], ruinPast: ['masonry', 0xc9b996], gold: ['metal', 0xb98a45],
     wood: ['wood', 0x80684d], woodDark: ['bark', 0x4d3f32], bark: ['bark', 0x655845],
   },
-  rocks: 0xaeb09c,
+  rocks: 0x8f907c,
   shaftColor: 0xfff3c8,
   floorColor: 0x1d2a18,
 };

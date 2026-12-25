@@ -63,3 +63,10 @@ Measured on the build server (software drawing), Level 20 at phone size; not on 
 - `fx-*` layers: only opacity and transform are animated; painted small once. Never animate a shadow, a border or a gradient over the whole screen.
 - `calmMaterials` (`core/warmUp.ts`): a material may not be shared by single things and crowds; a crowd gets a twin.
 - `scripts/lag-test.mjs` checks both on Levels 8 and 21.
+
+## Fine scenery (2026-12-25)
+
+- Pictures are KTX2: the graphics chip keeps them packed, so 2048 px costs about what 1024 px did before. Never add large `.webp` or `.png` pictures to a level.
+- The hero comes first. Detail is spent on the ground and trees, contrast on him: worn calm path, no litter or twigs on the three paths, haze from just behind the road, softer pictures further back (`soft` in `foliage.ts`), a light that goes with him (`stage` in `characterDepth.ts`) and a soft shadow under his feet.
+- `tests/forestFloor.test.ts` keeps the ground flat under his feet and the path clear.
+

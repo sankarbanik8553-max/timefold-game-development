@@ -1,0 +1,43 @@
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+// Photographs scanned plants (Poly Haven, CC0): one picture of colour, one of surface direction.
+import * as THREE from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}); r.setClearColor(0,0); r.toneMapping=THREE.NoToneMapping; document.body.append(r.domElement);
+const TL=new THREE.TextureLoader(), cache={};
+const load=k=>cache[k]??=(async()=>{const g=await new GLTFLoader().loadAsync(`raw/${k}/m.gltf`);const tree=/tree/.test(k);const a=await TL.loadAsync(`raw/${k}/${tree?'leaves_alpha':'Alpha'}.png`);a.flipY=false;a.wrapS=a.wrapT=THREE.RepeatWrapping;a.anisotropy=8;
+ g.scene.updateMatrixWorld(true);const out=[];g.scene.traverse(o=>{if(!o.isMesh)return;for(const t of [o.material.map,o.material.normalMap])if(t)t.anisotropy=8;out.push({name:o.name,geo:o.geometry,mw:o.matrixWorld.clone(),map:o.material.map,nor:o.material.normalMap,alpha:!tree||/leaves/.test(o.material.name)?a:null,leaf:!tree||/leaves/.test(o.material.name),mat:o.material.name})});return out})();
+const V=`varying vec2 vU;varying vec3 vN,vP;uniform vec3 uC;uniform float uR;varying float vK;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vK=0.;gl_Position=projectionMatrix*viewMatrix*w;}`;
+function mat(p,o){const m=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{t:{value:p.map},n:{value:p.nor},a:{value:p.alpha},mode:{value:0},z:{value:new THREE.Vector4(...o.z)},y:{value:new THREE.Vector4(...(o.y??[-1e3,-999,1,1]))},gain:{value:p.leaf?(o.gain??1):1},ball:{value:new THREE.Vector4(...(o.ball??[0,0,0,1e6]))},seed:{value:o.seed??0}},
+ defines:p.alpha?{A:1}:{},vertexShader:V,fragmentShader:`uniform sampler2D t,n,a;uniform int mode;uniform vec4 z,y,ball;uniform float gain,seed;varying vec2 vU;varying vec3 vN,vP;
+ void main(){
+ #ifdef A
+  if(texture2D(a,vU).r<.42)discard;
+ #endif
+  vec3 q0=dFdx(vP),q1=dFdy(vP);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 q1p=cross(q1,N),q0p=cross(N,q0);vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y;float d=max(dot(T,T),dot(B,B));float sc=d==0.?0.:inversesqrt(d);
+  vec3 m=texture2D(n,vU).xyz*2.-1.;N=normalize(T*m.x*sc+B*m.y*sc+N*m.z);
+  if(mode==1){gl_FragColor=vec4(N*.5+.5,1.);return;}
+  vec3 c=texture2D(t,vU).rgb*gain*mix(z.z,z.w,smoothstep(z.x,z.y,vP.z))*mix(y.z,y.w,smoothstep(y.x,y.y,vP.y));
+  gl_FragColor=vec4(mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)),1.);}`});return m}
+function shot(s,w,h,vw,vh,cx,cy){const c=new THREE.OrthographicCamera(-vw/2,vw/2,vh/2,-vh/2,.01,200);c.position.set(cx,cy,100);const out=[];r.setPixelRatio(1);r.setSize(w,h);
+ for(const k of [0,1]){s.traverse(o=>{if(o.isMesh)o.material.uniforms.mode.value=k});r.render(s,c);out.push(r.domElement.toDataURL('image/png'))}return out}
+const R=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+function ball(p,c,rad,seed){const g=p.geo.index?p.geo.toNonIndexed():p.geo;p.flat??=g;const A=p.flat.attributes,P=[],U=[],N=[];const v=[0,1,2].map(()=>new THREE.Vector3()),m=new THREE.Vector3(),n=new THREE.Vector3(),nm=new THREE.Matrix3().getNormalMatrix(p.mw);
+ for(let i=0;i<A.position.count;i+=3){for(let k=0;k<3;k++)v[k].fromBufferAttribute(A.position,i+k).applyMatrix4(p.mw);m.copy(v[0]).add(v[1]).add(v[2]).divideScalar(3).sub(c);const a=Math.atan2(m.y,m.x),Q=rad*(.8+.13*Math.sin(a*3+seed)+.09*Math.sin(a*7+seed*2));if(m.x*m.x+m.y*m.y+m.z*m.z*1.2>Q*Q)continue;
+  for(let k=0;k<3;k++){P.push(v[k].x-c.x,v[k].y-c.y,v[k].z-c.z);U.push(A.uv.getX(i+k),A.uv.getY(i+k));n.fromBufferAttribute(A.normal,i+k).applyMatrix3(nm).normalize();N.push(n.x,n.y,n.z)}}
+ const o=new THREE.BufferGeometry();for(const [k,x,q] of [['position',P,3],['uv',U,2],['normal',N,3]])o.setAttribute(k,new THREE.Float32BufferAttribute(x,q));return o}
+window.crownInfo=async k=>{const ps=await load(k);return ps.map(p=>{p.geo.computeBoundingBox();const b=p.geo.boundingBox.clone().applyMatrix4(p.mw);return [p.mat,b.min.toArray().map(v=>+v.toFixed(2)),b.max.toArray().map(v=>+v.toFixed(2))]})};
+// a branch with its leaves: pieces of the real crown laid over each other
+window.bough=async(k,rad,px,seed,n,gain)=>{const ps=await load(k),rnd=R(seed),leaf=ps.find(p=>p.leaf);const A=leaf.geo.attributes.position,v=new THREE.Vector3();const s=new THREE.Scene(),E=rad*1.9;
+ for(let i=0;i<n;i++){v.fromBufferAttribute(A,Math.floor(rnd()*A.count)).applyMatrix4(leaf.mw);const c=v.clone(),a=i/n*6.283+rnd(),d=i<2?0:E*(.3+.24*rnd());const x=Math.cos(a)*d,yy=Math.sin(a)*d*.8,z=(rnd()-.6)*E*.6,e=new THREE.Euler((rnd()-.5)*.5,rnd()*6.28,(rnd()-.5)*.8);
+  for(const p of ps){if(/trunk/.test(p.mat)||(!p.leaf&&!/branch/.test(p.mat)))continue;const m=new THREE.Mesh(ball(p,c,p.leaf?rad:rad*.8,i*1.7+1),mat(p,{z:[-E*.75,E*.45,.42,1],y:[-E*.95,E*.35,.6,1],gain}));m.rotation.copy(e);m.position.set(x,yy,z);s.add(m)}}
+ return shot(s,px,px,E*2,E*2,0,0)};
+window.whole=async(k,w,h,turn,gain)=>{const ps=await load(k);const g=new THREE.Group(),s=new THREE.Scene();s.add(g);const b=new THREE.Box3();for(const p of ps){const m=new THREE.Mesh(p.geo);m.applyMatrix4(p.mw);g.add(m);m.userData.p=p}g.rotation.y=turn;s.updateMatrixWorld(true);for(const m of g.children){m.geometry.computeBoundingBox();b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld))}
+ const z=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());for(const m of g.children)m.material=mat(m.userData.p,{z:[b.min.z,b.max.z,.45,1.05],gain});let vh=z.y*1.02,vw=vh*w/h;if(vw<z.x*1.02){vw=z.x*1.02;vh=vw*h/w}
+ return [...shot(s,w,h,vw,vh,c.x,b.min.y+vh/2),vw,vh]};
+// a row or clump of whole plants, w metres wide, h high
+window.row=async(list,px,py,w,h,seed,n,o={})=>{const rnd=R(seed),s=new THREE.Scene(),pool=[];for(const [k,re,size,gain] of list)for(const p of await load(k))if(new RegExp(re).test(p.name)){p.geo.computeBoundingBox();const b=p.geo.boundingBox,c=b.getCenter(new THREE.Vector3());pool.push([p,size,gain??1,c,b])}
+ for(let i=0;i<n;i++){const [p,S0,gain,c,b]=pool[Math.floor(rnd()*pool.length)];const S=S0*(.75+rnd()*.5),m=new THREE.Mesh(p.geo,mat(p,{z:[-(o.d??.3),(o.d??.3)*.6,.4,1],y:[0,h*.5,o.root??.5,1],gain}));m.scale.set(S,S*(1+rnd()*.25),S);m.rotation.y=rnd()*6.28;const half=w/2-(b.max.x-b.min.x)*S*.42;const t=o.clump?(rnd()+rnd()-1)*.9:(i/(n-1)*2-1);const x=t*Math.max(0,half),z=(rnd()-.5)*2*(o.d??.3);
+  const cc=c.clone().multiplyScalar(S).applyAxisAngle(new THREE.Vector3(0,1,0),m.rotation.y);m.position.set(x-cc.x,-b.min.y*S-.01,z-cc.z);s.add(m)}
+ return shot(s,px,py,w,h,0,h/2)};
+window.ready=1;
+</script>

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { EnvBlend } from './EnvBlend';
 import { buildSnowland, dressForSnow } from './snowland';
+import { buildRealForest, shadowOnly } from './realForest';
+import { forestGround, mossy } from './forestFloor';
 import { landAt, RAVINE } from './footing';
 import { Backdrop } from './Backdrop';
 import type { GraphicsPreset } from '../config/graphics';
@@ -137,6 +139,10 @@ export class AncientForest {
     if (this.kit) {
       if (lite()) simplerLight(this.M, this.theme.scan);
       applyScans(this.M, this.theme.scan, this.kit.surfaces, !preset.postFX);
+      if (this.theme.scenery === 'trees' && this.kit.fine && forestGround(this.M.grass, this.kit, level.bounds.minX - 6, level.bounds.maxX + 6, !lite())) {
+        this.M.grass.color.setRGB(0.27, 0.315, 0.105); // the photographed lawn's own colour
+        for (const m of [this.M.bark, this.M.ruin, this.M.rock]) mossy(m, 0.4);
+      }
       this.kit.tintRocks(this.theme.rocks);
       // things that glow keep their shape and colour instead of burning out to a white blot
       this.M.mushroomGlow.color.setHex(0xb9c9b0);
@@ -147,7 +153,7 @@ export class AncientForest {
 
     if (this.snowy) dressForSnow(this.M);
 
-    this.fog = new THREE.Fog(this.looks.present.fog.clone(), 18, 75);
+    this.fog = new THREE.Fog(this.looks.present.fog.clone(), ...(this.kit?.fine && this.theme.scenery === 'trees' ? [13.5, 52] as const : [18, 75] as const));
     scene.fog = this.fog;
     scene.background = this.looks.present.fog.clone();
 
@@ -179,12 +185,20 @@ export class AncientForest {
     });
     this.canopyMat = foliage(this.looks.present.foliage);
     this.canopyLightMat = foliage(this.looks.present.foliageLight);
-    this.fernMat = new THREE.MeshStandardMaterial({ color: this.looks.present.foliageLight, roughness: 0.85, side: THREE.DoubleSide, ...leafSet });
+    this.fernMat = new THREE.MeshStandardMaterial({ color: this.looks.present.foliageLight, roughness: 0.85, side: THREE.DoubleSide, forceSinglePass: true, ...leafSet });
     this.canopyDetail = preset.canopyDetail;
     const minX = level.bounds.minX - 30;
     const maxX = level.bounds.maxX + 30;
     const crown = this.kit?.cards.get('leaves');
-    if (this.theme.scenery === 'trees' && crown) this.buildScannedTrees(level, crown, minX, maxX, preset.foliageDensity);
+    const real = this.theme.scenery === 'trees' && this.kit?.fine && this.kit.model('oakTrunk') ? this.kit : null;
+    if (real) {
+      const wood = buildRealForest(level, real, preset, this.grassTime, minX, maxX);
+      this.group.add(...wood.meshes);
+      if (wood.shade) this.group.add(wood.shade);
+      this.noAO.push(...wood.meshes);
+      this.leafMats.push(...wood.leaves);
+      this.turfMats.push(...wood.turf);
+    } else if (this.theme.scenery === 'trees' && crown) this.buildScannedTrees(level, crown, minX, maxX, preset.foliageDensity);
     else if (this.theme.scenery === 'trees') this.buildTreeLayer(level, minX, maxX, -7, -11, 5.5, 1.0, 11, preset.foliageDensity);
     else if (this.snowy) {
       const land = buildSnowland(level, this.M, rng(31), preset.foliageDensity);
@@ -201,7 +215,7 @@ export class AncientForest {
       this.buildTreeLayer(level, minX, maxX, -16, -26, 8, 1.7, 23, preset.foliageDensity);
       this.buildTreeLayer(level, minX - 20, maxX + 20, -34, -48, 9, 2.4, 37, preset.foliageDensity * 0.8);
     }
-    if (this.snowy) { /* the snow land brings its own */ } else if (this.kit) this.buildScannedPlants(level, minX, maxX, preset);
+    if (this.snowy) { /* the snow land brings its own */ } else if (real) { /* the wood brings its own */ } else if (this.kit) this.buildScannedPlants(level, minX, maxX, preset);
     else {
       if (!this.stony) this.buildForegroundFerns(level, preset.foliageDensity);
       if (preset.grassPerM2 > 0 && this.theme.grass > 0) this.buildGrass(level, preset.grassPerM2 * this.theme.grass);
@@ -213,7 +227,7 @@ export class AncientForest {
     floor.position.set((level.bounds.minX + level.bounds.maxX) / 2, -11, -30);
     this.group.add(floor);
     if (painted) {
-      this.backdrop = new Backdrop(import.meta.env.BASE_URL ?? './', preset.textureSize >= 512 ? 8 : 4, this.theme.backdrop);
+      this.backdrop = new Backdrop(import.meta.env.BASE_URL ?? './', preset.textureSize >= 512 ? 8 : 4, (this.kit?.fine && this.theme.fineBackdrop) || this.theme.backdrop);
       this.group.add(this.backdrop.group, this.backdrop.mist);
       this.noAO.push(this.backdrop.group, this.backdrop.mist);
     } else {
@@ -221,6 +235,7 @@ export class AncientForest {
     }
 
     this.splitInstances();
+    for (const o of this.group.children) if (o.name === 'roof') { shadowOnly(o as THREE.InstancedMesh); this.noAO.push(o); }
     if (preset.godRays) this.buildShafts(minX, maxX);
     this.buildParticles(preset.particleCount);
   }
@@ -339,9 +354,9 @@ export class AncientForest {
           tufts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(s, s * lane, s)));
         }
       }
-      const mat = foliageMaterial({ map: turf, color: new THREE.Color(1, 1, 1), tiles: [1, 2], time: this.grassTime, sway: 0.05, light: 'turf', rootShade: 0.22 });
+      const mat = foliageMaterial({ map: turf, color: new THREE.Color(1, 1, 1), normals: kit.cardNormals.get('grass-cards'), tiles: kit.fine ? [1, 4] : [1, 2], time: this.grassTime, sway: 0.05, light: 'turf', rootShade: 0.22 });
       this.turfMats.push(mat);
-      const grass = instanced(crossed(1.05, 0.52), mat, tufts, () => tint.setHSL(0.17, 0.12, 0.6 + r() * 0.4));
+      const grass = instanced(kit.fine ? crossed(1.4, 0.36) : crossed(1.05, 0.52), mat, tufts, () => tint.setHSL(0.17, 0.12, 0.6 + r() * 0.4));
       grass.receiveShadow = true;
       this.group.add(grass);
       this.noAO.push(grass);
@@ -393,7 +408,7 @@ export class AncientForest {
           }
         }
       }
-      const mat = foliageMaterial({ map: leaves, color: new THREE.Color(1, 1, 1), tiles: [2, 2], time: this.grassTime, sway: 0.05, light: 'round', rootShade: 0.4 });
+      const mat = foliageMaterial({ map: leaves, normals: kit.cardNormals.get('leaves'), color: new THREE.Color(1, 1, 1), tiles: [2, 2], time: this.grassTime, sway: 0.05, light: 'round', rootShade: 0.4 });
       this.leafMats.push(mat);
       const im = instanced(card(1, 1, true), mat, bushes, () => tint.setHSL(0.15, 0.1, 0.55 + r() * 0.4));
       this.group.add(im);
@@ -537,7 +552,7 @@ export class AncientForest {
       }
     }
     if (!spots.length) return;
-    this.grassMat = new THREE.MeshStandardMaterial({ color: this.looks.present.foliageLight, roughness: 0.75, side: THREE.DoubleSide });
+    this.grassMat = new THREE.MeshStandardMaterial({ color: this.looks.present.foliageLight, roughness: 0.75, side: THREE.DoubleSide, forceSinglePass: true });
     const timeU = this.grassTime;
     this.grassMat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = timeU;
@@ -906,7 +921,7 @@ export class AncientForest {
       opacity: this.looks.present.shaftOpacity,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
+      side: THREE.DoubleSide, forceSinglePass: true,
       fog: false,
     });
     const geo = new THREE.PlaneGeometry(3, 22);
@@ -959,7 +974,7 @@ export class AncientForest {
     this.fog.color.copy(a.fog).lerp(b.fog, t);
     (this.scene.background as THREE.Color).copy(this.fog.color);
     this.sun.color.copy(c.copy(a.sun).lerp(b.sun, t));
-    this.sun.intensity = (a.sunIntensity + (b.sunIntensity - a.sunIntensity) * t) * (this.kit ? 1.35 : 1);
+    this.sun.intensity = (a.sunIntensity + (b.sunIntensity - a.sunIntensity) * t) * (this.kit?.fine && this.theme.scenery === 'trees' ? 1.4 : this.kit ? 1.35 : 1);
     this.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, t);
     this.hemi.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t);
     this.hemi.intensity = a.hemiIntensity + (b.hemiIntensity - a.hemiIntensity) * t;

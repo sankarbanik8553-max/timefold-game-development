@@ -341,7 +341,7 @@ export function buildSnowland(level: LevelDef, M: Materials, r: () => number, de
   const tex = kit?.cards.get('firs');
   let trees: THREE.MeshLambertMaterial | null = null;
   if (tex) {
-    trees = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide });
+    trees = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, forceSinglePass: true });
     // light falls on a tree from above, whichever way its card faces
     trees.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>

@@ -13,7 +13,7 @@ import { setLite } from '../effects/glowLight';
 import { loadSculpt, SCULPT_IDS, type SculptId } from '../enemies/SculptedEnemy';
 import { rememberStep, setDrawAlpha } from '../utils/drawn';
 import { FIXED_DT, KILL_PLANE_Y } from '../config/physics';
-import { GRAPHICS_PRESETS, detectDefaultQuality, gpuName, type GraphicsQuality } from '../config/graphics';
+import { GRAPHICS_PRESETS, detectDefaultQuality, gpuName, type GraphicsQuality, keepsPacked } from '../config/graphics';
 import { CHARACTERS, SWITCH_RULES, type CharacterId } from '../config/characters';
 import { CharacterRoster } from '../characters/CharacterRoster';
 import { SnowTracks } from '../effects/SnowTracks';
@@ -373,7 +373,7 @@ export class Game {
 
     onStep('world', THEMES[this.levelDef.environment].loadingText);
     const theme = THEMES[this.levelDef.environment];
-    useScenery(await Scenery.load(theme.scenes, { base: import.meta.env.BASE_URL, anisotropy: this.quality === 'low' ? 4 : 8 }));
+    useScenery(await Scenery.load(theme.scenes, { base: import.meta.env.BASE_URL, anisotropy: this.quality === 'low' ? 4 : 8, fine: keepsPacked() ? this.renderer : null }));
     this.env = new AncientForest(this.scene, this.levelDef, preset);
     this.env.buildEnvironment(this.renderer);
     this.level = new LevelRuntime(this.levelDef, this.scene, this.physics, this.env.M);

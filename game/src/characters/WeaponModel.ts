@@ -45,7 +45,7 @@ function chronoBlade(c: string): THREE.Object3D {
 function vineStaff(c: string): THREE.Object3D {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: '#6b4a2b', roughness: 0.85 });
-  const leaf = new THREE.MeshStandardMaterial({ color: '#4fae4a', roughness: 0.6, side: THREE.DoubleSide });
+  const leaf = new THREE.MeshStandardMaterial({ color: '#4fae4a', roughness: 0.6, side: THREE.DoubleSide, forceSinglePass: true });
   const line = new THREE.CatmullRomCurve3([[0, -0.62, 0], [0.02, -0.2, 0.01], [-0.015, 0.25, 0], [0.02, 0.6, 0], [0.1, 0.76, 0], [0.09, 0.9, 0], [0, 0.9, 0], [-0.02, 0.81, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   g.add(mesh(new THREE.TubeGeometry(line, 28, 0.024, 6), wood));
   const vine = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => new THREE.Vector3(Math.cos(i * 1.3) * 0.035, -0.5 + i * 0.1, Math.sin(i * 1.3) * 0.035)));

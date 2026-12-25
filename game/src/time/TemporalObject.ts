@@ -87,6 +87,6 @@ const outlines = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 /** The edges of a thing, without the many fine lines inside its faces (they flickered as he ran past). */
 function outline(g: THREE.BufferGeometry): THREE.BufferGeometry {
   let o = outlines.get(g);
-  if (!o) outlines.set(g, o = new THREE.EdgesGeometry(g, 32));
+  if (!o) outlines.set(g, o = new THREE.EdgesGeometry(g, 55));
   return o;
 }

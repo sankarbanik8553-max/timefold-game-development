@@ -1,3 +1,4 @@
+import { radialTexture } from '../environments/materials';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { CharacterModel } from '../characters/CharacterModel';
@@ -57,6 +58,12 @@ export class Player {
     this.prevPos.copy(this.position);
     this.renderPos.copy(this.position);
     scene.add(this.model.root);
+    if (typeof document !== 'undefined') {
+      // the soft dark where his feet meet the ground, whatever the light
+      this.footing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: radialTexture(), color: 0x0b0a08, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      this.footing.name = 'footing';
+      scene.add(this.footing);
+    }
     this.models.set('aaron', this.model);
   }
 
@@ -214,10 +221,21 @@ export class Player {
   }
 
   /** Interpolated render update (alpha = fraction between fixed steps). */
+  private footing: THREE.Mesh | null = null;
+  private floorY = 0;
+
   render(dt: number, alpha: number): void {
     this.renderPos.lerpVectors(this.prevPos, this.position, alpha);
     this.model.root.position.copy(this.renderPos);
     this.model.setFacing(this.facing);
+    if (this.footing) {
+      const feet = this.renderPos.y;
+      if (this.move.grounded || feet < this.floorY) this.floorY = feet;
+      const up = Math.min(1, (feet - this.floorY) / 2.2);
+      this.footing.position.set(this.renderPos.x, this.floorY + 0.035, this.renderPos.z);
+      this.footing.scale.set(1.25 + up * 0.5, 1, 0.8 + up * 0.35);
+      (this.footing.material as THREE.MeshBasicMaterial).opacity = this.move.grounded ? 0.62 : 0.45 * (1 - up);
+    }
     this.model.across = this.move.grounded ? this.vz : 0;
     this.model.animate(dt, { speed: Math.hypot(this.move.vx, this.move.grounded ? this.vz : 0), grounded: this.move.grounded, vy: this.move.vy });
   }

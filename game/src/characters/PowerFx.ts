@@ -396,7 +396,7 @@ function sprite(name: Art, color: THREE.Color): THREE.Sprite {
 }
 
 function disc(name: 'ring' | 'clock' | 'runes' | 'rays', color: THREE.Color): THREE.Mesh {
-  return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: art(name), color: new THREE.Color(color.r ** 1.8, color.g ** 1.8, color.b ** 1.8), side: THREE.DoubleSide, ...additive }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: art(name), color: new THREE.Color(color.r ** 1.8, color.g ** 1.8, color.b ** 1.8), side: THREE.DoubleSide, forceSinglePass: true, ...additive }));
 }
 
 function cloud(n: number): THREE.Group {
@@ -425,7 +425,7 @@ function bolt(a: THREE.Vector3, b: THREE.Vector3, color: THREE.Color): THREE.Gro
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
       geo.setIndex(ix);
-      g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, opacity: o, side: THREE.DoubleSide, ...additive })));
+      g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, opacity: o, side: THREE.DoubleSide, forceSinglePass: true, ...additive })));
     }
     return pts;
   };
@@ -448,7 +448,7 @@ function vines(color: THREE.Color): THREE.Group {
     m.userData.count = geo.index!.count; geo.setDrawRange(0, 0);
     g.add(m);
     for (let i = 1; i < 12; i++) {
-      const u = i / 12, leaf = new THREE.Mesh(leafShape(), new THREE.MeshStandardMaterial({ color: leafC, emissive: color, emissiveIntensity: 0.15, side: THREE.DoubleSide, roughness: 0.7, transparent: true }));
+      const u = i / 12, leaf = new THREE.Mesh(leafShape(), new THREE.MeshStandardMaterial({ color: leafC, emissive: color, emissiveIntensity: 0.15, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.7, transparent: true }));
       leaf.position.copy(curve.getPoint(u));
       leaf.rotation.set(rnd(-0.6, 0.6), Math.atan2(leaf.position.x, leaf.position.z), i % 2 ? 0.9 : -0.9);
       leaf.scale.setScalar(0);

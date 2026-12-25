@@ -661,6 +661,8 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 /* The words' width is measured against the objective panel's own limit, so the two can never meet */
 :root { --obj-w: min(300px, calc(42 * var(--vw))); }
 @media (max-height: 460px) { :root { --obj-w: min(300px, calc(34 * var(--vw))); } }
+/* a narrow objective may need a second line: the news stands clear below it */
+@media (max-height: 460px) and (max-width: 760px) { .toasts { top: calc(132px + var(--safe-t)); } .touch-ui .toasts { top: calc(172px + var(--safe-t)); right: calc(160px + var(--safe-r)); } /* beside the guard button */ }
 /* On low screens the words go into the gap beside the hero's name, so they cover no panel */
 @media (max-height: 460px) {
   .lore-card, .lore-card.ornate, .hint, .hint.ornate,

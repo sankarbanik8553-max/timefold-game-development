@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { crag, earthBank, forestBed } from './forestFloor';
 import type { BlockDef, DecorDef } from '../levels/LevelData';
 import type { Materials } from './materials';
 import { LANES, ROAD } from '../config/road';
@@ -56,7 +57,7 @@ const still = { value: 0 };
 export function leafCrown(n: number, radius: number, size: number, r: () => number, color = new THREE.Color(0xffffff)): THREE.InstancedMesh | null {
   const tex = scenery()?.cards.get('leaves');
   if (!tex) return null;
-  if (bough?.tex !== tex) bough = { tex, mat: foliageMaterial({ map: tex, color: color.clone(), tiles: [2, 2], time: still, sway: 0.05, light: 'round' }) };
+  if (bough?.tex !== tex) bough = { tex, mat: foliageMaterial({ map: tex, normals: scenery()?.cardNormals.get('leaves'), color: color.clone(), tiles: [2, 2], time: still, sway: 0.05, light: 'round' }) };
   const im = new THREE.InstancedMesh(card(1, 1, true), bough.mat, n);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < n; i++) {
@@ -82,6 +83,20 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       // Terrain extends deep into the background and slightly toward the camera
       // so ravines read as real 3D gaps. Collider stays the gameplay depth.
       const snow = snowy(M);
+      if (M.grass.userData.forest) {
+        // living ground: worn, uneven, breaking off at the rim, with broken earth below it
+        const bed = new THREE.Mesh(forestBed(b.w, -46, 4.5, b.x), M.grass);
+        bed.position.y = b.h / 2;
+        const bank = new THREE.Mesh(earthBank(b.w, b.h, 46, 4.3, b.x, seed % 97), M.dirt);
+        bank.position.y = b.h / 2 - 0.17; // below the turf's rounded rim
+        bed.userData.noEcho = bank.userData.noEcho = true;
+        g.add(bed, bank);
+        for (let x = -b.w / 2 + 0.6; x < b.w / 2 - 0.4; x += 1.4 + r() * 3) {
+          const rock = scanned(anyRock(r), 0.25 + r() * 0.7, x, b.h / 2 - 0.55 - r() * Math.min(2.5, b.h * 0.5), 4.25, r);
+          if (rock) { rock.rotation.x = r() * 6; g.add(rock); }
+        }
+        break;
+      }
       const back = snow ? 5 : 46, front = 4.5;
       const depth = back + front;
       const zc = (front - back) / 2;
@@ -122,6 +137,13 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
           rock.userData.keepUV = rock.userData.noEcho = true;
           g.add(rock);
         }
+        break;
+      }
+      if (M.grass.userData.forest) {
+        const rock = new THREE.Mesh(crag(b.w, b.h, b.w <= 1.2 ? 11.5 : 50.5, seed % 89, b.w <= 1.2 ? -1.25 : -20.75), M.rock);
+        rock.position.z = b.w <= 1.2 ? -1.25 : -20.75;
+        rock.userData.noEcho = true;
+        g.add(rock);
         break;
       }
       const back = snowy(M) ? 5 : b.w <= 1.2 ? 7 : 46, front = 4.5;
@@ -208,7 +230,11 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
         // a rockfall that seals a passage: a boulder pile filling the whole
         // collider (wide at the foot, narrower at the top) around a stone core,
         // so the blocked space reads as solid rock, never as an invisible wall
-        g.add(box(b.w * 0.8, b.h * 0.96, S - 0.4, M.rock, 0, -b.h * 0.02, 0));
+        if (M.grass.userData.forest) {
+          const core = new THREE.Mesh(crag(b.w * 0.8, b.h * 0.96, S - 0.4, seed % 83), M.rock);
+          core.position.y = -b.h * 0.02;
+          g.add(core);
+        } else g.add(box(b.w * 0.8, b.h * 0.96, S - 0.4, M.rock, 0, -b.h * 0.02, 0));
         const n = Math.round((10 + b.h * 7) * 2.2);
         for (let i = 0; i < n; i++) {
           const t = i / (n - 1); // 0 = foot, 1 = top
@@ -551,7 +577,7 @@ export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group
         s.position.set((i % 2 ? 0.1 : -0.08) * (1 - i / 5), 0.1 + i * 0.13, (i % 3 - 1) * 0.07);
         g.add(s);
       }
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.42, 6, 1), new THREE.MeshStandardMaterial({ color: 0xa8382f, roughness: 0.9, side: THREE.DoubleSide }));
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.42, 6, 1), new THREE.MeshStandardMaterial({ color: 0xa8382f, roughness: 0.9, side: THREE.DoubleSide, forceSinglePass: true }));
       const at = cloth.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin((at.getX(i) + 0.36) * 7) * 0.05);
       cloth.geometry.computeVertexNormals();
@@ -560,7 +586,7 @@ export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group
       break;
     }
     case 'tent': {
-      const cloth = new THREE.MeshStandardMaterial({ color: d.presence === 'present' ? 0x6d6a62 : 0xa58a62, roughness: 0.95, side: THREE.DoubleSide });
+      const cloth = new THREE.MeshStandardMaterial({ color: d.presence === 'present' ? 0x6d6a62 : 0xa58a62, roughness: 0.95, side: THREE.DoubleSide, forceSinglePass: true });
       for (const side of [-1, 1]) {
         const wall = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.5), cloth);
         wall.position.set(side * 0.78, 1, 0);

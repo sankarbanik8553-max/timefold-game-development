@@ -234,7 +234,6 @@ export class Platforms {
         const back = u.solid ? 1 : Math.max(0, 1 - Math.max(0, left) / 0.6);
         const falling = !u.solid && back === 0;
         u.stone.opacity = u.solid ? 1 : falling ? Math.max(0, 1 - gone * 1.6) : back * 0.6;
-        u.stone.transparent = !u.solid;
         u.stone.depthWrite = u.solid;
         u.cracks.opacity = u.warn;
         u.cracks.emissiveIntensity = 0.5;
@@ -246,7 +245,6 @@ export class Platforms {
       const solidVis = u.solid ? 1 : 0;
       const flick = u.warn > 0 ? (Math.sin(time * 40) > 0 ? 0.35 : 1) : 1;
       u.stone.opacity = Math.max(0.08, solidVis * flick * (u.held === 'none' ? 0.95 : 1));
-      u.stone.transparent = u.stone.opacity < 0.99;
       u.stone.depthWrite = u.stone.opacity > 0.5;
       const glow = u.held === 'field' ? 2.4 : u.held === 'past' ? 0.15 : 0.6 + u.warn * 2.5;
       u.cracks.emissiveIntensity = u.solid ? glow : 0.2;
@@ -275,7 +273,7 @@ export class Platforms {
     const group = new THREE.Group();
     group.position.set(u.x, u.y, 0);
     const stone = ((u.crumbles ? this.M.grass : this.M.ruinPast) as THREE.MeshStandardMaterial).clone();
-    stone.transparent = !u.crumbles;
+    stone.transparent = true; // always: switching it would only take effect with a jump
     snowAgain(stone);
     const soft = Boolean(u.crumbles) && snowy(this.M);
     const slab = new THREE.Mesh(soft ? snowBed(u.w, S, u.h, u.x, 0, 0.6).translate(0, u.h / 2, 0) : new THREE.BoxGeometry(u.w, u.h, S), stone);

@@ -27,12 +27,15 @@ export function bootAssets(
   style: 'classic' | 'sculpted',
   sizes: Record<string, number>,
   character: CharacterId = 'aaron',
+  /** Fetch the fine pictures and shapes (see scenery.ts). */
+  fine = false,
 ): BootAsset[] {
   const theme = THEMES[level.environment] ?? THEMES.ancientForest;
   const out: BootAsset[] = [];
   const add = (key: string, path: string, group: AssetGroup) => out.push({ key, path, group, size: sizes[path] ?? 0 });
-  for (const file of [theme.backdrop.present, theme.backdrop.past]) add(`env:${file}`, `environments/${file}`, 'environment');
-  for (const file of sceneryFiles(theme.scenes)) add(`scenery:${file}`, file, 'environment');
+  const far = (fine && theme.fineBackdrop) || theme.backdrop;
+  for (const file of [far.present, far.past]) add(`env:${file}`, `environments/${file}`, 'environment');
+  for (const file of sceneryFiles(theme.scenes, fine)) add(`scenery:${file}`, file, 'environment');
   if (style === 'sculpted') add(`model:${character}`, `models/characters/${character}.glb`, 'character');
   for (const name of SFX_NAMES) add(`audio:${sfxFile(name)}`, sfxFile(name), 'audio');
   add(`audio:${MUSIC_FILE}`, MUSIC_FILE, 'audio');

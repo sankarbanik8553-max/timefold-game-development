@@ -735,7 +735,7 @@ export class Mechanisms {
   private buildSeal(d: DoorDef, collider: RAPIER.Collider): void {
     const group = new THREE.Group();
     const foot = -d.h / 2;
-    const light = (opacity: number) => new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const light = (opacity: number) => new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     for (const [h, o] of [[2, 0.3], [3.4, 0.22], [5, 0.14]] as const) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, S), light(o));
       m.position.y = foot + h / 2;
@@ -793,7 +793,7 @@ export class Mechanisms {
 
   private echoMat(color = ECHO_COLOR, base = 0.9, map: THREE.Texture | null = null): THREE.MeshBasicMaterial {
     const m = new THREE.MeshBasicMaterial({
-      color, map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      color, map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
     });
     this.echoVisuals.push({ mat: m, base });
     return m;

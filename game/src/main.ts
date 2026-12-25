@@ -5,6 +5,7 @@ import { Game, INIT_STEPS, sessionCharacterStyle, type InitStep } from './core/G
 import { LoadProgress } from './core/LoadProgress';
 import { preload } from './core/preload';
 import { bootAssets, PREPARE_WEIGHT, STEP_WEIGHT, UNKNOWN_FILE_WEIGHT, type AssetGroup } from './core/bootAssets';
+import { keepsPacked } from './config/graphics';
 import { modelUrl } from './characters/SculptedModel';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { WAYSTONE_TRIALS } from './levels/data/waystoneTrials';
@@ -67,7 +68,7 @@ async function boot(): Promise<void> {
   const progress = new LoadProgress();
   const base = import.meta.env.BASE_URL;
   const style = sessionCharacterStyle();
-  const assets = bootAssets(levelDef, style, __ASSET_SIZES__);
+  const assets = bootAssets(levelDef, style, __ASSET_SIZES__, 'aaron', keepsPacked());
 
   // Register all work up front so the total never changes under the bar.
   for (const step of INIT_STEPS) progress.add(`step:${step}`, 'setup', STEP_WEIGHT);

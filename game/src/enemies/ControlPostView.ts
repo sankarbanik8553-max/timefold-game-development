@@ -14,7 +14,7 @@ export class ControlPostView {
   private rungAt = -99;
 
   constructor(readonly def: ControlPostDef) {
-    const bronze = new THREE.MeshStandardMaterial({ color: '#c9973f', metalness: 0.6, roughness: 0.38, emissive: '#5a3d10', emissiveIntensity: 0.5, side: THREE.DoubleSide });
+    const bronze = new THREE.MeshStandardMaterial({ color: '#c9973f', metalness: 0.6, roughness: 0.38, emissive: '#5a3d10', emissiveIntensity: 0.5, side: THREE.DoubleSide, forceSinglePass: true });
     const navy = new THREE.MeshStandardMaterial({ color: '#1d2b4a', metalness: 0.4, roughness: 0.5 });
     this.lamp = new THREE.MeshBasicMaterial({ color: '#7ee8ff' });
     this.halo = new THREE.MeshBasicMaterial({ color: '#7ee8ff', transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false });

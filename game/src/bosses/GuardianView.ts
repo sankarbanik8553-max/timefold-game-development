@@ -77,7 +77,7 @@ export class GuardianView {
   private bronze = new THREE.MeshStandardMaterial({ color: '#b08a3e', metalness: 0.65, roughness: 0.4, transparent: true, emissive: '#2a1a00' });
   private glow = new THREE.MeshBasicMaterial({ color: GLOW, transparent: true });
   private coreMat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true });
-  private wardMat = new THREE.MeshBasicMaterial({ color: WARD.present, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  private wardMat = new THREE.MeshBasicMaterial({ color: WARD.present, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
   private wardLine = new THREE.LineBasicMaterial({ color: WARD.present, transparent: true, opacity: 0 });
   private reachMat = new THREE.MeshBasicMaterial({ color: HOT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   private reach: THREE.Mesh;
@@ -255,7 +255,7 @@ export class GuardianView {
     const colGeo = steamGeometry(half);
     for (let i = 0; i < 3; i++) {
       const ring = new THREE.MeshBasicMaterial({ color: '#b49cff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-      const blow = new THREE.MeshBasicMaterial({ color: '#d9c8ff', map: steamTexture(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const blow = new THREE.MeshBasicMaterial({ color: '#d9c8ff', map: steamTexture(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
       const group = new THREE.Group();
       group.name = 'guardian-mark';
       const flat = new THREE.Mesh(ringGeo, ring);
@@ -383,7 +383,7 @@ export class GuardianView {
         m.position.set(i * 0.26, 0.035, 0);
         g.add(m);
       }
-      const mat = new THREE.MeshBasicMaterial({ color: '#f3f0ff', map: cloudy, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ color: '#f3f0ff', map: cloudy, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
       const column = new THREE.Mesh(cone, mat);
       column.visible = false;
       g.add(column);
@@ -518,7 +518,7 @@ export class GuardianView {
 
   private syncWaves(waves: readonly Wave[], t: number): void {
     while (this.waves.length < waves.length) {
-      const mat = new THREE.MeshBasicMaterial({ color: this.machine ? '#dcdcec' : this.echoLook ? '#a98cff' : '#49c8ea', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ color: this.machine ? '#dcdcec' : this.echoLook ? '#a98cff' : '#49c8ea', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
       const foam = new THREE.MeshBasicMaterial({ color: '#ff8fe6', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const group = new THREE.Group();
       group.name = 'guardian-wave';

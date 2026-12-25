@@ -220,3 +220,18 @@ The Echo Guardian uses the Stillwater Guardian's sculpts in another colour. Rubi
 
 Made in code: the mountainside itself, rounded snow beds, icicles, ice cracks, wind ridges, glitter, footprints and kicked-up snow
 (`src/environments/snowland.ts`, `src/effects/SnowTracks.ts`).
+
+## Fine scenery (Poly Haven, 2026-12-25)
+
+All CC0, 0 credits. Workshop: `scripts/scenery/hd/` (run from `game/` with a folder `work/`): `dl.py` fetches, `studio.mjs` photographs the scanned plants as cards with normals, `models.mjs` and `leaves.mjs` make the shapes, `pack.py` the pictures, `enc.sh` the KTX2 files (needs Basis Universal, `BASISU=`).
+
+| Files | Made from | Status |
+| --- | --- | --- |
+| `public/scenery/hd/<surface>-*.ktx2` (13 surfaces, 2048 px colour) | forrest_ground_01, forest_ground_04, leaves_forest_ground, brown_mud_leaves_01, rocky_terrain_02, mossy_rock, rock_face_03, medieval_blocks_03, monastery_stone_floor, bark_brown_02, rust_coarse_01, old_planks_02, snow_02 | in use |
+| `leaves`, `grass-cards`, `brush`, `trees` (`.ktx2`) | tree_small_02, island_tree_01/02, jacaranda_tree, grass_medium_01/02, grass_bermuda_01, nettle_plant, celandine_01, periwinkle_plant, fern_02, shrub_sorrel_01 | in use |
+| `trees.glb`, `land.glb` and their skins | tree_small_02, island_tree_01/02, rock_moss_set_01/02, tree_stump_01/02, dead_tree_trunk(_02), dry_branches_medium_01, bark_debris_01, fern_02 | in use |
+| `public/environments/forest-present.jpg`, `forest-past.jpg` | HDRI photograph monks_forest | in use |
+| `public/basis/*` | Basis Universal transcoder from three.js (Apache 2.0) | in use |
+
+The earlier `.webp` pictures stay: devices whose graphics chip cannot keep pictures packed use them.
+

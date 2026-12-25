@@ -54,7 +54,7 @@ const fill = (): number => (lite() ? 0.24 : 0.16);
 /** The forest is dim and lit from behind: a little of the model's own colour keeps faces and clothes readable. */
 function fillLight(mat: THREE.MeshStandardMaterial): void {
   if (!mat.map || mat.emissiveMap) return; // shared by every copy of the model, so set once
-  characterDepth(mat, !lite());
+  characterDepth(mat, !lite(), 1);
   mat.emissiveMap = mat.map;
   mat.emissive.set(0xffffff);
   mat.emissiveIntensity = fill();

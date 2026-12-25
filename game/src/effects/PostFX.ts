@@ -14,7 +14,7 @@ const GradeShader = {
     tDiffuse: { value: null as THREE.Texture | null },
     uTime: { value: 0 },
     uAspect: { value: 1 },
-    uSat: { value: 1.08 },
+    uSat: { value: 1.02 },
     uLift: { value: new THREE.Color(0.93, 1.0, 1.04) },
     uGain: { value: new THREE.Color(1.05, 1.0, 0.94) },
     uVignette: { value: 0.32 },
@@ -22,9 +22,9 @@ const GradeShader = {
     uEcho: { value: 0 },
     uPixel: { value: new THREE.Vector2(1 / 800, 1 / 360) },
     /** Fine detail brought out (0 = off). */
-    uSharp: { value: 0.45 },
+    uSharp: { value: 0.18 },
     /** Light and dark pulled apart around middle grey. */
-    uDepth: { value: 1.1 },
+    uDepth: { value: 1.05 },
     /** The sun on the screen (0..1) and how strongly its rays reach in. */
     uSun: { value: new THREE.Vector3(0.5, 0.5, 0) },
   },

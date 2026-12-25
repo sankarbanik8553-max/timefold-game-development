@@ -383,7 +383,7 @@ export class ThornCrawlerView extends BaseEnemyView {
     this.bodyMat = new THREE.MeshStandardMaterial({ color: cfg.colors.body, roughness: 0.85, flatShading: true, emissive: new THREE.Color('#0d1a06'), transparent: true });
     this.thornMat = new THREE.MeshStandardMaterial({ color: '#3d2a18', roughness: 0.6, emissive: new THREE.Color('#000000'), transparent: true });
     this.eyeMat = new THREE.MeshBasicMaterial({ color: this.glow, transparent: true });
-    this.leafMat = new THREE.MeshStandardMaterial({ color: '#4f7a2a', roughness: 0.8, side: THREE.DoubleSide, transparent: true });
+    this.leafMat = new THREE.MeshStandardMaterial({ color: '#4f7a2a', roughness: 0.8, side: THREE.DoubleSide, forceSinglePass: true, transparent: true });
 
     const body = new THREE.Mesh(TC_GEO.body, this.bodyMat);
     body.name = 'tc-body';
@@ -721,7 +721,7 @@ export class ChronariDroneView extends BaseEnemyView {
     this.ringMat = new THREE.MeshStandardMaterial({ color: '#b98a3c', metalness: 0.7, roughness: 0.35, transparent: true });
     this.lensMat = new THREE.MeshBasicMaterial({ color: this.glow, transparent: true });
     this.chargeMat = new THREE.MeshBasicMaterial({ color: this.tele, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-    this.lineMat = new THREE.MeshBasicMaterial({ color: this.tele, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.lineMat = new THREE.MeshBasicMaterial({ color: this.tele, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     const body = new THREE.Mesh(CD_GEO.body, this.bodyMat);
     body.name = 'cd-body';
     body.castShadow = true;
@@ -914,7 +914,7 @@ export class MemoryPhantomView extends BaseEnemyView {
   constructor(cfg: EnemyConfig) {
     super(cfg);
     this.sculptYaw = 0.5;
-    this.robeMat = new THREE.MeshStandardMaterial({ color: '#3a4066', emissive: '#1a2048', roughness: 0.9, side: THREE.DoubleSide, transparent: true });
+    this.robeMat = new THREE.MeshStandardMaterial({ color: '#3a4066', emissive: '#1a2048', roughness: 0.9, side: THREE.DoubleSide, forceSinglePass: true, transparent: true });
     this.maskMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', emissive: '#6d7aa8', transparent: true });
     const robe = new THREE.Mesh(MP_GEO.robe, this.robeMat);
     robe.name = 'mp-body';

@@ -49,7 +49,8 @@ function micro(kind: 'cloth' | 'skin'): THREE.DataTexture {
 
 const done = new WeakSet<THREE.Material>();
 /** `fine`: with threads and pores (needs a sharp screen); without it only the shading, for weak phones. */
-export function characterDepth(m: THREE.Material, fine: boolean): void {
+/** `stage`: how much light is kept for him in the game world, so he always stands out from the scenery (0 in the lobby, which has its own lamps). */
+export function characterDepth(m: THREE.Material, fine: boolean, stage = 0): void {
   const std = m as THREE.MeshStandardMaterial;
   if (!std.isMeshStandardMaterial || !std.map || done.has(m)) return;
   done.add(m);
@@ -82,6 +83,8 @@ export function characterDepth(m: THREE.Material, fine: boolean): void {
         float tone = dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, max(tone + (sampledDiffuseColor.rgb - tone) * 1.1, 0.0) * vec3(0.95, 0.88, 0.84), skin);
         diffuseColor *= sampledDiffuseColor;
+        // even black cloth and hair give back some light; without it they are holes in the picture
+        diffuseColor.rgb += vec3(0.030, 0.027, 0.025) * ${stage.toFixed(2)} * (1.0 - 0.8 * hair) * (1.0 - smoothstep(0.0, 0.07, dot(diffuseColor.rgb, vec3(0.333))));
 ${fine ? `
         vec3 pores = texture2D(tSkin, vMapUv * 26.0).xyz, fibre = mix(texture2D(tCloth, vMapUv * 14.0).xyz, pores, skin);
         // living skin is never one colour: warmer and paler patches, darker pores
@@ -106,10 +109,14 @@ ${fine ? `
           reflectedLight.directDiffuse += skin * into * diffuseColor.rgb * vec3(1.0, 0.34, 0.2) * directionalLights[0].color * RECIPROCAL_PI * 0.55;
           // the rim of light, strongest with the sun behind the body
           float rim = edge * saturate(facing * 0.6 + 0.4) * (0.2 + 0.8 * saturate(0.3 - dot(toEye, toSun)));
-          reflectedLight.directSpecular += rim * directionalLights[0].color * (diffuseColor.rgb * 0.5 + 0.035) * 0.55;
+          reflectedLight.directSpecular += rim * directionalLights[0].color * (diffuseColor.rgb * 0.5 + 0.035) * ${(0.55 + stage * 0.75).toFixed(3)};
+          // a warm light that goes with him, from beside the camera
+          float key = saturate(dot(normal, normalize(toEye + vec3(-0.45, 0.55, 0.0))) * 0.8 + 0.2);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.93, 0.82) * (1.0 - 0.6 * hair) * key * ${(stage * 0.55).toFixed(3)};
+          reflectedLight.directSpecular += vec3(1.0, 0.95, 0.86) * (1.0 - 0.7 * hair) * edge * ${(stage * 0.05).toFixed(3)};
         }
         #endif`);
   };
-  m.customProgramCacheKey = () => `character-depth-${fine}`;
+  m.customProgramCacheKey = () => `character-depth-${fine}-${stage}`;
   m.needsUpdate = true;
 }

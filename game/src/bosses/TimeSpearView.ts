@@ -17,7 +17,7 @@ export class TimeSpearView {
   private bladeMat = new THREE.MeshStandardMaterial({ color: '#c9f6ff', emissive: '#22d3ee', emissiveIntensity: 1, flatShading: true, transparent: true });
   private goldMat = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.75, roughness: 0.3, emissive: '#4a3000', transparent: true });
   private bandMat = new THREE.MeshStandardMaterial({ color: '#1b1630', emissive: '#5b2a86', emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.5, transparent: true });
-  private beamMat = new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  private beamMat = new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   private ring: THREE.Mesh;
   private bands: THREE.Mesh[] = [];
   private beam: THREE.Mesh;

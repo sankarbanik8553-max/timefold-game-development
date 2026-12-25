@@ -27,7 +27,7 @@ export class CombatEffects {
   private shadeGeo = new THREE.SphereGeometry(0.4, 16, 12);
 
   constructor(private scene: THREE.Scene) {
-    this.arcMat = new THREE.MeshBasicMaterial({ color: '#7ee8ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.arcMat = new THREE.MeshBasicMaterial({ color: '#7ee8ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     this.arc = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 6, 28, Math.PI * 0.95), this.arcMat);
     this.arc.visible = false;
     scene.add(this.arc);
@@ -74,7 +74,7 @@ export class CombatEffects {
     let w = this.warnings.find((v) => !v.active);
     if (!w) {
       const group = new THREE.Group();
-      const column = new THREE.Mesh(this.colGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const column = new THREE.Mesh(this.colGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
       column.position.y = 1.6;
       const shade = new THREE.Mesh(this.shadeGeo, new THREE.MeshBasicMaterial({ color: '#0a0614', transparent: true, opacity: 0 }));
       shade.position.y = 0.4;

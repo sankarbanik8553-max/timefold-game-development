@@ -50,6 +50,24 @@ export function detectDefaultQuality(isTouch: boolean, screenMin: number, cores:
   return screenMin < 500 || cores <= 4 ? 'low' : 'medium';
 }
 
+/** Can the graphics chip keep pictures packed? Without that the fine set would fill the memory of a phone. */
+let packed: boolean | null = null;
+export function keepsPacked(): boolean {
+  return (packed ??= askPacked());
+}
+
+function askPacked(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return false;
+    const ok = ['WEBGL_compressed_texture_astc', 'WEBGL_compressed_texture_etc', 'EXT_texture_compression_bptc', 'WEBGL_compressed_texture_s3tc'].some((n) => gl.getExtension(n));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 /** The graphics chip's name, or '' when the browser keeps it to itself. */
 export function gpuName(): string {
   try {

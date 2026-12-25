@@ -1,0 +1,9 @@
+// where the scanned trees carry their leaves: cluster centres and sizes, for the leaf cards
+import {NodeIO} from '@gltf-transform/core';import {KHRONOS_EXTENSIONS} from '@gltf-transform/extensions';import fs from 'node:fs';
+const io=new NodeIO().registerExtensions(KHRONOS_EXTENSIONS),out={};let q=12345;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
+for(const [src,name,K] of [['tree_small_02','oak',44],['island_tree_01','old',44],['island_tree_02','bent',40]]){const d=await io.read(`raw/${src}/m.gltf`);const ps=d.getRoot().listNodes().find(n=>n.getMesh()).getMesh().listPrimitives();
+ const tr=ps.find(p=>/trunk|island_tree_0\d$/.test(p.getMaterial().getName())).getAttribute('POSITION').getArray();let y0=1e9,cx=0,cz=0,n=0;for(let i=1;i<tr.length;i+=3)y0=Math.min(y0,tr[i]);for(let i=0;i<tr.length;i+=3)if(tr[i+1]<y0+.5){cx+=tr[i];cz+=tr[i+2];n++}cx/=n;cz/=n;
+ const A=ps.find(p=>/leaves/.test(p.getMaterial().getName())).getAttribute('POSITION').getArray(),P=[];for(let i=0;i<9000;i++){const k=Math.floor(rnd()*A.length/3)*3;P.push([A[k]-cx,A[k+1]-y0,A[k+2]-cz])}
+ let C=P.slice(0,K).map(p=>[...p]),own;for(let it=0;it<25;it++){own=P.map(p=>{let b=0,bd=1e9;C.forEach((c,i)=>{const e=(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2;if(e<bd){bd=e;b=i}});return b});C=C.map((c,i)=>{const m=P.filter((_,j)=>own[j]===i);return m.length?[0,1,2].map(k=>m.reduce((s,p)=>s+p[k],0)/m.length):c})}
+ out[name]=C.map((c,i)=>{const m=P.filter((_,j)=>own[j]===i);const r=Math.sqrt(m.reduce((s,p)=>s+(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2,0)/Math.max(1,m.length));return [...c,r].map(v=>+v.toFixed(2))});const ys=P.map(p=>p[1]);console.log(name,'crown',Math.min(...ys).toFixed(1),Math.max(...ys).toFixed(1),'mean r',(out[name].reduce((s,c)=>s+c[3],0)/K).toFixed(2))}
+fs.writeFileSync('out/crowns.json',JSON.stringify(out));
