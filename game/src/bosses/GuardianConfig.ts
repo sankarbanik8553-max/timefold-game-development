@@ -276,7 +276,7 @@ export const WELL_ECHO: GuardianDef = {
   prize: { take: 'Reach for the spear', free: 'The way to the spear is free' },
   lore: {
     title: 'The Memory of a Spear',
-    text: 'Your hand goes through it. Not a spear, only the memory of one, and the thing that guarded it was only a memory too. "Below," it says, already fading. "The one who remembers me is below."',
+    text: 'Your hand goes through it: only the memory of a spear. "Below," says the echo, fading. "The one who remembers me is below."',
   },
 };
 

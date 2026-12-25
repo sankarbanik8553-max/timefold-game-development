@@ -10,7 +10,7 @@ import type { SurfaceKind, SurfaceSet } from './realism';
  * scripts/scenery (see docs/ASSET_MANIFEST.md). Loaded before a level is built. Whatever cannot
  * be loaded is simply missing here, and the builders fall back to the coded version of it.
  */
-export type ScanKind = SurfaceKind | 'cliff' | 'paving' | 'wood';
+export type ScanKind = SurfaceKind | 'cliff' | 'paving' | 'wood' | 'snow';
 export type ScanModel = 'rock0' | 'rock1' | 'rock2' | 'rock3' | 'stone0' | 'stone1' | 'stone2' | 'fern0' | 'fern1' | 'fern2'
   | 'weed0' | 'weed1' | 'flower0' | 'flower1' | 'stump' | 'log' | 'lamp';
 

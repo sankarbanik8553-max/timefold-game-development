@@ -813,7 +813,7 @@ export class Mechanisms {
       const w = e.w ?? 1.4;
       const h = e.h ?? (e.kind === 'mirage' ? 0.4 : 6);
       const collider = e.kind === 'veil' ? this.physics.addStaticBox({ x: e.x, y: e.y, w, h, ...deep }) : null;
-      const mat = ((e.kind === 'mirage' ? this.M.ruin : this.M.rock) as THREE.MeshStandardMaterial).clone();
+      const mat = ((e.kind === 'mirage' ? (e.snow ? this.M.grass : this.M.ruin) : this.M.rock) as THREE.MeshStandardMaterial).clone();
       mat.transparent = true;
       const geo = e.kind === 'mirage' ? new THREE.BoxGeometry(w, h, a.drawn) : new THREE.BoxGeometry(w, h, a.drawn, 2, 6, 6);
       // a rough face: the same shove for every corner that shares a place, so no gaps open

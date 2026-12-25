@@ -33,7 +33,7 @@ export const MEMORY_WELL: LevelDef = layRoad({
     title: 'The Memory Well',
     text: 'The voice that answered Aaron is close now, and it is not one voice. It is a market, a storm, a lullaby, ten thousand goodbyes. At the bottom of the caverns everything the Engine ever heard has run together like rain. And in the middle of it something stands very still, making sure that none of it is lost.',
   },
-  outro: 'For the first time in a thousand years the well is quiet. Behind it, where there was only rock, a passage stands open.',
+  outro: 'The well is quiet. Behind it a passage stands open.',
   chapterEnding: {
     title: 'The Night of the Great Fracture',
     text: 'The last echo is the oldest. A hall, a great machine, a quiet and polite voice: "Hold this one." Then the sound of every clock in the world stopping between two ticks — and breaking. That was the Great Fracture. Not an attack. Not an accident. An order. "It did not want to," says Kael. "Listen. It said no. It said no, and they turned it on." The voice that gave the order has no name in the well. Someone has cut it out. Behind the well, a wall that somebody built in a hurry. Aerin puts her hand on it. "There is a road in there," she says. "A forgotten one. And somebody is singing at the other end."',

@@ -44,6 +44,7 @@ export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
   { number: 17, id: 'ch5-shattered-observatory' },
   { number: 18, id: 'ch5-heart-of-echoes' },
   { number: 19, id: 'ch5-guardian-of-the-caverns' },
+  { number: 20, id: 'ch6-ascending-frontier' },
 ];
 
 export type GraphicsSetting = 'auto' | 'low' | 'medium' | 'high';

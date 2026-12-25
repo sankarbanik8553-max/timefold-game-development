@@ -133,6 +133,10 @@ export function buildBlock(b: BlockDef, M: Materials, seed: number): THREE.Group
       g.add(box(b.w, b.h, S, M.ruin));
       break;
     }
+    case 'snow': {
+      g.add(box(b.w, b.h, S, M.grass));
+      break;
+    }
     case 'bridge': {
       const isPast = b.presence === 'past';
       const deck = box(b.w, b.h, S, isPast ? M.ruinPast : M.ruin);
@@ -366,6 +370,7 @@ export function buildPier(w: number, half: number, drop: number, M: Materials, p
     g.add(box(s, len, 0.8, mat, x, -half - len / 2, 0.5 - S / 2));
     g.add(box(s * 1.35, 0.4, 1.1, mat, x, -half - len + 0.35, 0.5 - S / 2));
   }
+  bakeWorldUVs(g, 2);
   return g;
 }
 
@@ -512,6 +517,42 @@ export function buildDecor(d: DecorDef, M: Materials, seed: number): THREE.Group
       const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.27, 0), d.dark ? M.rockDark : M.chronariGlow);
       lamp.position.y = 3.12;
       g.add(lamp);
+      break;
+    }
+    case 'flag': {
+      g.position.z = LANES[d.lane ?? 1] - 0.55;
+      for (let i = 0; i < 5; i++) {
+        const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2 - i * 0.025, 0), M.rock);
+        s.position.set((i % 2 ? 0.1 : -0.08) * (1 - i / 5), 0.1 + i * 0.13, (i % 3 - 1) * 0.07);
+        g.add(s);
+      }
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.42, 6, 1), new THREE.MeshStandardMaterial({ color: 0xa8382f, roughness: 0.9, side: THREE.DoubleSide }));
+      const at = cloth.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin((at.getX(i) + 0.36) * 7) * 0.05);
+      cloth.geometry.computeVertexNormals();
+      cloth.position.set(0.4, 1.5, 0);
+      g.add(box(0.06, 1.75, 0.06, M.woodDark, 0, 0.87, 0), cloth);
+      break;
+    }
+    case 'tent': {
+      const cloth = new THREE.MeshStandardMaterial({ color: d.presence === 'present' ? 0x6d6a62 : 0xa58a62, roughness: 0.95, side: THREE.DoubleSide });
+      for (const side of [-1, 1]) {
+        const wall = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.5), cloth);
+        wall.position.set(side * 0.78, 1, 0);
+        wall.rotation.set(0, Math.PI / 2, 0);
+        const lean = new THREE.Group();
+        lean.add(wall);
+        wall.position.set(0, 0, 0);
+        lean.position.set(side * 0.72, 1, 0);
+        lean.rotation.z = side * 0.62;
+        g.add(lean);
+      }
+      for (const z of [-1.25, 1.25]) g.add(box(0.09, 2.3, 0.09, M.woodDark, 0, 1.1, z));
+      if (d.presence !== 'present') {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M.chronariGlow);
+        lamp.position.set(0, 1.55, 1.36);
+        g.add(lamp);
+      }
       break;
     }
     case 'wheel': {

@@ -1,4 +1,4 @@
-import type { BlockDef, DecorDef, DoorDef, LevelDef, MoverDef, TriggerDef } from './LevelData';
+import type { BlockDef, DecorDef, DoorDef, LevelDef, MoverDef, TriggerDef, UnstableDef } from './LevelData';
 import type { Lane } from '../config/road';
 import type { EncounterDef } from './data/encounters';
 
@@ -30,6 +30,8 @@ export type RoadPiece =
   | { kind: 'gap' } | { kind: 'stones' } | { kind: 'mover' } | { kind: 'steps' }
   /** From Level 14: stones over a chasm that lead from path to path; walls that leave one path open. */
   | { kind: 'paths' } | { kind: 'walls' }
+  /** From Level 20: packed snow that falls under him. Run. */
+  | { kind: 'thin' }
   /** A bridge that stands in one age only. */
   | { kind: 'bridge'; in: 'past' | 'present' }
   | RoadFight;
@@ -41,11 +43,11 @@ export interface RoadDef {
   at: number;
   /** Height of that ground. */
   top: number;
-  look: 'forest' | 'ruins' | 'canyon' | 'city' | 'cavern' | 'village';
+  look: 'forest' | 'ruins' | 'canyon' | 'city' | 'cavern' | 'village' | 'peaks';
   pieces: RoadPiece[];
 }
 
-const WIDTH = { gap: 10, stones: 17, mover: 14, steps: 14, bridge: 13, paths: 21, walls: 17, fight: 25 } as const;
+const WIDTH = { gap: 10, stones: 17, mover: 14, steps: 14, bridge: 13, paths: 21, walls: 17, thin: 18, fight: 25 } as const;
 export const pieceWidth = (p: RoadPiece): number => (p.kind === 'walk' ? p.w : WIDTH[p.kind]);
 export const roadLength = (r: RoadDef): number => r.pieces.reduce((n, p) => n + pieceWidth(p), 0);
 /** Each piece with the x where it starts. */
@@ -95,12 +97,13 @@ const SCENERY: Record<RoadDef['look'], DecorDef['kind'][]> = {
   canyon: ['crystals', 'pillar', 'crystals', 'statue', 'rock'],
   city: ['lampPost', 'machine', 'gear', 'lampPost', 'brokenPillar'],
   village: ['house', 'lampPost', 'brokenPillar', 'house', 'statue'],
+  peaks: ['flag', 'rock', 'brokenPillar', 'tent', 'pillar', 'rock'],
   cavern: ['stalagmite', 'crystals', 'inscription', 'stalagmite', 'brokenPillar'],
 };
 
 /** Everything the road itself is made of. */
-function build(r: RoadDef, ground: BlockDef): { blocks: BlockDef[]; triggers: TriggerDef[]; decor: DecorDef[]; doors: DoorDef[]; movers: MoverDef[] } {
-  const out = { blocks: [] as BlockDef[], triggers: [] as TriggerDef[], decor: [] as DecorDef[], doors: [] as DoorDef[], movers: [] as MoverDef[] };
+function build(r: RoadDef, ground: BlockDef): { blocks: BlockDef[]; triggers: TriggerDef[]; decor: DecorDef[]; doors: DoorDef[]; movers: MoverDef[]; unstables: UnstableDef[] } {
+  const out = { blocks: [] as BlockDef[], triggers: [] as TriggerDef[], decor: [] as DecorDef[], doors: [] as DoorDef[], movers: [] as MoverDef[], unstables: [] as UnstableDef[] };
   const { top } = r;
   let from: number | null = null; // where the current unbroken floor began
   const floor = (a: number, b: number) => out.blocks.push({ x: (a + b) / 2, y: ground.y, w: b - a, h: ground.h, style: ground.style });
@@ -160,6 +163,12 @@ function build(r: RoadDef, ground: BlockDef): { blocks: BlockDef[]; triggers: Tr
       case 'walls':
         for (const [i, lanes] of PATH_WALLS.entries()) out.blocks.push({ x: x + 4 + i * 4.5, y: top + 1.6, w: 1.1, h: 3.2, style: 'ruinStone', lanes });
         break;
+      case 'thin':
+        waystone(x + 0.6, n);
+        close(x + 2);
+        for (let i = 0; i < 4; i++) out.unstables.push({ id: `road-snow-${n}-${i}`, x: x + 2 + 3.5 * (i + 0.5), y: top - 0.25, w: 3.44, h: 0.5, crumbles: {} });
+        open(x + 16);
+        break;
       case 'steps':
         slab(x + 2, 2.4, 1.1, 1.1);
         slab(x + 4.4, 3, 2.2, 2.2);
@@ -208,5 +217,6 @@ export function layRoad(def: LevelDef, r: RoadDef): LevelDef {
     echoes: far(def.echoes),
     collectibles: far(def.collectibles),
     movers: [...far(def.movers), ...road.movers],
+    unstables: [...far(def.unstables), ...road.unstables],
   };
 }

@@ -27,10 +27,13 @@ interface Unstable {
   stone: THREE.MeshStandardMaterial;
   cracks: THREE.MeshStandardMaterial;
   ghost: THREE.LineBasicMaterial;
+  stoneMesh: THREE.Mesh;
   solid: boolean;
   /** Why it is solid this step (for visuals). */
   held: 'none' | 'field' | 'past';
   warn: number;
+  /** Packed snow: seconds since the first step (null: untouched), and how far it is back again. */
+  since: number | null;
 }
 
 interface Mover {
@@ -122,6 +125,7 @@ export class Platforms {
     }
     for (const u of this.unstables) {
       u.solid = true;
+      u.since = null;
       u.collider.setEnabled(true);
     }
   }
@@ -141,8 +145,29 @@ export class Platforms {
   fixedStep(dt: number, px: number, py: number, vy: number): { dx: number; dy: number } {
     this.clock += dt;
     const pr = playerRect(px, py);
+    const foot = py - FOOT_OFFSET;
 
     for (const u of this.unstables) {
+      const snow = u.def.crumbles;
+      if (snow) {
+        const hold = snow.hold ?? 0.75, on = u.solid && vy <= 0.5 && Math.abs(foot - u.def.y - u.def.h / 2) < 0.16
+          && Math.abs(px - u.def.x) < u.def.w / 2 + PLAYER_TUNING.capsuleRadius * 0.8;
+        const field = this.inField(u.def.x, u.def.y, u.def.w / 2), past = this.era === 'past' && u.def.stableIn === 'past';
+        u.held = past ? 'past' : field ? 'field' : 'none';
+        if ((past || field) && u.solid) u.since = null;
+        else if (u.since !== null) u.since += dt;
+        else if (on) u.since = 0;
+        u.warn = u.solid && u.since !== null ? Math.min(1, 0.25 + u.since / hold) : 0;
+        if (u.solid && u.since !== null && u.since >= hold) {
+          u.solid = false;
+          u.collider.setEnabled(false);
+        } else if (!u.solid && u.since! >= hold + (snow.mend ?? 2.2) && !rectsOverlap(pr, u.rect, 0.02)) {
+          u.solid = true;
+          u.since = null;
+          u.collider.setEnabled(true);
+        }
+        continue;
+      }
       const past = this.era === 'past' && u.def.stableIn === 'past';
       const field = this.inField(u.def.x, u.def.y, u.def.w / 2);
       const natural = this.era === 'present' && this.naturallySolid(u.def);
@@ -168,7 +193,6 @@ export class Platforms {
     }
 
     let carry = { dx: 0, dy: 0 };
-    const foot = py - FOOT_OFFSET;
     for (const m of this.movers) {
       m.slowed = this.inField(m.x, m.y, m.def.w / 2);
       const speed = m.slowed ? FIELD_SLOW : 1;
@@ -192,6 +216,22 @@ export class Platforms {
   /** Render-rate visuals. */
   update(dt: number, time: number): void {
     for (const u of this.unstables) {
+      const snow = u.def.crumbles;
+      if (snow) {
+        // it shivers, drops away, and gathers again from below
+        const gone = u.solid ? 0 : u.since! - (snow.hold ?? 0.75), left = u.solid ? 0 : (snow.mend ?? 2.2) - gone;
+        const back = u.solid ? 1 : Math.max(0, 1 - Math.max(0, left) / 0.6);
+        const falling = !u.solid && back === 0;
+        u.stone.opacity = u.solid ? 1 : falling ? Math.max(0, 1 - gone * 1.6) : back * 0.6;
+        u.stone.transparent = !u.solid;
+        u.stone.depthWrite = u.solid;
+        u.cracks.opacity = u.warn;
+        u.cracks.emissiveIntensity = 0.5;
+        u.ghost.opacity = u.solid ? 0 : 0.35;
+        u.stoneMesh.position.set(u.warn ? Math.sin(time * 55) * 0.025 * u.warn : 0, falling ? -5 * gone * gone : (back - 1) * 0.5, 0);
+        u.stoneMesh.visible = u.stone.opacity > 0.01;
+        continue;
+      }
       const solidVis = u.solid ? 1 : 0;
       const flick = u.warn > 0 ? (Math.sin(time * 40) > 0 ? 0.35 : 1) : 1;
       u.stone.opacity = Math.max(0.08, solidVis * flick * (u.held === 'none' ? 0.95 : 1));
@@ -223,12 +263,12 @@ export class Platforms {
     const collider = this.physics.addStaticBox({ x: u.x, y: u.y, w: u.w, h: u.h, d: 4 });
     const group = new THREE.Group();
     group.position.set(u.x, u.y, 0);
-    const stone = (this.M.ruinPast as THREE.MeshStandardMaterial).clone();
-    stone.transparent = true;
+    const stone = ((u.crumbles ? this.M.grass : this.M.ruinPast) as THREE.MeshStandardMaterial).clone();
+    stone.transparent = !u.crumbles;
     const slab = new THREE.Mesh(new THREE.BoxGeometry(u.w, u.h, S), stone);
     slab.castShadow = slab.receiveShadow = true;
     const cracks = new THREE.MeshStandardMaterial({
-      color: 0x1a1230, emissive: KAEL_COLOR, emissiveIntensity: 0.6, transparent: true, roughness: 0.4,
+      color: u.crumbles ? 0x24485e : 0x1a1230, emissive: u.crumbles ? 0x2f86b8 : KAEL_COLOR, emissiveIntensity: 0.6, transparent: true, roughness: 0.4,
     });
     // jagged anomaly fissures across the front face
     for (let k = 0; k < 3; k++) {
@@ -236,14 +276,21 @@ export class Platforms {
       c.position.set((k - 1) * u.w * 0.22, (k % 2 ? 0.06 : -0.05), S / 2 + 0.01);
       c.rotation.z = (k - 1) * 0.5 + 0.2;
       group.add(c);
+      if (u.crumbles) {
+        // and across the top, where the player sees them open
+        const t = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, S * (0.4 + 0.15 * k)), cracks);
+        t.position.set((k - 1) * u.w * 0.27, u.h / 2 + 0.01, (k - 1) * 0.8);
+        t.rotation.y = 0.5 - k * 0.45;
+        group.add(t);
+      }
     }
-    const ghost = new THREE.LineBasicMaterial({ color: KAEL_COLOR, transparent: true, opacity: 0.2, depthWrite: false });
+    const ghost = new THREE.LineBasicMaterial({ color: u.crumbles ? 0xd8ecf8 : KAEL_COLOR, transparent: true, opacity: 0.2, depthWrite: false });
     const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(u.w, u.h, S)), ghost);
     group.add(slab, outline);
     this.root.add(group);
     this.unstables.push({
-      def: u, rect: { x: u.x, y: u.y, w: u.w, h: u.h }, collider, group, stone, cracks, ghost,
-      solid: true, held: 'none', warn: 0,
+      def: u, rect: { x: u.x, y: u.y, w: u.w, h: u.h }, collider, group, stone, cracks, ghost, stoneMesh: slab,
+      solid: true, held: 'none', warn: 0, since: null,
     });
   }
 

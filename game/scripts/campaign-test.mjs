@@ -90,7 +90,7 @@ try {
     playable: document.querySelectorAll('button.lvl-card:not(.locked)').length,
     chapters: document.querySelectorAll('.chapter').length,
   }));
-  const BUILT = 19; // levels in src/levels/campaign.ts
+  const BUILT = 20; // levels in src/levels/campaign.ts
   check('Chapters lists 8 chapters, every built level, and one honest "in development" card for each unfinished chapter', cards.chapters === 8 && cards.all - cards.off === BUILT && cards.off === 3, JSON.stringify(cards));
   check('Only Level 1 is playable on a fresh save', cards.playable === 1);
   await shot('m4-01-chapters-fresh');

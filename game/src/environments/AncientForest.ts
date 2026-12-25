@@ -70,8 +70,9 @@ export class AncientForest {
   private windowMat?: THREE.MeshBasicMaterial;
   private bigGears: THREE.Mesh[] = [];
 
-  /** Bare rock and glowing crystal, nothing green (Crystal Canyons, Echo Caverns). */
-  private get stony(): boolean { return this.theme.scenery === 'crystals' || this.theme.scenery === 'caves'; }
+  /** Bare rock and glowing crystal, nothing green (Crystal Canyons, Echo Caverns, Temporal Peaks). */
+  private get stony(): boolean { return this.theme.scenery === 'crystals' || this.theme.scenery === 'caves' || this.snowy; }
+  private get snowy(): boolean { return this.theme.scenery === 'peaks'; }
 
   constructor(private scene: THREE.Scene, level: LevelDef, preset: GraphicsPreset) {
     this.theme = THEMES[level.environment] ?? THEMES.ancientForest;
@@ -612,8 +613,8 @@ export class AncientForest {
     const r = rng(31);
     const k = Math.max(0.4, density);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    const lists = { spire: [] as THREE.Matrix4[], big: [] as THREE.Matrix4[], small: [] as THREE.Matrix4[], rock: [] as THREE.Matrix4[], teeth: [] as THREE.Matrix4[] };
-    const cave = this.theme.scenery === 'caves';
+    const lists = { spire: [] as THREE.Matrix4[], big: [] as THREE.Matrix4[], small: [] as THREE.Matrix4[], rock: [] as THREE.Matrix4[], teeth: [] as THREE.Matrix4[], drift: [] as THREE.Matrix4[] };
+    const cave = this.theme.scenery === 'caves', snow = this.snowy;
     const put = (list: THREE.Matrix4[], x: number, y: number, z: number, lean: number, sx: number, sy: number) => {
       q.setFromEuler(e.set((r() - 0.5) * lean, r() * 6, (r() - 0.5) * lean));
       list.push(m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sx)).clone());
@@ -621,7 +622,9 @@ export class AncientForest {
     for (let x = minX; x < maxX; x += (6 + r() * 6) / k) {
       const h = 6 + r() * 9;
       const land = landAt(level, x, 1.5) ?? RAVINE, tall = h + (land === RAVINE ? 9 : 0);
-      put(lists.spire, x, land + tall / 2 - 1.5, -12 - r() * 8, 0.14, 1.4 + r() * 1.3, tall);
+      const z = -12 - r() * 8, wide = 1.4 + r() * 1.3;
+      put(lists.spire, x, land + tall / 2 - 1.5, z, 0.14, wide, tall);
+      if (snow && land > RAVINE) put(lists.drift, x, land - 0.1, z, 0, wide * 1.75, 1.5); // blown up against its foot
     }
     // a cave has a roof: stone teeth hang from above the picture, in two rows
     if (cave) for (const [z0, gap, size] of [[-6, 2.6, 0.55], [-12, 3.4, 1.1]] as const) {
@@ -631,7 +634,7 @@ export class AncientForest {
         lists.teeth.push(m.compose(new THREE.Vector3(x, 14.5 - h / 2, z0 - r() * 3), q, new THREE.Vector3(size * (0.6 + r() * 0.8), h, size * (0.6 + r() * 0.8))).clone());
       }
     }
-    for (let x = minX; x < maxX; x += (cave ? 9 + r() * 9 : 5 + r() * 5) / k) {
+    for (let x = minX; x < maxX; x += (snow ? 22 + r() * 20 : cave ? 9 + r() * 9 : 5 + r() * 5) / k) {
       const z = -5.5 - r() * 5, land = landAt(level, x, 1.6);
       if (land !== null) for (let n = 0; n < 4; n++) {
         const h = 1 + r() * 2.8;
@@ -645,7 +648,7 @@ export class AncientForest {
     }
     for (const b of level.blocks) {
       if (b.style !== 'ground') continue;
-      for (let x = b.x - b.w / 2 + 0.8; x < b.x + b.w / 2 - 0.8; x += (1.8 + r() * 3.4) / k) {
+      for (let x = b.x - b.w / 2 + 0.8; x < b.x + b.w / 2 - 0.8; x += (1.8 + r() * 3.4) * (snow ? 4 : 1) / k) {
         const h = 0.2 + r() * 0.45;
         put(lists.small, x, b.y + b.h / 2 + h / 2 - 0.05, r() > 0.45 ? 2.9 + r() * 1.1 : -2.6 - r() * 1.4, 0.8, 0.08 + r() * 0.09, h);
       }
@@ -666,7 +669,26 @@ export class AncientForest {
       mat.flatShading = true;
       mat.roughness = 0.2;
     }
-    add(lists.spire, new THREE.CylinderGeometry(0.16, 1, 1, 7, 3), this.M.rock);
+    if (snow) {
+      // jagged crags; snow lies on their upper part, a little outside the rock
+      const crag = (from: number, to: number, out: number) => {
+        const at = (h: number) => 0.06 + 0.94 * Math.max(0, 1 - h) ** 1.25;
+        const g = new THREE.CylinderGeometry(at(to) * out, at(from) * out, to - from, 9, 4).translate(0, (from + to) / 2 - 0.5, 0);
+        const p = g.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) {
+          const h = p.getY(i) + 0.5, a = Math.atan2(p.getZ(i), p.getX(i));
+          const f = 1 + 0.2 * Math.sin(a * 3 + h * 9) + 0.12 * Math.sin(a * 5 - h * 17);
+          // the lower edge of the snow is ragged
+          const drop = from > 0 && h < from + 0.02 ? 0.09 * Math.sin(a * 4 + 1) + 0.05 * Math.sin(a * 7) : 0;
+          p.setXYZ(i, p.getX(i) * f, p.getY(i) + drop, p.getZ(i) * f);
+        }
+        g.computeVertexNormals();
+        return g;
+      };
+      add(lists.spire, crag(0, 1, 1), this.M.rock);
+      add(lists.spire, crag(0.58, 1.01, 1.14), this.M.grass);
+      add(lists.drift, new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2), this.M.grass);
+    } else add(lists.spire, new THREE.CylinderGeometry(0.16, 1, 1, 7, 3), this.M.rock);
     if (cave) add(lists.teeth, new THREE.CylinderGeometry(0.05, 1, 1, 7, 3), this.M.rockDark);
     add(lists.big, crystal, this.canopyMat);
     add(lists.small, crystal, this.canopyLightMat);
@@ -932,7 +954,7 @@ export class AncientForest {
     for (const m of this.turfMats) m.color.copy(warm);
     if (this.particleMat) this.particleMat.color.copy(a.particle).lerp(b.particle, t);
     this.fernMat.color.copy(a.foliageLight).lerp(b.foliageLight, t);
-    const inner = this.stony ? 0.45 - 0.25 * t : 0.06; // crystals glow, leaves barely do
+    const inner = this.snowy ? 0.12 : this.stony ? 0.45 - 0.25 * t : 0.06; // crystals glow, leaves barely do
     this.canopyMat.emissive.copy(this.canopyMat.color).multiplyScalar(inner);
     this.canopyLightMat.emissive.copy(this.canopyLightMat.color).multiplyScalar(inner);
     if (this.grassMat) this.grassMat.color.copy(a.foliageLight).lerp(b.foliageLight, t).multiplyScalar(1.1);
@@ -984,7 +1006,9 @@ export class AncientForest {
         let x = bx + Math.sin(time * 0.3 + i) * 0.6 + time * 0.25;
         x = ((((x - focus.x + 20) % 40) + 40) % 40) + focus.x - 20;
         arr[i * 3] = x;
-        arr[i * 3 + 1] = this.particleBase[i * 3 + 1] + Math.sin(time * 0.7 + i * 1.3) * 0.4 + focus.y * 0.3;
+        arr[i * 3 + 1] = this.particleBase[i * 3 + 1] + (this.snowy ? 0 : Math.sin(time * 0.7 + i * 1.3) * 0.4 + focus.y * 0.3);
+        // snow falls, each flake at its own pace
+        if (this.snowy) arr[i * 3 + 1] = ((((this.particleBase[i * 3 + 1] - time * (0.5 + (i % 7) * 0.09)) % 11) + 11) % 11) + focus.y - 3;
         arr[i * 3 + 2] = this.particleBase[i * 3 + 2] + Math.cos(time * 0.5 + i) * 0.3;
       }
       p.needsUpdate = true;

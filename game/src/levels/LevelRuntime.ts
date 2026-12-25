@@ -60,6 +60,13 @@ export class LevelRuntime {
     if (kit) bakeWorldUVs(this.mech.root, 2, wearsScan(kit.surfaces));
     this.root.add(this.mech.root);
 
+    // packed snow lies on rock; when it falls the rock stays
+    for (const u of def.unstables ?? []) if (u.crumbles) {
+      const foot = pierUnder({ ...u, style: 'snow' }, def.blocks) ?? RAVINE;
+      const pier = buildPier(u.w, u.h / 2, u.y - foot, M, false);
+      pier.position.set(u.x, u.y, 0);
+      this.root.add(pier);
+    }
     def.blocks.forEach((b, i) => {
       const solid = b.solid !== false;
       const collider = solid ? physics.addStaticBox({ x: b.x, y: b.y, w: b.w, h: b.h, d: b.lanes ? acrossOf(b.lanes).solid : b.d ?? 4, z: b.lanes ? solidZ(b.lanes) : 0, narrow: !!b.lanes }) : null;

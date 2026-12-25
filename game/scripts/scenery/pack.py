@@ -8,7 +8,7 @@ L=np.array([.2126,.7152,.0722])
 # kind: source, share of the scan's own colour kept, contrast
 K={'grass':('forrest_ground_01',.8,1),'soil':('forest_ground_04',.6,1),'moss':('rocky_terrain_02',.5,1),'rock':('mossy_rock',.55,1),
    'cliff':('rock_face_03',.45,1),'masonry':('medieval_blocks_03',.7,1),'paving':('monastery_stone_floor',.6,1),'bark':('bark_brown_02',.8,1),
-   'metal':('rust_coarse_01',.7,1),'wood':('old_planks_02',.7,1)}
+   'metal':('rust_coarse_01',.7,1),'wood':('old_planks_02',.7,1),'snow':('snow_02',.3,.4)}
 def rd(p): return np.asarray(Image.open(p).convert('RGB')).astype(float)/255
 for k,(s,keep,con) in K.items():
     d=lin(rd(f'{RAW}/{s}/diffuse.jpg')); ao=rd(f'{RAW}/{s}/arm.jpg')[...,0:1]
@@ -17,6 +17,7 @@ for k,(s,keep,con) in K.items():
     # even out slow light/dark drift so the repeat does not show
     low=nd.gaussian_filter((d@L),90,mode='wrap')[...,None]; d=d/(low/low.mean())**.7
     rel=d/m; lum=((d@L)/(m@L))[...,None]
+    lum=1+(lum-1)*con; rel=1+(rel-1)*con
     out=np.clip((lum*(1-keep)+rel*keep)*.42,0,1)   # mean = .42 linear; the material colour gives the hue
     im=Image.fromarray((srgb(out)*255).round().astype('uint8')); im.save(f'{OUT}/{k}-color.webp',quality=80,method=6)
     n=Image.open(f'{RAW}/{s}/nor_gl.jpg').convert('RGB').resize((512,512),Image.LANCZOS); n.save(f'{OUT}/{k}-normal.webp',quality=88,method=6)

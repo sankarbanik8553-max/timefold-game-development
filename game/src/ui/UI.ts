@@ -27,7 +27,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): 
  */
 const uiArt = (file: string): string => new URL(`ui/${file}`, document.baseURI).href;
 /** Painted banner per chapter; chapters without art fall back to the plain card. */
-const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg', 3: 'chapter3-canyons.jpg', 4: 'chapter4-city.jpg', 5: 'chapter5-caverns.jpg' };
+const CHAPTER_ART: Record<number, string> = { 1: 'chapter1-forest.jpg', 2: 'chapter2-ruins.jpg', 3: 'chapter3-canyons.jpg', 4: 'chapter4-city.jpg', 5: 'chapter5-caverns.jpg', 6: 'chapter6-peaks.jpg' };
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -616,7 +616,7 @@ export class UI {
             : `New best time! ${(m.previousBest - m.best!).toFixed(1)} s faster than your Past Self.`
           : m.best !== null ? `Your Past Self's time: ${clock(m.best)}` : 'Play from the start to record your Past Self.'}</p>` : '';
     const ending = extra.chapterEnding;
-    const title = extra.preview ? 'Trials Complete' : ending ? 'Chapter Complete' : 'Level Complete';
+    const title = extra.preview ? 'Trials Complete' : ending && chapterForLevel(extra.number ?? 0)?.levels.at(-1) === extra.number ? 'Chapter Complete' : 'Level Complete';
     const sub = extra.number ? `Level ${extra.number} · ${levelName}` : levelName;
     const chapterNo = extra.number ? chapterForLevel(extra.number)?.id : undefined;
     const art = chapterNo && CHAPTER_ART[chapterNo] ? uiArt(CHAPTER_ART[chapterNo]) : '';

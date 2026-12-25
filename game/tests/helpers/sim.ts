@@ -171,6 +171,7 @@ export class Sim {
       let ok = true;
       if (p.kind === 'gap') ok = over(x + 3.4, x + 7.2);
       else if (p.kind === 'stones') ok = over(x + 1.8, x + 4.6) && over(x + 5.6, x + 8.4) && over(x + 9.4, x + 12.2) && over(x + 13.2, x + 15.9);
+      else if (p.kind === 'thin') ok = this.run(1, (q) => q.x >= end - 1, 6); // never stop on it
       else if (p.kind === 'steps') ok = this.run(1, (q) => q.x >= end - 1, 12, true);
       else if (p.kind === 'paths') {
         // stop on every stone that reaches over two paths and step across

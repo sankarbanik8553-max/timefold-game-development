@@ -15,6 +15,7 @@ export const LEVEL_SPOTS: readonly Spot[] = [
   { x: 1090, y: 385 }, { x: 990, y: 345 }, { x: 935, y: 275 },
   { x: 745, y: 320 }, { x: 690, y: 352 }, { x: 630, y: 360 }, { x: 570, y: 366 },
   { x: 515, y: 363 }, { x: 470, y: 345 }, { x: 445, y: 310 }, { x: 400, y: 318 },
+  { x: 345, y: 322 },
 ];
 export const spotOf = (level: number): Spot | undefined => LEVEL_SPOTS[level - 1];
 

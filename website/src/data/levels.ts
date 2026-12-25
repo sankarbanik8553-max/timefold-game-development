@@ -168,6 +168,13 @@ const DEVELOPED: Record<number, LevelDetails> = {
     collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
     rewards: ['The third Time Spear'],
   },
+  20: {
+    name: 'The Ascending Frontier', objective: 'Reach the first camp',
+    description: 'Out of the dark at last, into an enormous sky. The snow here falls when you step on it, and then it mends.',
+    puzzleCategory: 'Snow that breaks and mends', abilities: ['Time Shift (Aaron)', 'Echo Sight (Aaron)'],
+    collectibles: ['1 Ruby', '1 Time Shard', '2 Memory Fragments', '1 Relic', '1 Chronari Data Log', '1 hidden place'],
+    rewards: ['The road to the peaks'],
+  },
 };
 
 function buildLevels(): Level[] {

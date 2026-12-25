@@ -11,7 +11,9 @@ export type BlockStyle = 'ground' | 'stone' | 'ruinStone' | 'bridge' | 'gate' | 
   /** Fracture crystal: a jagged wall of frozen time. */
   | 'crystal'
   /** A plain slab, the very picture of a mirage's (see EchoDef). */
-  | 'pane';
+  | 'pane'
+  /** Temporal Peaks: packed snow. */
+  | 'snow';
 
 export interface BlockDef {
   id?: string;
@@ -67,13 +69,15 @@ export interface DecorDef {
     /** Memory Labyrinth: a doorway over one path (`lane`), with a lantern that burns or not (`dark`). */
     | 'gateway'
     /** Shattered Observatory: the hub and spokes of a wheel (`scale` = how far out its seats are). */
-    | 'wheel';
+    | 'wheel'
+    /** Temporal Peaks: a small heap of stones with a red flag, on one path (`lane`); a tent. */
+    | 'flag' | 'tent';
   x: number; y: number; z: number;
   scale?: number;
   presence?: Presence;
   /** songWindow: one light for each beat, high (0), middle (1) or low (2). */
   notes?: Lane[];
-  /** gateway: the path it stands over; its lantern is out. */
+  /** gateway, flag: the path it stands on. gateway: its lantern is out. */
   lane?: Lane;
   dark?: boolean;
 }
@@ -197,6 +201,11 @@ export interface UnstableDef extends BoxDef {
   solidFor?: number;
   /** Cycle offset in seconds. */
   offset?: number;
+  /**
+   * Packed snow (from Level 20): no cycle. It cracks underfoot, falls `hold` seconds after the
+   * first step (default 0.75) and is whole again `mend` seconds later (default 2.2).
+   */
+  crumbles?: { hold?: number; mend?: number };
 }
 
 /** Moving platform: eases between its rest position and (x+dx, y+dy). Kael's field slows it. */
@@ -228,6 +237,8 @@ export interface EchoDef {
   kind: 'symbol' | 'path' | 'ghost' | 'veil' | 'mirage';
   /** path, veil, mirage, symbol: on these paths only (neighbours). */
   lanes?: Lane[];
+  /** mirage: drifted snow instead of stone. */
+  snow?: boolean;
   /** path, veil: the age it belongs to (default both). */
   presence?: 'present' | 'past';
   x: number;

@@ -15,6 +15,7 @@ const present = { kind: 'bridge', in: 'present' } as const;
 
 const paths = { kind: 'paths' } as const;
 const walls = { kind: 'walls' } as const;
+const thin = { kind: 'thin' } as const;
 
 export const ROADS = {
   l1: {
@@ -273,6 +274,24 @@ export const ROADS = {
         kind: 'fight', id: 'l19-honour-guard', name: 'The Guard of Honour', objective: 'Reach the deepest hall', enemies: ['memoryPhantom', 'crystalStalker', 'riftHound', 'shadowling', 'shadowling', 'memoryPhantom'], together: 2, bell: true,
       },
       stones, steps, gap, walk(24),
+    ],
+  },
+  l20: {
+    level: 20, levelId: 'ch6-ascending-frontier', at: 77, top: 5.6, look: 'peaks',
+    pieces: [
+      walk(6), thin, stones,
+      {
+        kind: 'fight', id: 'l20-first-snow', name: 'The First Snow', objective: 'Hold the slope', enemies: ['shadowling', 'riftHound', 'echoWisp', 'shadowling', 'riftHound', 'memoryPhantom'], together: 2, bell: true,
+      },
+      walls, thin, mover, steps,
+      {
+        kind: 'fight', id: 'l20-sled-road', name: 'The Sled Road', objective: 'Follow the sled tracks', enemies: ['memoryPhantom', 'shadowling', 'riftHound', 'crystalStalker', 'shadowling', 'riftHound'], together: 2, bell: true,
+      },
+      past, paths, gap, thin, mover,
+      {
+        kind: 'fight', id: 'l20-camp-gate', name: 'The Gate of the Camp', objective: 'Reach the first camp', enemies: ['shadowling', 'memoryPhantom', 'riftHound', 'chronariDrone', 'shadowling', 'memoryPhantom'], together: 2, post: true,
+      },
+      stones, thin, gap, walk(24),
     ],
   },
 } satisfies Record<string, RoadDef>;

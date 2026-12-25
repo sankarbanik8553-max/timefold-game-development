@@ -31,7 +31,7 @@ export interface EnvTheme {
   /** Loading-screen line while this world is built. */
   loadingText: string;
   /** What stands behind the play lane. */
-  scenery: 'trees' | 'colonnade' | 'crystals' | 'city' | 'caves';
+  scenery: 'trees' | 'colonnade' | 'crystals' | 'city' | 'caves' | 'peaks';
   /** Grass/reed density multiplier on walkable tops (1 = forest turf). */
   grass: number;
   /** God-ray tint. */
@@ -50,7 +50,7 @@ export interface EnvTheme {
   retheme?: (M: Materials) => void;
 }
 
-export type EnvironmentId = 'ancientForest' | 'sunkenRuins' | 'crystalCanyons' | 'abandonedCity' | 'echoCaverns';
+export type EnvironmentId = 'ancientForest' | 'sunkenRuins' | 'crystalCanyons' | 'abandonedCity' | 'echoCaverns' | 'temporalPeaks';
 
 const c = (hex: number) => new THREE.Color(hex);
 
@@ -341,10 +341,65 @@ const ECHO_CAVERNS: EnvTheme = {
   },
 };
 
+/**
+ * Chapter 6 — Temporal Peaks: snow, bare grey rock and an enormous sky with a crack in it. In the
+ * Past it is late golden light on the same mountains, and their towers stand.
+ */
+const TEMPORAL_PEAKS: EnvTheme = {
+  id: 'temporalPeaks',
+  looks: {
+    present: {
+      skyTop: c(0x5f93bd), skyHorizon: c(0xbcd8e6), fog: c(0xa3c1d3), sun: c(0xfff2e0), sunIntensity: 1.9,
+      hemiSky: c(0xc4dcf0), hemiGround: c(0x5a6b7c), hemiIntensity: 0.95, particle: c(0xf2f8ff),
+      foliage: c(0x6fb4d6), foliageLight: c(0xa5d8ea), shaftOpacity: 0.07,
+    },
+    past: {
+      skyTop: c(0x9a9a8c), skyHorizon: c(0xf0d9a8), fog: c(0xcdbb9a), sun: c(0xffd59a), sunIntensity: 2.2,
+      hemiSky: c(0xf6e4c6), hemiGround: c(0x6d6150), hemiIntensity: 0.95, particle: c(0xffeccb),
+      foliage: c(0x9fb0a8), foliageLight: c(0xd2cdb4), shaftOpacity: 0.12,
+    },
+  },
+  backdrop: { present: 'peaks-present.jpg', past: 'peaks-past.jpg' },
+  loadingText: 'Climbing to the Temporal Peaks…',
+  scenery: 'peaks',
+  grass: 0,
+  scenes: {
+    surfaces: ['snow', 'cliff', 'masonry', 'bark', 'metal', 'wood'],
+    models: ['rock0', 'rock1', 'rock2', 'rock3', 'stone0', 'stone1', 'stone2'],
+    cards: [],
+  },
+  scan: {
+    grass: ['snow', 0xc9d3dd], grassDark: ['snow', 0xa9b7c6], dirt: ['cliff', 0x7b828b], dirtDark: ['cliff', 0x565d67],
+    moss: ['snow', 0xbccad8], rock: ['cliff', 0x7d858f], rockDark: ['cliff', 0x4f5762],
+    ruin: ['masonry', 0x9aa3ab], ruinPast: ['masonry', 0xcbbda2], gold: ['metal', 0xb08a52],
+    wood: ['wood', 0x786553], woodDark: ['bark', 0x4a3f37], bark: ['bark', 0x5c5046],
+  },
+  rocks: 0xb4bcc6,
+  shaftColor: 0xe6f2ff,
+  floorColor: 0x5d7688,
+  retheme: (M) => {
+    bareRock(M.rock);
+    M.rockDark.map = M.rock.map;
+    M.fracture.color.setHex(0x8fd8f0);
+    M.fracture.emissive.setHex(0x2f86b8);
+    M.fracture.emissiveIntensity = 0.5;
+    for (const m of [M.dirt, M.dirtDark]) copyMaps(m, M.rock);
+    M.grass.color.setHex(0xc9d3dd);
+    M.grassDark.color.setHex(0xa9b7c6);
+    M.grass.roughness = 0.9;
+    M.moss.color.setHex(0xbccad8);
+    M.dirt.color.setHex(0x7b828b);
+    M.dirtDark.color.setHex(0x565d67);
+    M.rock.color.setHex(0x7d858f);
+    M.rockDark.color.setHex(0x4f5762);
+  },
+};
+
 export const THEMES: Record<EnvironmentId, EnvTheme> = {
   ancientForest: ANCIENT_FOREST,
   sunkenRuins: SUNKEN_RUINS,
   crystalCanyons: CRYSTAL_CANYONS,
   abandonedCity: ABANDONED_CITY,
   echoCaverns: ECHO_CAVERNS,
+  temporalPeaks: TEMPORAL_PEAKS,
 };
