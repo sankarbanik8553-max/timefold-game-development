@@ -69,8 +69,8 @@ describe('character roster (spec §8)', () => {
     expect(recruitmentProblem(3, 'aerin', false)).toBeNull();
     expect(recruitmentProblem(6, 'kael', false)).toBeNull();
     expect(recruitmentProblem(10, 'nyra', false)).toBeNull();
-    expect(recruitmentProblem(2, 'aerin', false)).toMatch(/Level 3/);
-    expect(recruitmentProblem(10, 'kael', false)).toMatch(/Level 6/);
+    expect(recruitmentProblem(2, 'aerin', false)).toMatch(/stage 3/);
+    expect(recruitmentProblem(10, 'kael', false)).toMatch(/stage 6/);
     expect(recruitmentProblem(1, 'aaron', false)).toMatch(/never recruited/);
     expect(recruitmentProblem(undefined, 'nyra', true)).toBeNull();
     expect(recruitmentProblem(undefined, 'nyra', false)).toMatch(/preview/);

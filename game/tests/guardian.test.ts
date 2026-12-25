@@ -1,3 +1,4 @@
+import { levelById } from './helpers/play';
 import { describe, expect, it } from 'vitest';
 import { Guardian, validateGuardian, type GuardianEvent } from '../src/bosses/Guardian';
 import { GUARDIANS, MERCY_AFTER, STILLWATER_GUARDIAN as DEF, WARD_PATIENCE, guardianForLevel } from '../src/bosses/GuardianConfig';
@@ -6,7 +7,7 @@ import { CombatManager, type CombatEvent } from '../src/combat/CombatManager';
 import { playerBox } from '../src/combat/DamageSystem';
 import { TEMPORAL_FIELD } from '../src/config/abilities';
 import { FIXED_DT } from '../src/config/physics';
-import { CAMPAIGN_LEVELS, campaignLevel } from '../src/levels/campaign';
+import { CAMPAIGN_LEVELS } from '../src/levels/campaign';
 import { encountersForLevel } from '../src/levels/data/encounters';
 import { STILLWATER_VAULT as L } from '../src/levels/data/stillwaterVault';
 import type { Era } from '../src/time/TimeState';
@@ -45,11 +46,11 @@ function toPhase(i: number): Guardian {
 
 describe('Guardian data', () => {
   it('every guardian fits its level', () => {
-    for (const d of GUARDIANS) expect(validateGuardian(d, campaignLevel(d.level))).toEqual([]);
+    for (const d of GUARDIANS) expect(validateGuardian(d, levelById(d.levelId))).toEqual([]);
     expect(guardianForLevel(L.id)).toBe(DEF);
   });
   it('Level 6 has a nameless one, Level 11 the Warden, Level 13 an echo of the Echo Guardian, Level 19 the real one', () => {
-    expect(CAMPAIGN_LEVELS.filter((l) => guardianForLevel(l.id)).map((l) => l.number)).toEqual([6, 11, 13, 19]);
+    expect(CAMPAIGN_LEVELS.filter((l) => guardianForLevel(l.id)).map((l) => l.stage)).toEqual([6, 11, 13, 19]);
     expect(BOSSES.filter((b) => b.implemented).map((b) => b.name)).toEqual(['ch4-wardens-works', 'ch5-guardian-of-the-caverns'].map((id) => guardianForLevel(id)!.name));
     expect(BOSSES.map((b) => b.name)).not.toContain(DEF.name);
   });

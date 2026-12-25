@@ -1,12 +1,13 @@
+import { LEVEL_ORDER, stageNumber } from '../src/config/levels';
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS, TOTAL_LEVELS, chapterForLevel } from '../src/config/levels';
 import { CHARACTERS, CHARACTER_ORDER, DEFAULT_CHARACTER, SWITCH_RULES } from '../src/config/characters';
 
 /** Guards the master specification's fixed rules (spec §7, §8, §11, §26). */
 describe('master specification invariants', () => {
-  it('has exactly 8 chapters over the 50 levels of the world map', () => {
+  it('has exactly 8 chapters over the levels of the world map', () => {
     expect(CHAPTERS).toHaveLength(8);
-    expect(CHAPTERS.map((c) => c.levels.length)).toEqual([4, 2, 2, 3, 8, 8, 11, 12]);
+    expect(CHAPTERS.map((c) => c.levels.length)).toEqual(LEVEL_ORDER.map((c) => c.size));
     const all = CHAPTERS.flatMap((c) => c.levels);
     expect(all).toEqual(Array.from({ length: TOTAL_LEVELS }, (_, i) => i + 1));
   });
@@ -26,9 +27,9 @@ describe('master specification invariants', () => {
   });
 
   it('recruits Aerin L3 (Forest), Kael L6 (Ruins), Nyra L10 (City)', () => {
-    expect([CHARACTERS.aerin.unlockLevel, chapterForLevel(3)?.name]).toEqual([3, 'Ancient Forest']);
-    expect([CHARACTERS.kael.unlockLevel, chapterForLevel(6)?.name]).toEqual([6, 'Sunken Ruins']);
-    expect([CHARACTERS.nyra.unlockLevel, chapterForLevel(10)?.name]).toEqual([10, 'Abandoned City']);
+    expect([CHARACTERS.aerin.unlockLevel, chapterForLevel(stageNumber(3))?.name]).toEqual([3, 'Ancient Forest']);
+    expect([CHARACTERS.kael.unlockLevel, chapterForLevel(stageNumber(6))?.name]).toEqual([6, 'Sunken Ruins']);
+    expect([CHARACTERS.nyra.unlockLevel, chapterForLevel(stageNumber(10))?.name]).toEqual([10, 'Abandoned City']);
   });
 
   it('switching rules: max 3 per level, checkpoints only', () => {

@@ -2,6 +2,7 @@ import type { Lane } from '../../config/road';
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { BlockDef, LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /** Islands over the deep: some always there, some in one age only. */
 const isle = (x: number, presence?: 'past' | 'present'): BlockDef => ({ x, y: -0.3, w: 2.8, h: 0.6, style: presence ? 'bridge' : 'ruinStone', presence });
@@ -26,7 +27,8 @@ export const GATES = [50, 54.5, 59];
  */
 export const HEART_OF_ECHOES: LevelDef = layRoad({
   id: 'ch5-heart-of-echoes',
-  number: 18,
+  number: num('ch5-heart-of-echoes'),
+  stage: 18,
   chapter: 5,
   name: 'The Heart of Echoes',
   subtitle: 'Listen to the beat of time',

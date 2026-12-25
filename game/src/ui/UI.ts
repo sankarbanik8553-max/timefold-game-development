@@ -1,3 +1,5 @@
+import { BLADE_LIGHTS, type LevelReward } from '../progression/levelRewards';
+import { FUTURE_HEROES, futureHeroText } from '../config/futureHeroes';
 import { JourneyMap, type JourneyInfo } from './JourneyMap';
 import { MISSIONS, type MissionOutcome } from '../progression/missions';
 import { goToLobby, openedFromLobby } from '../platform/native';
@@ -11,7 +13,7 @@ import type { Settings } from '../save/SaveData';
 import { paintedIcon, setPaintedIcon, ABILITY_ICON, type PaintedIcon } from './icons';
 import { portraitHTML } from './portraits';
 import type { ChapterProgress, LevelProgress } from '../progression/Progression';
-import { chapterForLevel } from '../config/levels';
+import { chapterForLevel, LEVEL_ORDER, stageNumber } from '../config/levels';
 import type { LoreEntry } from '../levels/LevelData';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] => {
@@ -51,6 +53,8 @@ export interface CharacterSelectInfo {
   atCheckpoint: boolean;
   switchesLeft: number;
   maxSwitches: number;
+  /** Future heroes already recruited in the lobby. */
+  recruited: readonly string[];
   /** Weapons, learned skills and upgrades (levels with fights only). */
   combat?: { reached: number; upgrades: UpgradeId[] };
 }
@@ -195,7 +199,7 @@ export class UI {
           ${openedFromLobby() ? '<button data-m="lobby" class="btn">Back to Lobby</button>' : ''}
         </nav>
         <nav class="menu-alt"></nav>
-        <div class="menu-foot">Levels 1–8 playable · Chapters 4–8 in development</div>
+        <div class="menu-foot">${LEVEL_ORDER.reduce((n, c) => n + c.built.length, 0)} levels playable · more in development</div>
       </div>`;
     this.root.appendChild(this.menu);
     this.menu.querySelector('[data-m="new"]')!.addEventListener('click', () => { this.menuH.onUiSound(); this.menuH.onNewGame(); });
@@ -511,12 +515,13 @@ export class UI {
           </div>
           <button class="btn char-close" data-x="close" aria-label="Close">${this.touch ? '' : '<kbd>Esc</kbd> '}Close</button>
         </header>
+        <div class="char-body">
         <div class="char-grid">
           ${CHARACTER_ORDER.map((id, n) => {
             const c = CHARACTERS[id];
             const locked = !info.unlocked.includes(id);
             const active = id === info.active;
-            const state = locked ? `Joins in Level ${c.unlockLevel}` : active ? 'Playing now' : info.atCheckpoint ? 'Switch' : 'Ready';
+            const state = locked ? `Joins in Level ${stageNumber(c.unlockLevel)}` : active ? 'Playing now' : info.atCheckpoint ? 'Switch' : 'Ready';
             return `<button class="char-card ${locked ? 'locked' : ''} ${active ? 'active' : ''} ${info.atCheckpoint ? 'open' : ''}" data-id="${id}" style="--c:${hex(c.color)};--n:${n}" ${locked ? 'aria-disabled="true"' : ''}>
               <span class="char-art">${portraitHTML(id)}<img class="char-hero" src="ui/heroes/${id}.webp" alt="" draggable="false" decoding="async" onerror="this.remove()"></span>
               ${this.touch ? '' : `<span class="char-key">${n + 1}</span>`}
@@ -530,6 +535,18 @@ export class UI {
               </span>
             </button>`;
           }).join('')}
+        </div>
+        <section class="char-more" aria-label="More heroes, coming soon">
+          <h3>More heroes <small>coming soon</small></h3>
+          ${FUTURE_HEROES.map((h) => {
+            const mine = info.recruited.includes(h.id);
+            return `<button class="char-row" data-hero="${h.id}" style="--c:${h.color}">
+              <img src="ui/heroes/${h.id}-face.webp" alt="" draggable="false" decoding="async" onerror="this.remove()">
+              <span class="char-row-name"><b>${h.name}</b><span>${h.title}</span></span>
+              <span class="char-price">${mine ? 'Yours' : h.rubies === null ? 'Story' : `${h.rubies}${paintedIcon('ruby')}`}</span>
+            </button>`;
+          }).join('')}
+        </section>
         </div>
         <footer class="char-foot">
           <p class="char-msg" role="status">${msg}</p>
@@ -555,6 +572,14 @@ export class UI {
     };
     this.charSelect.querySelectorAll<HTMLButtonElement>('.char-card').forEach((b) => {
       b.addEventListener('click', () => pick(b.dataset.id as CharacterId));
+    });
+    this.charSelect.querySelectorAll<HTMLButtonElement>('.char-row').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.menuH.onUiSound();
+        const h = FUTURE_HEROES.find((x) => x.id === b.dataset.hero)!;
+        this.charSelect.querySelector('.char-msg')!.textContent = futureHeroText(h, info.recruited.includes(h.id));
+        this.charSelect.querySelectorAll('.char-row').forEach((x) => x.classList.toggle('on', x === b));
+      });
     });
     this.charSelect.querySelector('[data-x="close"]')!.addEventListener('click', close);
     this.charKeys = (e: KeyboardEvent) => {
@@ -595,7 +620,7 @@ export class UI {
       switches?: number; preview?: boolean;
       number?: number; chapter?: string; outro?: string; chapterEnding?: LoreEntry;
       nextLabel?: string; onNext?: () => void;
-      missions?: MissionOutcome; onAgain?: () => void;
+      missions?: MissionOutcome; reward?: LevelReward; onAgain?: () => void;
     },
     onContinue: () => void,
   ): void {
@@ -625,6 +650,17 @@ export class UI {
             ? 'Your Past Self now remembers this run. Play again to race it.'
             : `New best time! ${(m.previousBest - m.best!).toFixed(1)} s faster than your Past Self.`
           : m.best !== null ? `Your Past Self's time: ${clock(m.best)}` : 'Play from the start to record your Past Self.'}</p>` : '';
+    const r = extra.reward;
+    const goal = r?.next ?? null;
+    const from = goal ? BLADE_LIGHTS[BLADE_LIGHTS.indexOf(goal) - 1]?.shards ?? 0 : 0;
+    const rewardHtml = r ? `
+        <div class="reward" role="status">
+          <span class="reward-sum">${paintedIcon('shard')}<b>+${r.total}</b> Time Shards</span>
+          <span class="reward-lines">${r.lines.map((l) => `<span>${l.text} <b>+${l.shards}</b></span>`).join('')}</span>
+          <span class="reward-goal" style="--c:${(r.won ?? goal)?.color ?? '#ffd27a'}">${r.won
+            ? `<b class="reward-won">New: ${r.won.name} for every weapon!</b>`
+            : goal ? `<i style="--k:${(r.after - from) / (goal.shards - from)}"></i><span>${goal.name} ${r.after}/${goal.shards}</span>` : `<span>All weapon lights earned · ${r.after}</span>`}</span>
+        </div>` : '';
     const ending = extra.chapterEnding;
     const title = extra.preview ? 'Trials Complete' : ending && chapterForLevel(extra.number ?? 0)?.levels.at(-1) === extra.number ? 'Chapter Complete' : 'Level Complete';
     const sub = extra.number ? `Level ${extra.number} · ${levelName}` : levelName;
@@ -649,9 +685,10 @@ export class UI {
         </div><div class="complete-words">
         ${ending ? `<div class="chapter-ending"><div class="lore-kind">${esc(ending.title)}</div><p>${esc(ending.text)}</p></div>` : ''}
         <p class="muted">${extra.preview
-          ? 'Trials complete. Aerin, Kael and Nyra return to their own times — in the story they join in Levels 3, 6 and 10.'
+          ? `Trials complete. Aerin, Kael and Nyra return to their own times. In the story they join in Levels ${stageNumber(3)}, ${stageNumber(6)} and ${stageNumber(10)}.`
           : esc(extra.outro ?? (extra.onNext ? 'The way ahead is open.' : 'The next chapter is still being built — your progress is saved.'))}</p>
         </div></div>
+        ${rewardHtml}
         <div class="complete-actions">
           ${extra.onNext ? `<button class="btn btn-primary" data-x="next">${esc(extra.nextLabel ?? 'Next Level')}</button>` : ''}
           ${extra.onAgain ? '<button class="btn" data-x="again" aria-label="Race your Past Self">Race<span class="long"> your Past Self</span></button>' : ''}

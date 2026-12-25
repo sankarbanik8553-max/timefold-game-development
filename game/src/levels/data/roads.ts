@@ -42,6 +42,16 @@ export const ROADS = {
       mover, steps, gap, past, walk(9),
     ],
   },
+  rootway: {
+    level: 4, levelId: 'ch1-rootway', at: 90, top: 0, look: 'forest',
+    pieces: [
+      walk(6), walls,
+      { kind: 'fight', id: 'rw-oil-trail', name: 'The Oil Trail', objective: 'They follow the light, too', enemies: ['shadowling', 'shadowling', 'thornCrawler'], together: 2 },
+      gap, paths, past,
+      { kind: 'fight', id: 'rw-last-roots', name: 'The Last Roots', objective: 'Open the way to the lake', enemies: ['thornCrawler', 'shadowling', 'thornCrawler', 'shadowling'], together: 3 },
+      walk(9),
+    ],
+  },
   l5: {
     level: 5, levelId: 'ch2-drowned-causeway', at: 97.4, top: 0, look: 'ruins',
     pieces: [
@@ -60,6 +70,16 @@ export const ROADS = {
       steps, present,
       { kind: 'fight', id: 'l6-spear-road', name: 'The Road to the Spear', objective: 'Reach the Time Spear', enemies: ['echoWisp', 'shadowling', 'shadowling'], together: 3 },
       mover, gap, walk(17),
+    ],
+  },
+  library: {
+    level: 6, levelId: 'ch2-sunken-library', at: 95, top: 0, look: 'ruins',
+    pieces: [
+      walk(6), paths,
+      { kind: 'fight', id: 'lib-overdue', name: 'Overdue', objective: 'Clear the aisle', enemies: ['shadowling', 'echoWisp', 'thornCrawler', 'shadowling'], together: 3 },
+      gap, walls, present,
+      { kind: 'fight', id: 'lib-last-readers', name: 'The Last Readers', objective: 'Reach the last desk', enemies: ['echoWisp', 'shadowling', 'thornCrawler', 'echoWisp', 'shadowling'], together: 3 },
+      past, walk(14),
     ],
   },
   l7: {

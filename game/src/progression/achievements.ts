@@ -18,6 +18,11 @@ const chapterLevels = (id: number, built: readonly LevelDef[]) => {
   return built.filter((d) => nums.includes(d.number));
 };
 
+const finishedAll = (id: number, built: readonly LevelDef[], ok: (d: LevelDef) => boolean) => {
+  const lv = chapterLevels(id, built);
+  return lv.length === CHAPTERS[id - 1].levels.length && lv.every(ok);
+};
+
 export const BADGES: Badge[] = [
   {
     id: 'time-core', name: 'Time Core Bearer', kind: 'story', text: 'Found the Time Core in the Waking Grove.',
@@ -33,13 +38,13 @@ export const BADGES: Badge[] = [
   },
   {
     id: 'chapter-1', name: 'The Forest Remembers', kind: 'puzzle', text: 'Restored the Heartwood and completed Chapter 1.',
-    earned: (s) => [1, 2, 3, 4].every((n) => s.completedLevels.includes(n)),
+    earned: (s, b) => finishedAll(1, b, (d) => s.completedLevels.includes(d.number)),
   },
   {
     id: 'ch1-secrets', name: 'Pathfinder', kind: 'exploration', text: 'Discovered every hidden room in the Ancient Forest.',
     earned: (s, b) => {
       const lv = chapterLevels(1, b);
-      return lv.length === 4 && lv.every((d) => {
+      return lv.length === CHAPTERS[0].levels.length && lv.every((d) => {
         const p = levelProgress(d, s).secrets;
         return p[0] === p[1];
       });
@@ -49,7 +54,7 @@ export const BADGES: Badge[] = [
     id: 'ch1-collector', name: 'Chronari Archivist', kind: 'collectible', text: 'Found every relic, memory, log and Time Shard in the Ancient Forest.',
     earned: (s, b) => {
       const lv = chapterLevels(1, b);
-      return lv.length === 4 && lv.every((d) => Object.values(levelProgress(d, s).found).every(([f, t]) => f === t));
+      return lv.length === CHAPTERS[0].levels.length && lv.every((d) => Object.values(levelProgress(d, s).found).every(([f, t]) => f === t));
     },
   },
 ];

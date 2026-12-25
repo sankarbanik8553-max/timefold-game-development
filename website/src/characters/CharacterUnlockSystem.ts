@@ -21,8 +21,8 @@ export interface PlayerCharacterState {
 export const NEW_PLAYER: PlayerCharacterState = { levelsCompleted: 0, rubies: 0, purchased: [] };
 
 /**
- * The Ruby wallet opens with the Ruby story event in Level 12 (Echo Caverns): the first Ruby, on the
- * road. A save that has completed Level 12 has passed it.
+ * The Ruby wallet opens with the Ruby story event in the Answering Dark (Echo Caverns): the first Ruby, on the
+ * road. A save that has completed that level has passed it.
  */
 export const walletActive = (s: PlayerCharacterState) => s.wallet === true || s.levelsCompleted >= RUBY_INTRO_LEVEL;
 

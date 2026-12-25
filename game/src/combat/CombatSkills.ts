@@ -78,7 +78,7 @@ export const skillFor = (c: CharacterId, slot: SkillSlot): CombatSkill =>
 export const skillsOf = (c: CharacterId): CombatSkill[] => SKILL_SLOTS.map((slot) => skillFor(c, slot));
 
 /** How far the story has come: the level being played, or the one after the last finished. */
-export const storyReached = (level: number | undefined, completed: readonly number[]): number => Math.max(level ?? 0, ...completed.map((n) => n + 1));
+export const storyReached = (stage: number | undefined, completed: readonly number[]): number => Math.max(stage ?? 0, ...completed.map((s) => s + 1));
 
 /** Save flag: the player has been shown this skill once. */
 export const lessonFlag = (id: SkillId): string => `skill:${id}`;

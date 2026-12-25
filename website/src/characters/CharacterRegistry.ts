@@ -1,3 +1,4 @@
+import { stageNumber } from '../data/levelOrder';
 import type { CharacterRecord } from './CharacterData';
 
 const icon = (n: string) => `ui/skills/${n}.png`;
@@ -20,7 +21,7 @@ export const CHARACTERS: readonly CharacterRecord[] = [
       'Aaron grew up among the floating ruins of Aetheria, long after the Great Fracture shattered the flow of time. Curious and stubborn, he wanders where others will not.',
       'The Time Core on his wrist was built "to step between what was and what is". Later it wakes a second gift: Echo Sight, the power to see what happened in a place long ago.',
     ],
-    recruitmentStory: 'The starting character. Aaron finds the Time Core in Level 1, The Waking Grove, and awakens Echo Sight at the Forest Gate (Level 2).',
+    recruitmentStory: `The starting character. Aaron finds the Time Core in Level ${stageNumber(1)}, The Waking Grove, and awakens Echo Sight at the Forest Gate (Level ${stageNumber(2)}).`,
     abilities: [
       { id: 'time-shift', name: 'Time Shift', description: 'Step between Present and Past to cross what is broken.', icon: icon('time-shift') },
       { id: 'echo-sight', name: 'Echo Sight', description: 'For a few seconds, see the past: hidden paths, symbols, memories.', icon: icon('echo-sight') },
@@ -31,14 +32,14 @@ export const CHARACTERS: readonly CharacterRecord[] = [
     devStatus: 'inGame',
   },
   {
-    id: 'aerin', name: 'Aerin', title: 'The Nature Keeper', tier: 'story', recruitment: { kind: 'story', level: 3 }, accent: '#7dff8a',
+    id: 'aerin', name: 'Aerin', title: 'The Nature Keeper', tier: 'story', recruitment: { kind: 'story', level: stageNumber(3) }, accent: '#7dff8a',
     element: 'Nature', role: 'Support — living bridges and paths',
     overview: 'Guardian of a grove that refused to die. Aerin speaks to roots and seeds, and can make the forest grow a path where there was none.',
     biography: [
       'When the Fracture tore through the Ancient Forest, thorns grew from the wound. Aerin kept her grove alive alone, season after season, waiting for someone who could help.',
       'Warm and patient, she remembers the forest as it was — and she is the first to suspect that someone wanted time to stand still.',
     ],
-    recruitmentStory: 'Joins Aaron in Level 3, The Thornwood (Ancient Forest).',
+    recruitmentStory: `Joins Aaron in Level ${stageNumber(3)}, The Thornwood (Ancient Forest).`,
     abilities: [
       { id: 'nature-manipulation', name: 'Nature Manipulation', description: 'Wake sleeping seeds to grow bridges and steps, and open overgrown paths.', icon: icon('nature') },
     ],
@@ -48,14 +49,14 @@ export const CHARACTERS: readonly CharacterRecord[] = [
     devStatus: 'inGame',
   },
   {
-    id: 'kael', name: 'Kael', title: 'The Time Walker', tier: 'story', recruitment: { kind: 'story', level: 6 }, accent: '#b07bff',
+    id: 'kael', name: 'Kael', title: 'The Time Walker', tier: 'story', recruitment: { kind: 'story', level: stageNumber(6) }, accent: '#b07bff',
     element: 'Time', role: 'Time specialist — slowing and stabilising',
     overview: 'A man who has stood outside time since the Chrono Engine broke. Reserved and hard to read, Kael can hold a moment still long enough to cross it.',
     biography: [
       'Kael was sealed in the Stillwater Vault beneath the Sunken Ruins when the Engine failed. For him, the Fracture happened a moment ago.',
       'He knows more about the Chronari than he says. Freed by Aaron, he walks with the party — and keeps watching the horizon.',
     ],
-    recruitmentStory: 'Freed and recruited in Level 6, The Stillwater Vault (Sunken Ruins).',
+    recruitmentStory: `Freed and recruited in Level ${stageNumber(6)}, The Stillwater Vault (Sunken Ruins).`,
     abilities: [
       { id: 'temporal-control', name: 'Temporal Control', description: 'Slow time in a field: unstable stones hold and moving lifts crawl.', icon: icon('temporal-control') },
     ],
@@ -65,14 +66,14 @@ export const CHARACTERS: readonly CharacterRecord[] = [
     devStatus: 'inGame',
   },
   {
-    id: 'nyra', name: 'Nyra', title: 'The Engineer', tier: 'story', recruitment: { kind: 'story', level: 10 }, accent: '#ffa53a',
+    id: 'nyra', name: 'Nyra', title: 'The Engineer', tier: 'story', recruitment: { kind: 'story', level: stageNumber(10) }, accent: '#ffa53a',
     element: 'Technology and Energy', role: 'Tech specialist — machines and power',
     overview: 'A brilliant engineer who has spent years taking Chronari machines apart to learn how they think. Give her a broken generator and a minute.',
     biography: [
       'Nyra lives among the towers of the Abandoned City, where Chronari workshops still hum with half-dead power.',
       'Confident and quick, she believes every machine can be understood — even the Chrono Engine.',
     ],
-    recruitmentStory: 'Joins in Level 10 (Abandoned City), where she has been repairing machines that no one needs any more.',
+    recruitmentStory: `Joins in Level ${stageNumber(10)} (Abandoned City), where she has been repairing machines that no one needs any more.`,
     abilities: [
       { id: 'tech-energy', name: 'Technology and Energy Manipulation', description: 'Spark dead Chronari generators so their gates open, or redirect energy.', icon: icon('tech-energy') },
     ],
@@ -89,7 +90,7 @@ export const CHARACTERS: readonly CharacterRecord[] = [
       'Solaris once tended the great lenses that carried sunlight through the Chronari cities. When the Fracture came, the light he guarded split into a thousand broken beams — and he has been gathering them ever since.',
       'Composed and quietly certain, he believes nothing that is truly lit can stay lost.',
     ],
-    recruitmentStory: 'Recruited with 5 Rubies, once the Ruby wallet opens at Level 12 (Echo Caverns).',
+    recruitmentStory: `Recruited with 5 Rubies, once the Ruby wallet opens at Level ${stageNumber(12)} (Echo Caverns).`,
     abilities: [
       { id: 'radiant-burst', name: 'Radiant Burst', description: 'A wave of light that breaks anomalies and obstacles.', icon: icon('radiant-burst') },
       { id: 'light-dominion', name: 'Light Dominion', description: 'Makes platforms and barriers of light, and controls light machines.', icon: icon('light-dominion') },
@@ -107,7 +108,7 @@ export const CHARACTERS: readonly CharacterRecord[] = [
       'In the Fracture, some shadows came loose from the things that cast them. Vexa learned to walk through them — and to weave them back together.',
       'Quiet and controlled, she trusts few people, but she never leaves one behind.',
     ],
-    recruitmentStory: 'Recruited with 3 Rubies, once the Ruby wallet opens at Level 12.',
+    recruitmentStory: `Recruited with 3 Rubies, once the Ruby wallet opens at Level ${stageNumber(12)}.`,
     abilities: [
       { id: 'shadow-step', name: 'Shadow Step', description: 'Move a short way from one shadow point to another.', icon: icon('shadow-step') },
       { id: 'umbral-bind', name: 'Umbral Bind', description: 'A field of shadow that slows enemies or moving machines.', icon: icon('umbral-bind') },
@@ -125,7 +126,7 @@ export const CHARACTERS: readonly CharacterRecord[] = [
       'The Chronari used storm towers to power their machines. Orion grew up climbing the ruined ones, learning to listen for the moment before the strike.',
       'Bold and energetic, he is always first to jump — and usually lands.',
     ],
-    recruitmentStory: 'Recruited with 3 Rubies, once the Ruby wallet opens at Level 12.',
+    recruitmentStory: `Recruited with 3 Rubies, once the Ruby wallet opens at Level ${stageNumber(12)}.`,
     abilities: [
       { id: 'tempest-strike', name: 'Tempest Strike', description: 'A focused lightning strike that wakes energy machines.', icon: icon('tempest-strike') },
       { id: 'stormstride', name: 'Stormstride', description: 'Run faster, jump higher and glide a short way.', icon: icon('stormstride') },
@@ -143,7 +144,7 @@ export const CHARACTERS: readonly CharacterRecord[] = [
       'A scholar of the Chronari archives, Lyra was studying echo-glass when the Fracture struck. Ever since, the past has whispered to her a little louder than to anyone else.',
       'Thoughtful and observant, she notices the detail everyone else walked past.',
     ],
-    recruitmentStory: 'Recruited with 1 Ruby, once the Ruby wallet opens at Level 12.',
+    recruitmentStory: `Recruited with 1 Ruby, once the Ruby wallet opens at Level ${stageNumber(12)}.`,
     abilities: [
       { id: 'echo-vision-plus', name: 'Echo Vision+', description: 'Reveals hidden paths, clues and past events over a wider area.', icon: icon('echo-vision') },
       { id: 'memory-link', name: 'Memory Link', description: 'Briefly replays what an object used to be, to help solve puzzles.', icon: icon('memory-link') },
@@ -154,14 +155,14 @@ export const CHARACTERS: readonly CharacterRecord[] = [
     devStatus: 'designed',
   },
   {
-    id: 'darius', name: 'Darius', title: 'The Pathfinder', tier: 'basic', recruitment: { kind: 'story', level: 15, provisional: true }, accent: '#5fe39a',
+    id: 'darius', name: 'Darius', title: 'The Pathfinder', tier: 'basic', recruitment: { kind: 'story', level: stageNumber(15), provisional: true }, accent: '#5fe39a',
     element: 'Terrain', role: 'Exploration, navigation and traversal',
     overview: 'He has mapped more of the broken world than anyone. If there is a way, he knows it.',
     biography: [
       'Darius makes his living guiding travellers between the floating islands, with a rope, a pair of goggles and a very good memory for ledges.',
       'Friendly and resourceful, he would rather build a bridge than argue about how to cross.',
     ],
-    recruitmentStory: 'Joins for free through the story. Proposed: Level 15 (Echo Caverns) — still to be confirmed in the story design.',
+    recruitmentStory: `Joins for free through the story. Proposed: Level ${stageNumber(15)} (Echo Caverns) — still to be confirmed in the story design.`,
     abilities: [
       { id: 'terrain-scan', name: 'Terrain Scan', description: 'Highlights climbable walls, useful objects and secret routes.', icon: icon('terrain-scan') },
       { id: 'field-support', name: 'Field Support', description: 'Sets up ropes or small bridges at marked places.', icon: icon('field-support') },

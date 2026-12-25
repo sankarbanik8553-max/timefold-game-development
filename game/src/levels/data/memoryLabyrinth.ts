@@ -2,6 +2,7 @@ import type { Lane } from '../../config/road';
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { BlockDef, DecorDef, LevelDef, TriggerDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 const LANES: Lane[] = [0, 1, 2];
 export const ROOM = 18;
@@ -49,7 +50,8 @@ const wrongDoors: TriggerDef[] = ROOMS.flatMap((x, k) => {
  */
 export const MEMORY_LABYRINTH: LevelDef = layRoad({
   id: 'ch5-memory-labyrinth',
-  number: 16,
+  number: num('ch5-memory-labyrinth'),
+  stage: 16,
   chapter: 5,
   name: 'The Memory Labyrinth',
   subtitle: 'What is different is the way',

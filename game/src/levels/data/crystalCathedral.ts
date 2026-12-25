@@ -2,6 +2,7 @@ import type { Lane } from '../../config/road';
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { BlockDef, EchoDef, LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /** The song in the window: high is the path behind, low the one in front. One note for each pane of the glass floor. */
 export const CATHEDRAL_SONG: Lane[] = [1, 0, 0, 1, 2, 2];
@@ -31,7 +32,8 @@ const remembered: EchoDef[] = carries.flatMap((on, i) => LANES.filter((l) => !on
  */
 export const CRYSTAL_CATHEDRAL: LevelDef = layRoad({
   id: 'ch5-crystal-cathedral',
-  number: 14,
+  number: num('ch5-crystal-cathedral'),
+  stage: 14,
   chapter: 5,
   name: 'The Crystal Cathedral',
   subtitle: 'Follow the song upward',

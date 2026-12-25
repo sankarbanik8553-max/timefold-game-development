@@ -4,6 +4,7 @@
 //  - reduced motion: straight to the arrival,
 //  - on a phone and a desktop the hero and the card are inside the screen.
 // Usage: npm run build && npm run smoke:journey  [-- --shots]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -91,7 +92,7 @@ try {
   check('Level 2 starts by itself', (await tf('level()')) === 'proto-forest-gate');
 
   for (const [name, size] of [['phone', { width: 800, height: 360 }], ['desktop', { width: 1280, height: 720 }]]) {
-    await finish(4, { size });
+    await finish(at(5) - 1, { size });
     await record();
     await next();
     await until(async () => (await tf('journey()')) === 'unfold', 20000, 30);
@@ -105,7 +106,7 @@ try {
     check(`The hero and the card are inside the screen (${name})`, s.every((x) => inside(x.token, size)) && inside(s.at(-1).card, size), JSON.stringify(s.map((x) => [x.p, x.token, x.card])));
   }
 
-  await finish(4);
+  await finish(at(5) - 1);
   await record();
   await next();
   await until(async () => (await tf('journey()')) !== null, 10000, 30);
@@ -114,7 +115,7 @@ try {
   s = await seen();
   check('A tap skips to the arrival', (await tf('journey()').catch(() => 'arrive')) === 'arrive' && !s.some((x) => x.p === 'unfold'), JSON.stringify(s.map((x) => x.p)));
   await page.locator('.journey').click({ timeout: 2000 }).catch(() => {});
-  await page.waitForURL(/level=5/, { timeout: 30000 });
+  await page.waitForURL(new RegExp(`level=${at(5)}`), { timeout: 30000 });
   check('A second tap goes on', true);
 
   await finish(1, { calm: true });

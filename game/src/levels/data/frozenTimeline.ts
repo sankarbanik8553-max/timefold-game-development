@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 6 · Level 21 — "The Frozen Timeline". An avalanche stopped in the middle of its fall a
@@ -17,7 +18,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const FROZEN_TIMELINE: LevelDef = layRoad({
   id: 'ch6-frozen-timeline',
-  number: 21,
+  number: num('ch6-frozen-timeline'),
+  stage: 21,
   chapter: 6,
   name: 'The Frozen Timeline',
   subtitle: 'Do not wake the mountain',

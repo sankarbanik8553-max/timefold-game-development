@@ -1,3 +1,4 @@
+import { FIRST_ORDER, idOfLevel } from '../src/config/levels';
 import { describe, expect, it } from 'vitest';
 import { defaultSave, sanitizeSave, SAVE_VERSION } from '../src/save/SaveData';
 import { MemoryStorage, SaveSystem, type SaveStorage } from '../src/save/SaveSystem';
@@ -88,10 +89,28 @@ describe('character style default (save v2)', () => {
   it('moves v1 saves (old classic default) to sculpted once', () => {
     const s = sanitizeSave({ version: 1, settings: { characterStyle: 'classic' } });
     expect(s.settings.characterStyle).toBe('sculpted');
-    expect(s.version).toBe(2);
+    expect(s.version).toBe(3);
   });
   it('keeps an explicit classic choice made on v2', () => {
     const s = sanitizeSave({ version: 2, settings: { characterStyle: 'classic' } });
     expect(s.settings.characterStyle).toBe('classic');
+  });
+});
+
+describe('finished levels keep their place when levels are added (save v3)', () => {
+  it('an old save loses nothing: every number becomes the same level', () => {
+    const s = sanitizeSave({ version: 2, completedLevels: Array.from({ length: 21 }, (_, i) => i + 1) });
+    expect(s.completed).toEqual(FIRST_ORDER);
+    expect(s.completedLevels.map((n) => idOfLevel(n))).toEqual(FIRST_ORDER);
+  });
+  it('is written by id and read back the same; an unknown id waits for its level', async () => {
+    const sys = new SaveSystem(new MemoryStorage());
+    sys.data = sanitizeSave({ version: 3, completed: ['ch1-heartwood', 'from-a-later-version'], completedLevels: [1, 2, 3] });
+    expect(sys.data.completedLevels).toEqual([4]); // the ids count, not the numbers
+    sys.data.completedLevels.push(5);
+    await sys.save();
+    const back = await sys.load();
+    expect(back.completedLevels).toEqual([4, 5]);
+    expect(back.completed).toEqual(['ch1-heartwood', 'from-a-later-version', 'ch1-rootway']);
   });
 });

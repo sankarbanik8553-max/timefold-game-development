@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 1 · Level 4 — "The Heartwood" (Milestone 4), the chapter finale.
@@ -33,7 +34,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const HEARTWOOD: LevelDef = layRoad({
   id: 'ch1-heartwood',
-  number: 4,
+  number: num('ch1-heartwood'),
+  stage: 4,
   chapter: 1,
   name: 'The Heartwood',
   subtitle: 'Wake the roots of the forest',

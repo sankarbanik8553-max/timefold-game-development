@@ -1,3 +1,5 @@
+import { lightFor, payLevel, type LevelReward } from '../progression/levelRewards';
+import { lightOf, setBladeLight } from '../characters/WeaponModel';
 import { PastSelfView } from '../effects/PastSelfView';
 import { finishRun, type MissionOutcome } from '../progression/missions';
 import type { LevelRecord } from '../save/SaveData';
@@ -35,8 +37,8 @@ import type { InteractableDef, LevelDef, TriggerDef } from '../levels/LevelData'
 import { recruitmentProblem } from '../characters/CharacterRoster';
 
 /** A campaign recruitment that does not match the story order is refused (data guard). */
-function recruitmentGuard(levelNumber: number, id: CharacterId): string | null {
-  return recruitmentProblem(levelNumber, id, false);
+function recruitmentGuard(stage: number, id: CharacterId): string | null {
+  return recruitmentProblem(stage, id, false);
 }
 import { TimeState, type Era } from '../time/TimeState';
 import { TimeShiftEffect } from '../effects/TimeShiftEffect';
@@ -49,13 +51,14 @@ import { AudioSystem, type AudioState } from '../audio/AudioSystem';
 import { SaveSystem, createDefaultStorage } from '../save/SaveSystem';
 import { UI } from '../ui/UI';
 import type { Settings } from '../save/SaveData';
-import { CAMPAIGN_LEVELS, AUTOSTART_KEY, type AutoStart } from '../levels/campaign';
+import { CAMPAIGN_LEVELS, campaignLevel, AUTOSTART_KEY, type AutoStart } from '../levels/campaign';
 import {
   STORY_FLAGS, campaignProgress, collectibleKey, continueTarget, hasEchoSight, hasTimeCore,
   levelProgress, nextBuiltLevel, secretKey,
+  endingFor,
 } from '../progression/Progression';
 import { newlyEarned } from '../progression/achievements';
-import { chapterForLevel } from '../config/levels';
+import { chapterForLevel, stageNumber } from '../config/levels';
 import type { CollectibleKind } from '../levels/LevelData';
 import { ABILITIES, TEMPORAL_FIELD } from '../config/abilities';
 import type { AbilityPhase } from '../ui/UI';
@@ -331,6 +334,7 @@ export class Game {
   async init(onStep: (step: InitStep, label: string) => void = () => {}): Promise<void> {
     onStep('save', 'Loading save data…');
     await this.save.load();
+    setBladeLight(lightFor(this.save.data.timeShards)?.color ?? null);
     const s = this.save.data.settings;
     // Sculpted characters always show first when the game is launched; a Classic choice in
     // Settings lasts for this play session only (it survives level-to-level page loads).
@@ -514,6 +518,7 @@ export class Game {
       return;
     }
     await this.save.resetProgress();
+    setBladeLight(null);
     this.goToLevel(1, 'play');
   }
 
@@ -1051,7 +1056,7 @@ export class Game {
           const who = CHARACTERS[e.character];
           const how = this.roster.isUnlocked(e.character)
             ? ` Switch to ${who.name} at a waystone (C).`
-            : ` ${who.name} joins in Level ${who.unlockLevel}.`;
+            : ` ${who.name} joins in Level ${stageNumber(who.unlockLevel)}.`;
           this.ui.showHint(e.text + how, 6);
           break;
         }
@@ -1079,7 +1084,7 @@ export class Game {
         }
         case 'recruit': {
           const c = e.character;
-          const why = this.preview ? null : recruitmentGuard(this.levelDef.number, c);
+          const why = this.preview ? null : recruitmentGuard(this.levelDef.stage, c);
           if (why) {
             this.ui.toast(why, 'warn');
             break;
@@ -1353,7 +1358,7 @@ export class Game {
     if (g && !resumed) delete this.save.data.storyFlags[guardianFlag(g.def.id)]; // a new run wakes it again
     this.claiming = 0;
     this.syncSeals();
-    this.combat.reached = storyReached(this.levelDef.number, this.save.data.completedLevels);
+    this.combat.reached = storyReached(this.levelDef.stage, this.save.data.completedLevels.flatMap((n) => campaignLevel(n)?.stage ?? []));
     this.refreshUpgrades();
     this.player.setArmed(this.combat.enabled);
     this.lesson = null;
@@ -1417,13 +1422,13 @@ export class Game {
         case 'swing':
           this.audio.play('swing');
           this.combatFx.heading = e.facing > 0 ? 0 : Math.PI;
-          this.combatFx.swing(e.x, e.y, e.weapon.basic.range, e.weapon.color);
+          this.combatFx.swing(e.x, e.y, e.weapon.basic.range, lightOf(this.roster.active));
           this.player.model.swing();
           break;
         case 'skill': {
           const k = e.skill;
           this.audio.play(k.slot === 'guard' ? 'skillGuard' : k.slot === 'power' ? 'skillHeavy' : k.id === 'vineSnare' ? 'skillVine' : k.id === 'slowField' ? 'skillField' : 'skillPulse');
-          this.skillFx.cast(k, e.x, e.y, e.facing, e.range, weaponFor(k.character).color);
+          this.skillFx.cast(k, e.x, e.y, e.facing, e.range, lightOf(k.character));
           if (k.slot !== 'guard') this.player.model.swing(1.25);
           if (k.id === 'thornBurst') this.abilityFx.burst(e.x, e.y - 0.4, AERIN_COLOR, 30, 4.2, 0.1, 0.6);
           if (k.slot === 'power' && !calm) this.cam.addShake(0.12);
@@ -1661,7 +1666,7 @@ export class Game {
     this.combatFx.update(dt, this.elapsed);
     this.combatHud.update(dt);
     const who = this.roster.active;
-    const color = weaponFor(who).color;
+    const color = lightOf(who);
     const sk = this.combat.skills;
     this.skillFx.update(dt, this.elapsed, sk, this.player.renderPosition, color, this.combat.enemies.active, this.save.data.settings.reduceMotion);
     const learned = sk.hud(who, this.combat.reached, this.combat.stats);
@@ -1704,19 +1709,22 @@ export class Game {
     this.player.frozen = true;
     this.audio.play('solve');
     let missions: MissionOutcome | undefined;
+    let reward: LevelReward | undefined;
     const first = !this.preview && !this.save.data.completedLevels.includes(this.levelDef.number);
     const next = this.preview ? undefined : nextBuiltLevel(CAMPAIGN_LEVELS, this.levelDef.number);
     if (!this.preview) {
       const d = this.save.data;
       if (!d.completedLevels.includes(this.levelDef.number)) d.completedLevels.push(this.levelDef.number);
       d.completedLevels.sort((a, b) => a - b);
-      d.storyFlags[`level-${this.levelDef.number}-complete`] = true;
+      d.storyFlags[`done:${this.levelDef.id}`] = true;
       if (this.levelDef.id === 'proto-forest-gate') d.storyFlags['proto-forest-gate-solved'] = true;
       d.checkpoint = null;
       delete d.levelState[this.levelDef.id];
       missions = finishRun(this.levelDef, d, { time: this.levelTime, falls: this.falls, whole: this.wholeRun });
       const run = missions.newBest ? this.recorder.finish(this.levelTime) : null;
       if (run) void this.save.storeRun(this.levelDef.id, run);
+      reward = payLevel(d, this.levelDef.number, first, missions.fresh.length);
+      setBladeLight(lightFor(d.timeShards)?.color ?? null);
       this.checkAchievements();
     }
     this.touch?.setVisible(false);
@@ -1732,10 +1740,10 @@ export class Game {
       {
         echoUses: this.echo.usesThisLevel, ...c, switches: this.roster.switchesUsed, preview: this.preview,
         number: this.levelDef.number, chapter: ch?.name,
-        outro: [this.combat.guardian?.def.lore.text, this.levelDef.outro].filter(Boolean).join(' '), chapterEnding: this.levelDef.chapterEnding,
+        outro: [this.combat.guardian?.def.lore.text, this.levelDef.outro].filter(Boolean).join(' '), chapterEnding: this.preview ? undefined : endingFor(this.levelDef, CAMPAIGN_LEVELS),
         nextLabel: next ? `Next · Level ${next.number}: ${next.name}` : undefined,
         onNext: next ? () => void this.journey(next).then(() => this.goToLevel(next.number, 'play')) : undefined,
-        missions,
+        missions, reward,
         onAgain: this.preview ? undefined : () => this.goToLevel(this.levelDef.number, 'play'),
       },
       () => {
@@ -1775,6 +1783,7 @@ export class Game {
         atCheckpoint: atWaystone,
         switchesLeft: this.roster.switchesLeft,
         maxSwitches: SWITCH_RULES.maxSwitchesPerLevel,
+        recruited: this.save.data.recruited,
         ...(this.combat.enabled ? { combat: { reached: this.combat.reached, upgrades: this.combat.upgrades } } : {}),
       },
       (id) => {

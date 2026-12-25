@@ -8,6 +8,7 @@
 // traversal tests (tests/wakingGrove.test.ts plays every step of Level 1).
 //
 // Usage: npm run build && npm run smoke:campaign  [-- --shots]
+import { BUILT, at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -90,7 +91,6 @@ try {
     playable: document.querySelectorAll('button.lvl-card:not(.locked)').length,
     chapters: document.querySelectorAll('.chapter').length,
   }));
-  const BUILT = 21; // levels in src/levels/campaign.ts
   check('Chapters lists 8 chapters, every built level, and one honest "in development" card for each unfinished chapter', cards.chapters === 8 && cards.all - cards.off === BUILT && cards.off === 3, JSON.stringify(cards));
   check('Only Level 1 is playable on a fresh save', cards.playable === 1);
   await shot('m4-01-chapters-fresh');
@@ -200,7 +200,7 @@ try {
   check('Replaying Level 1 keeps the Time Core and progress', p.level === 1 && p.timeCore && p.completed.includes(1), JSON.stringify(p));
 
   // --- Chapter 2 (Milestone 5): the Sunken Ruins load, show Ch.2, and Kael joins in Level 6
-  await page.goto(`${BASE}?level=6&quality=${QUALITY}&noadapt`);
+  await page.goto(`${BASE}?level=${at(6)}&quality=${QUALITY}&noadapt`);
   await waitState('menu');
   await tf("start('play')");
   await sleep(400);
@@ -220,7 +220,7 @@ try {
   // --- Visual check of Levels 3 and 4 (screenshots only with --shots)
   if (SHOTS) {
     for (const [n, x, y, name] of [[3, 37, 1, 'm4-06-thornwood-aerin'], [4, 66, 1, 'm4-07-heartwood-chamber'], [4, 81.2, 1, 'm4-08-fracture-rift'], [1, 28.8, 1, 'm4-09-rockfall'], [5, 2, 1, 'm5-01-drowned-causeway'], [5, 56, 1, 'm5-03-temporal-chamber'], [6, 66, 1, 'm5-04-vault-lift']]) {
-      await page.goto(`${BASE}?level=${n}&quality=${QUALITY}&noadapt`);
+      await page.goto(`${BASE}?level=${at(n)}&quality=${QUALITY}&noadapt`);
       await waitState('menu');
       await tf("start('play')");
       await sleep(400);

@@ -1,17 +1,18 @@
+import { LEVEL_ORDER, num, rangeOf } from '../src/data/levelOrder';
 import { describe, expect, it } from 'vitest';
 import { REGIONS, MAP_WIDTH, MAP_HEIGHT, TOTAL_LEVELS, regionOfLevel, regionById, regionByNumber } from '../src/data/regions';
 import { LEVELS, MARKER_POSITIONS, levelByNumber, levelsOfRegion } from '../src/data/levels';
 
-// The approved allocation from the website brief. It must not change without approval.
+// The approved allocation from game/docs/MORE_LEVELS.md (it grows two levels at a time). It must not change without approval.
 const ALLOCATION: [string, string, number, number][] = [
-  ['ancient-forest', 'Ancient Forest', 1, 4],
-  ['sunken-ruins', 'Sunken Ruins', 5, 6],
-  ['crystal-canyons', 'Crystal Canyons', 7, 8],
-  ['abandoned-city', 'Abandoned City', 9, 11],
-  ['echo-caverns', 'Echo Caverns', 12, 19],
-  ['temporal-peaks', 'Temporal Peaks', 20, 27],
-  ['time-lab', 'Time Lab', 28, 38],
-  ['final-timeline', 'Final Timeline', 39, 50],
+  ['ancient-forest', 'Ancient Forest', 1, 5],
+  ['sunken-ruins', 'Sunken Ruins', 6, 8],
+  ['crystal-canyons', 'Crystal Canyons', 9, 10],
+  ['abandoned-city', 'Abandoned City', 11, 13],
+  ['echo-caverns', 'Echo Caverns', 14, 21],
+  ['temporal-peaks', 'Temporal Peaks', 22, 29],
+  ['time-lab', 'Time Lab', 30, 40],
+  ['final-timeline', 'Final Timeline', 41, 52],
 ];
 
 describe('regions', () => {
@@ -22,17 +23,17 @@ describe('regions', () => {
       expect([r.id, r.name, r.firstLevel, r.lastLevel, r.number]).toEqual([id, name, first, last, i + 1]);
     });
   });
-  it('ranges are contiguous and cover 1–50', () => {
+  it('ranges are contiguous and cover every level', () => {
     expect(REGIONS[0].firstLevel).toBe(1);
     for (let i = 1; i < REGIONS.length; i++) expect(REGIONS[i].firstLevel).toBe(REGIONS[i - 1].lastLevel + 1);
     expect(REGIONS[7].lastLevel).toBe(TOTAL_LEVELS);
   });
   it('lookups work', () => {
     expect(regionOfLevel(1)?.id).toBe('ancient-forest');
-    expect(regionOfLevel(19)?.id).toBe('echo-caverns');
-    expect(regionOfLevel(20)?.id).toBe('temporal-peaks');
-    expect(regionOfLevel(50)?.id).toBe('final-timeline');
-    expect(regionOfLevel(51)).toBeUndefined();
+    expect(regionOfLevel(rangeOf(5).lastLevel)?.id).toBe('echo-caverns');
+    expect(regionOfLevel(rangeOf(6).firstLevel)?.id).toBe('temporal-peaks');
+    expect(regionOfLevel(TOTAL_LEVELS)?.id).toBe('final-timeline');
+    expect(regionOfLevel(TOTAL_LEVELS + 1)).toBeUndefined();
     expect(regionById('time-lab')?.number).toBe(7);
     expect(regionByNumber(3)?.id).toBe('crystal-canyons');
   });
@@ -47,17 +48,17 @@ describe('regions', () => {
 });
 
 describe('levels', () => {
-  it('has exactly 50 levels numbered 1–50', () => {
-    expect(LEVELS).toHaveLength(50);
-    expect(MARKER_POSITIONS).toHaveLength(50);
+  it('has every level, numbered without a gap', () => {
+    expect(LEVELS).toHaveLength(TOTAL_LEVELS);
+    expect(MARKER_POSITIONS).toHaveLength(TOTAL_LEVELS);
     LEVELS.forEach((l, i) => expect(l.number).toBe(i + 1));
   });
   it('each level belongs to the region whose range contains it', () => {
     for (const l of LEVELS) expect(l.regionId).toBe(regionOfLevel(l.number)?.id);
     for (const [id, , first, last] of ALLOCATION) expect(levelsOfRegion(id)).toHaveLength(last - first + 1);
   });
-  it('only Levels 1–21 are marked developed (built in the game)', () => {
-    expect(LEVELS.filter((l) => l.developed).map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  it('exactly the built levels are marked developed, each with its texts', () => {
+    expect(LEVELS.filter((l) => l.developed).map((l) => l.number)).toEqual(LEVEL_ORDER.flatMap((c) => c.built.map(num)));
   });
   it('undeveloped levels carry no invented details', () => {
     for (const l of LEVELS.filter((x) => !x.developed)) {

@@ -11,6 +11,7 @@
 // wall clock; timeouts are generous for that reason.
 //
 // Usage: npm run build && npm run smoke:combat2  [-- --shots]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -48,7 +49,7 @@ const combat = () => tf('combat()');
 const pos = () => tf('player()');
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${shotDir}/${name}.png` }); };
 async function open(level) {
-  await page.goto(`${BASE}?level=${level}&quality=low&noadapt`);
+  await page.goto(`${BASE}?level=${at(level)}&quality=low&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await tf("start('play')");
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });

@@ -4,7 +4,7 @@ import { CHAPTERS } from '../config/levels';
 
 /**
  * Campaign progression (spec §10, §13), engine-independent and unit-tested.
- *  - Level 1 is always playable; Level n unlocks when Level n-1 is completed.
+ *  - Level 1 is always playable; Level n unlocks when Level n-1 is completed, and stays open once finished.
  *  - Only levels that are built can be played; the rest of the 20 are shown as
  *    "in development", never faked.
  *  - Collectibles and hidden rooms are saved as `${levelId}:${id}` and
@@ -17,7 +17,8 @@ export const STORY_FLAGS = {
 } as const;
 
 export function isLevelUnlocked(n: number, completed: readonly number[]): boolean {
-  return n === 1 || completed.includes(n - 1);
+  // a finished level stays open when a new one is put in front of it
+  return n === 1 || completed.includes(n) || completed.includes(n - 1);
 }
 
 export function collectibleKey(levelId: string, id: string): string {
@@ -118,4 +119,15 @@ export function hasEchoSight(def: LevelDef, save: SaveData): boolean {
   if (save.storyFlags[STORY_FLAGS.echoSight]) return true;
   // the mural in Level 2 awakens Echo Sight; campaign levels after it start with it
   return !def.preview && def.number > 2;
+}
+
+/**
+ * The chapter's closing words are shown after its last level, even when they were written for an earlier one:
+ * levels may be added behind it. A level in between keeps words of its own only if later ones follow in the chapter.
+ */
+export function endingFor(def: LevelDef, built: readonly LevelDef[]): LevelDef['chapterEnding'] {
+  const chapter = built.filter((d) => d.chapter === def.chapter);
+  const closing = [...chapter].reverse().find((d) => d.chapterEnding);
+  if (def.number === CHAPTERS.find((c) => c.id === def.chapter)?.levels.at(-1)) return closing?.chapterEnding;
+  return def === closing && chapter.at(-1) !== def ? undefined : def.chapterEnding;
 }

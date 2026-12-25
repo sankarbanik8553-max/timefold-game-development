@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 3 · Level 7 — "The Prism Road", the first level of the Crystal Canyons.
@@ -24,7 +25,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const PRISM_ROAD: LevelDef = layRoad({
   id: 'ch3-prism-road',
-  number: 7,
+  number: num('ch3-prism-road'),
+  stage: 7,
   chapter: 3,
   name: 'The Prism Road',
   subtitle: 'Follow the light through the canyon',

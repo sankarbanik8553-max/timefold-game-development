@@ -10,7 +10,7 @@ export const MAP = { w: 1280, h: 720 } as const;
 export interface Spot { x: number; y: number }
 
 /** Levels that are built. */
-export const BUILT = 21;
+export const BUILT = 23;
 export const LEVEL_SPOTS: readonly Spot[] = PICTURE_SPOTS.slice(0, BUILT);
 export const spotOf = (level: number): Spot | undefined => LEVEL_SPOTS[level - 1];
 

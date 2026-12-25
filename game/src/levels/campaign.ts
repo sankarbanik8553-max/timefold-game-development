@@ -3,8 +3,10 @@ import { WAKING_GROVE } from './data/wakingGrove';
 import { FOREST_GATE } from './data/forestGatePrototype';
 import { THORNWOOD } from './data/thornwood';
 import { HEARTWOOD } from './data/heartwood';
+import { ROOTWAY } from './data/rootway';
 import { DROWNED_CAUSEWAY } from './data/drownedCauseway';
 import { STILLWATER_VAULT } from './data/stillwaterVault';
+import { SUNKEN_LIBRARY } from './data/sunkenLibrary';
 import { PRISM_ROAD } from './data/prismRoad';
 import { STILLPOINT } from './data/stillpointLaboratory';
 import { GEAR_STREET } from './data/gearStreet';
@@ -22,15 +24,12 @@ import { ASCENDING_FRONTIER } from './data/ascendingFrontier';
 import { FROZEN_TIMELINE } from './data/frozenTimeline';
 
 /**
- * The campaign levels that are built: Chapter 1 (Levels 1–4, Milestone 4),
- * Chapter 2 (Levels 5–6, Milestone 5), Chapter 3 (Levels 7–8),
- * Chapter 4 (Levels 9–11), Chapter 5 (Levels 12–19) and Chapter 6 from Level 20. The other levels of spec §11 are not
- * built yet; the level select shows them as "in development" and never lets
- * them be played.
+ * The campaign levels that are built, in the order of LEVEL_ORDER (config/levels.ts). The other levels are
+ * shown as "in development" and can never be played.
  */
 export const CAMPAIGN_LEVELS: readonly LevelDef[] = [
-  WAKING_GROVE, FOREST_GATE, THORNWOOD, HEARTWOOD,
-  DROWNED_CAUSEWAY, STILLWATER_VAULT,
+  WAKING_GROVE, FOREST_GATE, THORNWOOD, HEARTWOOD, ROOTWAY,
+  DROWNED_CAUSEWAY, STILLWATER_VAULT, SUNKEN_LIBRARY,
   PRISM_ROAD, STILLPOINT,
   GEAR_STREET, WORKSHOP, WARDENS_WORKS,
   ANSWERING_DARK, MEMORY_WELL, CRYSTAL_CATHEDRAL, LOST_SETTLEMENT,

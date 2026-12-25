@@ -1,3 +1,4 @@
+import { CAMPAIGN_LEVELS } from '../../src/levels/campaign';
 import type { LevelDef } from '../../src/levels/LevelData';
 import type { MechEvent } from '../../src/levels/Mechanisms';
 import { Sim } from './sim';
@@ -32,3 +33,5 @@ export function look(s: Sim): void {
   }
   throw new Error('Echo Sight never became ready');
 }
+
+export const levelById = (id: string): LevelDef => CAMPAIGN_LEVELS.find((l) => l.id === id)!;

@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 4 · Level 10 — "The Engineer's Workshop".
@@ -22,7 +23,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const WORKSHOP: LevelDef = layRoad({
   id: 'ch4-workshop',
-  number: 10,
+  number: num('ch4-workshop'),
+  stage: 10,
   chapter: 4,
   name: 'The Engineer\'s Workshop',
   subtitle: 'Find who is still working here',

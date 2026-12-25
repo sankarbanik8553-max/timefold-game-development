@@ -303,8 +303,10 @@ export interface AvalancheDef { wake: number; from: number; to: number; speed: n
 
 export interface LevelDef {
   id: string;
-  /** Level number 1-20; 0 for unnumbered preview levels. */
+  /** Its place in LEVEL_ORDER: `num(id)`; 0 for unnumbered preview levels. */
   number: number;
+  /** How strong its enemies are and which skills are known; fixed for ever (see config/levels). */
+  stage: number;
   chapter: number;
   /**
    * Preview level (e.g. the Waystone Trials): companions are lent for the

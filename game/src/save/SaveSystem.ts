@@ -1,5 +1,5 @@
 import { sanitizeRun, type PastRun } from '../time/PastSelf';
-import { defaultSave, sanitizeSave, type SaveData } from './SaveData';
+import { defaultSave, sanitizeSave, type SaveData, forStore } from './SaveData';
 
 /** Storage backend abstraction so tests (and Capacitor later) can swap it. */
 export interface SaveStorage {
@@ -79,7 +79,7 @@ export class SaveSystem {
   /** Writes are serialised so rapid saves never interleave. */
   save(): Promise<void> {
     this.data.updatedAt = Date.now();
-    const snapshot = structuredClone(this.data);
+    const snapshot = forStore(structuredClone(this.data));
     this.pending = this.pending
       .then(() => this.storage.write(this.slot, snapshot))
       .catch((e) => console.warn('[save] write failed', e));

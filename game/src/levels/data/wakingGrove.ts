@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 1 · Level 1 — "The Waking Grove" (Milestone 4).
@@ -24,7 +25,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const WAKING_GROVE: LevelDef = layRoad({
   id: 'ch1-waking-grove',
-  number: 1,
+  number: num('ch1-waking-grove'),
+  stage: 1,
   chapter: 1,
   name: 'The Waking Grove',
   subtitle: 'Find the light in the forest',

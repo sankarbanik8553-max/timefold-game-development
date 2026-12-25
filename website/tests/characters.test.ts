@@ -1,3 +1,4 @@
+import { stageNumber } from '../src/data/levelOrder';
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { CHARACTERS, characterById, neighbour } from '../src/characters/CharacterRegistry';
@@ -23,9 +24,9 @@ describe('character registry', () => {
   });
   it('keeps the original four on their story recruitment', () => {
     expect(characterById('aaron')!.recruitment).toEqual({ kind: 'start' });
-    expect(characterById('aerin')!.recruitment).toMatchObject({ kind: 'story', level: 3 });
-    expect(characterById('kael')!.recruitment).toMatchObject({ kind: 'story', level: 6 });
-    expect(characterById('nyra')!.recruitment).toMatchObject({ kind: 'story', level: 10 });
+    expect(characterById('aerin')!.recruitment).toMatchObject({ kind: 'story', level: stageNumber(3) });
+    expect(characterById('kael')!.recruitment).toMatchObject({ kind: 'story', level: stageNumber(6) });
+    expect(characterById('nyra')!.recruitment).toMatchObject({ kind: 'story', level: stageNumber(10) });
     expect(characterById('aaron')!.abilities.map((a) => a.name)).toEqual(['Time Shift', 'Echo Sight']);
   });
   it('matches the spec for the five new characters, with exactly their two skills', () => {
@@ -34,7 +35,7 @@ describe('character registry', () => {
       expect(c.title).toBe(s.title);
       expect(c.tier).toBe(s.tier);
       expect(c.abilities.map((a) => a.name)).toEqual(s.skills);
-      if (s.cost === null) expect(c.recruitment).toEqual({ kind: 'story', level: 15, provisional: true });
+      if (s.cost === null) expect(c.recruitment).toEqual({ kind: 'story', level: stageNumber(15), provisional: true });
       else expect(c.recruitment).toEqual({ kind: 'ruby', cost: s.cost });
       expect(c.model.status).toBe('available');
     }
@@ -55,35 +56,35 @@ describe('recruitment rules', () => {
   it('a new player owns only Aaron and has no wallet', () => {
     expect(CHARACTERS.filter((c) => isOwned(c, NEW_PLAYER)).map((c) => c.id)).toEqual(['aaron']);
     expect(walletActive(NEW_PLAYER)).toBe(false);
-    expect(canRecruit('lyra', at(11, 99))).toEqual({ ok: false, reason: 'walletInactive' });
+    expect(canRecruit('lyra', at(stageNumber(12) - 1, 99))).toEqual({ ok: false, reason: 'walletInactive' });
   });
   it('story companions join by level and cannot be bought', () => {
-    expect(isOwned(characterById('kael')!, at(6))).toBe(true);
-    expect(isOwned(characterById('darius')!, at(14))).toBe(false);
-    expect(isOwned(characterById('darius')!, at(15))).toBe(true);
-    expect(canRecruit('nyra', at(5, 9))).toEqual({ ok: false, reason: 'notForSale' });
+    expect(isOwned(characterById('kael')!, at(stageNumber(6)))).toBe(true);
+    expect(isOwned(characterById('darius')!, at(stageNumber(15) - 1))).toBe(false);
+    expect(isOwned(characterById('darius')!, at(stageNumber(15)))).toBe(true);
+    expect(canRecruit('nyra', at(stageNumber(5), 9))).toEqual({ ok: false, reason: 'notForSale' });
   });
   it('deducts once, never twice, never below zero', () => {
-    const r = recruitWithRubies('vexa', at(12, 4));
+    const r = recruitWithRubies('vexa', at(stageNumber(12), 4));
     expect(r).toMatchObject({ ok: true, state: { rubies: 1, purchased: ['vexa'] } });
     if (!r.ok) throw new Error('expected ok');
     expect(recruitWithRubies('vexa', r.state)).toEqual({ ok: false, reason: 'owned' });
     expect(recruitWithRubies('orion', r.state)).toEqual({ ok: false, reason: 'insufficient' });
-    expect(recruitWithRubies('solaris', at(12, 4))).toEqual({ ok: false, reason: 'insufficient' });
-    expect(recruitWithRubies('ghost', at(12, 50))).toEqual({ ok: false, reason: 'unknown' });
-    expect(recruitWithRubies('lyra', at(12, -3))).toEqual({ ok: false, reason: 'insufficient' });
-    expect(recruitWithRubies('lyra', at(12, 0.5))).toEqual({ ok: false, reason: 'insufficient' });
+    expect(recruitWithRubies('solaris', at(stageNumber(12), 4))).toEqual({ ok: false, reason: 'insufficient' });
+    expect(recruitWithRubies('ghost', at(stageNumber(12), 50))).toEqual({ ok: false, reason: 'unknown' });
+    expect(recruitWithRubies('lyra', at(stageNumber(12), -3))).toEqual({ ok: false, reason: 'insufficient' });
+    expect(recruitWithRubies('lyra', at(stageNumber(12), 0.5))).toEqual({ ok: false, reason: 'insufficient' });
   });
   it('does not mutate the input state', () => {
-    const s = at(12, 5);
+    const s = at(stageNumber(12), 5);
     recruitWithRubies('solaris', s);
-    expect(s).toEqual(at(12, 5));
+    expect(s).toEqual(at(stageNumber(12), 5));
   });
   it('filters and labels cards', () => {
     const count = (f: Parameters<typeof matchesFilter>[1]) => CHARACTERS.filter((c) => matchesFilter(c, f, NEW_PLAYER)).length;
     expect([count('all'), count('owned'), count('locked'), count('ultra'), count('powerful'), count('moderate'), count('basic'), count('story')])
       .toEqual([9, 1, 8, 1, 2, 1, 1, 4]);
-    expect(cardStatus(characterById('darius')!, NEW_PLAYER)).toBe('Free · Lv 15');
+    expect(cardStatus(characterById('darius')!, NEW_PLAYER)).toBe(`Free · Lv ${stageNumber(15)}`);
     expect(cardStatus(characterById('solaris')!, NEW_PLAYER)).toBe('5');
     expect(cardStatus(characterById('aaron')!, NEW_PLAYER)).toBe('Owned');
   });

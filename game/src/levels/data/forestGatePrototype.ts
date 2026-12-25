@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 1, Level 2 — "The Forest Gate". Began as the Milestone 1 test
@@ -28,7 +29,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const FOREST_GATE: LevelDef = layRoad({
   id: 'proto-forest-gate',
-  number: 2,
+  number: num('proto-forest-gate'),
+  stage: 2,
   chapter: 1,
   name: 'The Forest Gate',
   environment: 'ancientForest',

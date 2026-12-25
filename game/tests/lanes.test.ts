@@ -1,3 +1,4 @@
+import { PRISM_ROAD } from '../src/levels/data/prismRoad';
 import { describe, expect, it } from 'vitest';
 import { LANES } from '../src/config/road';
 import { FIXED_DT } from '../src/config/physics';
@@ -56,7 +57,7 @@ describe('Three paths', () => {
 
 describe('Enemies on three paths', () => {
   const battle = () => {
-    const level = campaignLevel(7)!;
+    const level = PRISM_ROAD;
     const cm = new CombatManager(level, encountersForLevel(level.id));
     cm.startLevel();
     const d = cm.encounters.defs.find((x) => x.id === 'l7-glass-pass')!;

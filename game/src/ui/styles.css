@@ -664,7 +664,7 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 /* ---------------------------------------------------------------- Changing character
    Four tall hero cards over the blurred game: the hero's picture first, then what they can do,
    then one clear state at the foot (Switch / Playing now / Joins in Level N). */
-.modal.char-select { display: flex; flex-direction: column; gap: 12px; width: min(1060px, 100%); height: min(620px, 100%); max-width: none; max-height: 100%; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+.modal.char-select { display: flex; flex-direction: column; gap: 12px; width: min(1240px, 100%); height: min(620px, 100%); max-width: none; max-height: 100%; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
 .overlay:has(> .char-select) { background: linear-gradient(rgba(4, 10, 24, 0.5), rgba(4, 10, 24, 0.78)); -webkit-backdrop-filter: blur(9px) saturate(1.15); backdrop-filter: blur(9px) saturate(1.15); }
 .char-head { display: flex; align-items: center; gap: 16px; }
 .char-head h2 { flex: 1; margin: 0; text-align: left; font-family: var(--display); font-size: 26px; letter-spacing: 0.06em; color: #fff3d2; text-shadow: 0 2px 10px #000; }
@@ -672,7 +672,20 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
 .char-left i { width: 11px; height: 11px; transform: rotate(45deg); border: 1.5px solid rgba(126, 232, 255, 0.45); }
 .char-left i.on { border-color: #9ff0ff; background: var(--cyan); }
 .char-head .btn { width: auto; min-width: 96px; margin: 0; padding: 10px 16px; }
-.char-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.char-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(178px, 22%, 270px); gap: 16px; }
+.char-more { display: grid; grid-template-rows: auto repeat(5, minmax(0, 1fr)); gap: 8px; min-height: 0; }
+.char-more h3 { margin: 0; text-align: left; font-size: 15px; font-weight: 600; color: #fff3d2; text-shadow: 0 1px 4px #000; }
+.char-more h3 small { font-weight: 400; font-size: 12px; color: #b9c9dc; }
+.char-row { min-width: 0; min-height: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 0; overflow: hidden; cursor: pointer; pointer-events: auto; text-align: left; font: inherit; color: #fff;
+  border: 1.5px solid color-mix(in srgb, var(--c) 40%, rgba(255, 255, 255, 0.18)); border-radius: 11px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 26%, #14233c), #0a1424 70%); }
+.char-row img { align-self: stretch; height: 100%; width: auto; max-width: 40%; aspect-ratio: 1; object-fit: cover; object-position: 50% 20%; }
+.char-row.on, .char-row:hover, .char-row:focus-visible { border-color: #fff3d2; outline: none; }
+.char-row-name { flex: 1; min-width: 0; line-height: 1.2; }
+.char-row-name b { display: block; font-family: var(--display); font-size: 17px; letter-spacing: 0.04em; }
+.char-row-name span { display: block; font-size: 12px; color: color-mix(in srgb, var(--c) 45%, #fff); }
+.char-price { display: flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 600; color: #ffe2a0; }
+.char-price .pico { width: 20px; height: 20px; }
+.char-grid { min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .char-card { position: relative; display: block; min-width: 0; padding: 0; overflow: hidden; cursor: pointer; pointer-events: auto; text-align: left; color: inherit; font: inherit;
   border: 1.5px solid color-mix(in srgb, var(--c) 45%, rgba(255, 255, 255, 0.22)); border-radius: 14px;
   background: radial-gradient(ellipse 90% 55% at 50% 30%, color-mix(in srgb, var(--c) 62%, #cfe2f2 10%), transparent 78%), linear-gradient(#14233c, #070e1c);
@@ -718,7 +731,17 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
   .char-head h2 { font-size: 18px; }
   .char-left { padding: 6px 12px; font-size: 12px; }
   .char-head .btn { min-width: 76px; min-height: 38px; padding: 5px 12px; font-size: 13px; }
-  .char-grid { gap: 9px; }
+  .char-body { gap: 9px; }
+  .char-more { gap: 5px; }
+  .char-more h3 { font-size: 12px; line-height: 1.1; }
+  .char-more h3 small { font-size: 11px; }
+  .char-row { gap: 7px; padding-right: 7px; border-radius: 9px; }
+  .char-row-name b { font-size: 13.5px; }
+  .char-row-name span { font-size: 10.5px; }
+  .char-price { font-size: 12px; }
+  .char-price .pico { width: 16px; height: 16px; }
+  .char-weapon > span { display: none; }
+  .char-grid { gap: 7px; }
   .char-hero { height: 100%; }
   .char-info { padding: 34px 9px 8px; }
   .char-name { font-size: 18px; }
@@ -727,10 +750,9 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
   .char-ab .pico { width: 18px; height: 18px; }
   .char-ab > span { gap: 5px; white-space: normal; line-height: 1.1; }
   .char-weapon { margin-top: 3px; font-size: 11px; line-height: 1.25; }
-  .char-weapon > span { -webkit-line-clamp: 1; }
   .char-weapon { min-height: 0; }
   .char-ab { min-height: 38px; }
-  .char-unlock { margin-top: 6px; padding: 6px 4px; font-size: 12px; }
+  .char-unlock { margin-top: 6px; padding: 6px 2px; font-size: clamp(10.5px, 1.6vw, 12px); }
   .char-lock .pico { width: 34px; height: 34px; }
   .char-key, .char-tag { top: 7px; left: 7px; font-size: 11px; padding: 2px 5px; }
   .char-tag { left: auto; right: 7px; }
@@ -738,3 +760,20 @@ button.lvl-card:hover:not(.locked), button.lvl-card:focus-visible { border-color
   .char-foot .char-upgrades { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .char-card { animation: none; } }
+
+/* What the finished level gave: one line above the buttons. */
+.reward { display: flex; align-items: center; gap: 6px 18px; margin: 8px 0 2px; padding: 7px 14px; border-radius: 10px; background: rgba(120, 220, 255, 0.09); font-size: 13.5px; color: #dfe9f7; text-align: left; }
+.reward-sum { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.reward-sum .pico { width: 28px; height: 28px; }
+.reward-sum b { font-size: 21px; color: #fff; animation: star-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) 0.5s both; }
+.reduce-motion .reward-sum b { animation: none; }
+.reward-lines { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12.5px; color: #b9c9dc; }
+.reward-lines > span { white-space: nowrap; } .reward-lines b { color: #ffe2a0; }
+.reward-goal { display: grid; gap: 3px; min-width: 170px; font-size: 12.5px; }
+.reward-goal i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--c) calc(var(--k) * 100%), rgba(255, 255, 255, 0.16) 0); }
+.reward-won { color: var(--c); font-size: 14px; }
+@media (max-height: 460px) {
+  .reward { margin: 3px 0 0; padding: 3px 10px; gap: 4px 12px; font-size: 12px; }
+  .reward-sum .pico { width: 20px; height: 20px; } .reward-sum b { font-size: 16px; }
+  .reward-lines, .reward-goal { font-size: 11px; } .reward-goal { min-width: 130px; } .reward-won { font-size: 12px; }
+}

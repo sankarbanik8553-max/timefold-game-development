@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 5 · Level 13 — "The Memory Well". An echo of the Echo Guardian stands at its bottom.
@@ -21,7 +22,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const MEMORY_WELL: LevelDef = layRoad({
   id: 'ch5-memory-well',
-  number: 13,
+  number: num('ch5-memory-well'),
+  stage: 13,
   chapter: 5,
   name: 'The Memory Well',
   subtitle: 'Hear what the Engine heard',

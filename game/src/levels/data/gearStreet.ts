@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 4 · Level 9 — "The Street of Gears".
@@ -20,7 +21,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const GEAR_STREET: LevelDef = layRoad({
   id: 'ch4-gear-street',
-  number: 9,
+  number: num('ch4-gear-street'),
+  stage: 9,
   chapter: 4,
   name: 'The Street of Gears',
   subtitle: 'Wake the machines of the empty city',

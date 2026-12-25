@@ -52,7 +52,7 @@ describe('Waystone Trials — level data', () => {
       id: 'bad',
       interactables: [...(FOREST_GATE.interactables ?? []), { id: 'r', kind: 'recruit', character: 'nyra', x: 2, y: 0 }],
     };
-    await expect(Sim.create(bad)).rejects.toThrow(/Level 10/);
+    await expect(Sim.create(bad)).rejects.toThrow(/stage 10/);
   });
 
   it('refuses a generator naming a missing door', async () => {

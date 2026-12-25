@@ -56,7 +56,7 @@ describe('Chapter 4 level data', () => {
     }
   });
   it('Nyra joins in Level 10, and nobody else in the chapter', () => {
-    const joins = LEVELS.flatMap((d) => d.interactables!.filter((i) => i.kind === 'recruit').map((i) => [d.number, i.character]));
+    const joins = LEVELS.flatMap((d) => d.interactables!.filter((i) => i.kind === 'recruit').map((i) => [d.stage, i.character]));
     expect(joins).toEqual([[CHARACTERS.nyra.unlockLevel, 'nyra']]);
   });
   it('hints are short, and name no keys on a touch screen', () => {

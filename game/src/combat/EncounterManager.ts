@@ -132,7 +132,7 @@ export function validateEncounter(def: EncounterDef, level: LevelDef | undefined
   const p: string[] = [];
   if (def.level >= NO_ENEMY_LEVELS.from && def.level <= NO_ENEMY_LEVELS.to) p.push(`${def.id}: Levels 1–2 have no enemies`);
   if (!level) p.push(`${def.id}: unknown level ${def.levelId}`);
-  else if (level.number !== def.level) p.push(`${def.id}: level number ${def.level} does not match ${level.id} (${level.number})`);
+  else if (level.stage !== def.level) p.push(`${def.id}: stage ${def.level} does not match ${level.id} (${level.stage})`);
   if (def.required && level) {
     const seal = level.doors?.find((d) => d.id === sealId(def.id));
     if (!seal) p.push(`${def.id}: required, but the level has no seal for it`);

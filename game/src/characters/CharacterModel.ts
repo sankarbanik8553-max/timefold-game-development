@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { CharacterId } from '../config/characters';
 import { WEAPONS } from '../combat/WeaponManager';
 import { SculptedModel } from './SculptedModel';
-import { buildWeapon, swingPose, SWING_SHOWN, type Held } from './WeaponModel';
+import { buildWeapon, lightOf, swingPose, SWING_SHOWN, type Held } from './WeaponModel';
 
 /** How a gripped weapon leans in the sculpted hand, radians about the hand's own side axis. */
 const GRIP = 1.35;
@@ -406,6 +406,11 @@ export class CharacterModel {
 
   /** Hold the weapon (levels with fights) or put it away. */
   setArmed(on: boolean): void {
+    if (on && this.weapon && this.weapon.light !== lightOf(this.id)) { // a new light was earned since it was made
+      for (const w of [this.weapon.right, this.weapon.left]) w?.removeFromParent();
+      this.weapon = null;
+      this.armed = false;
+    }
     if (on && !this.weapon) this.weapon = buildWeapon(this.id);
     if (on !== this.armed) {
       this.armed = on;

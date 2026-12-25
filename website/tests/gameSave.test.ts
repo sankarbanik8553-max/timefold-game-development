@@ -7,6 +7,7 @@ import { characterById } from '../src/characters/CharacterRegistry';
 import { isOwned, stateFromSave, walletActive } from '../src/characters/CharacterUnlockSystem';
 import { LEVELS, MARKER_POSITIONS } from '../src/data/levels';
 
+const LAST = BUILT_GAME_LEVELS.length;
 const view = (p: Partial<GameSaveView>): GameSaveView => ({ ...NO_SAVE, exists: true, ...p });
 
 describe('sanitizeView', () => {
@@ -34,6 +35,10 @@ describe('sanitizeView', () => {
   it('migrates a version 1 save to the sculpted style, as the game does', () => {
     expect(sanitizeView({ version: 1, settings: { characterStyle: 'classic' } }).settings.characterStyle).toBe('sculpted');
   });
+  it('reads finished levels by id, and the numbers of an old save as the levels they were', () => {
+    expect(sanitizeView({ version: 3, completed: ['ch2-drowned-causeway', 'later'], completedLevels: [1] }).completedLevels).toEqual([6]);
+    expect(sanitizeView({ version: 2, completedLevels: [4, 5, 12] }).completedLevels).toEqual([4, 6, 14]);
+  });
   it('drops a malformed checkpoint', () => {
     expect(sanitizeView({ version: 2, checkpoint: { level: 4 } }).checkpoint).toBeNull();
   });
@@ -54,8 +59,8 @@ describe('Play Game target', () => {
     expect(playTarget(view({ completedLevels: [1, 2, 3] }))).toEqual({ level: 4, mode: 'play', kind: 'continue' });
   });
   it('never targets an unbuilt level: all built levels done replays the last one', () => {
-    const t = playTarget(view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] }));
-    expect(t).toEqual({ level: 21, mode: 'play', kind: 'replay' });
+    const t = playTarget(view({ completedLevels: BUILT_GAME_LEVELS.map((l) => l.number) }));
+    expect(t).toEqual({ level: LAST, mode: 'play', kind: 'replay' });
   });
 });
 
@@ -67,7 +72,7 @@ describe('canPlayLevel', () => {
     expect(canPlayLevel(2, view({ completedLevels: [1] }))).toBe(true);
   });
   it('refuses levels that are not built', () => {
-    expect(canPlayLevel(22, view({ completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] }))).toBe(false);
+    expect(canPlayLevel(LAST + 1, view({ completedLevels: BUILT_GAME_LEVELS.map((l) => l.number) }))).toBe(false);
   });
 });
 
@@ -77,14 +82,11 @@ describe('built levels', () => {
   });
   const gameData = '../game/src/levels/data';
   it.skipIf(!existsSync(gameData))('use the same ids as the game project', () => {
-    const found = new Map<number, string>();
-    for (const f of readdirSync(gameData).filter((n) => n.endsWith('.ts'))) {
-      const src = readFileSync(`${gameData}/${f}`, 'utf8');
-      const id = /^\s*id:\s*'([^']+)'/m.exec(src)?.[1];
-      const num = /^\s*number:\s*(\d+)/m.exec(src)?.[1];
-      if (id && num) found.set(Number(num), id);
-    }
-    for (const l of BUILT_GAME_LEVELS) expect(found.get(l.number), `level ${l.number}`).toBe(l.id);
+    const ids = readdirSync(gameData).filter((n) => n.endsWith('.ts')).map((f) => /^\s*id:\s*'([^']+)'/m.exec(readFileSync(`${gameData}/${f}`, 'utf8'))?.[1]);
+    for (const l of BUILT_GAME_LEVELS) expect(ids, `level ${l.number}`).toContain(l.id);
+    // the same order and sizes, and the same first order for old saves
+    const list = (f: string, name: string) => new RegExp(`${name}[^=]*= (\\[[\\s\\S]*?\\n?\\]);`).exec(readFileSync(f, 'utf8'))![1].replace(/\s+/g, ' ');
+    for (const name of ['LEVEL_ORDER', 'FIRST_ORDER']) expect(list('src/data/levelOrder.ts', name)).toBe(list('../game/src/config/levels.ts', name));
   });
 });
 
@@ -99,7 +101,7 @@ describe('party from the save', () => {
 
 describe('the Ruby wallet in the save', () => {
   const raw = { version: 2, completedLevels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], rubies: 4, recruited: ['lyra', 'lyra', 'darius', 7], collectibles: { [FIRST_RUBY]: true } };
-  it('opens when the first Ruby is found, before Level 12 is finished', () => {
+  it('opens when the first Ruby is found, before its level is finished', () => {
     const s = stateFromSave(sanitizeView(raw));
     expect(walletActive(s)).toBe(true);
     expect(s.rubies).toBe(4);

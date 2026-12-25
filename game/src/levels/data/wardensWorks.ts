@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 4 · Level 11 — "The Warden's Works", the chapter finale.
@@ -21,7 +22,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const WARDENS_WORKS: LevelDef = layRoad({
   id: 'ch4-wardens-works',
-  number: 11,
+  number: num('ch4-wardens-works'),
+  stage: 11,
   chapter: 4,
   name: 'The Warden\'s Works',
   subtitle: 'Face the guard that was never told to stop',

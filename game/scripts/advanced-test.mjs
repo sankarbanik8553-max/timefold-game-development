@@ -9,6 +9,7 @@
 // Fair dodging and running through to the goal are played with real physics in tests/combatM4.test.ts.
 //
 // Usage: npm run build && npm run smoke:advanced  [-- --shots]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -57,7 +58,7 @@ function tools(page) {
     return out;
   }, re);
   async function open(mode = 'play') {
-    await page.goto(`${BASE}?level=8&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
+    await page.goto(`${BASE}?level=${at(8)}&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
     await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
     await tf(`start('${mode}')`);
     await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });

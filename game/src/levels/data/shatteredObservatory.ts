@@ -2,6 +2,7 @@ import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { Lane } from '../../config/road';
 import type { LevelDef, MoverDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /** Four seats of a great wheel that turns over the top to the right. */
 const seats = (id: string, x: number, y: number, orbit: number, period: number): MoverDef[] =>
@@ -25,7 +26,8 @@ const STONES = ['star-high', 'star-middle', 'star-low'];
  */
 export const SHATTERED_OBSERVATORY: LevelDef = layRoad({
   id: 'ch5-shattered-observatory',
-  number: 17,
+  number: num('ch5-shattered-observatory'),
+  stage: 17,
   chapter: 5,
   name: 'The Shattered Observatory',
   subtitle: 'Ride the sky machine',

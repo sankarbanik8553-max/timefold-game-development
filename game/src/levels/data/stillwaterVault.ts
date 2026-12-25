@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 2 · Level 6 — "The Stillwater Vault" (Milestone 5), the chapter finale.
@@ -29,7 +30,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const STILLWATER_VAULT: LevelDef = layRoad({
   id: 'ch2-stillwater-vault',
-  number: 6,
+  number: num('ch2-stillwater-vault'),
+  stage: 6,
   chapter: 2,
   name: 'The Stillwater Vault',
   subtitle: 'Free the man outside time',

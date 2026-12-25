@@ -1,3 +1,4 @@
+import { stageNumber } from '../src/config/levels';
 import { describe, expect, it } from 'vitest';
 import { LoadProgress } from '../src/core/LoadProgress';
 import { clearPreloaded, fetchWithProgress, preload, takePreloaded } from '../src/core/preload';
@@ -112,7 +113,7 @@ describe('bootAssets', () => {
   });
 
   it('uses the Sunken Ruins paintings for ruins levels and skips the model in classic style', () => {
-    const ruins = campaignLevel(5)!;
+    const ruins = campaignLevel(6)!;
     expect(ruins.environment).toBe('sunkenRuins');
     const a = bootAssets(ruins, 'classic', sizes);
     expect(scans(a)).not.toContain('scenery/grass-color.webp');
@@ -134,6 +135,6 @@ describe('loading tips', () => {
       expect(t.touch.length).toBeGreaterThan(20);
     }
     const ruby = LOADING_TIPS.find((t) => /Rubies/.test(t.keyboard))!;
-    expect(ruby.keyboard).toMatch(/From Level 12/);
+    expect(ruby.keyboard).toMatch(new RegExp(`From Level ${stageNumber(12)},`));
   });
 });

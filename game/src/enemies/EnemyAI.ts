@@ -49,6 +49,8 @@ export type EnemyEvent =
 export interface Decoy { x: number; facing: 1 | -1 }
 
 let nextUid = 1;
+/** Tests only: every fight starts from the same numbers, whichever fights came before it. */
+export const startUidsAt = (n: number): void => { nextUid = n; };
 
 /**
  * One enemy's simulation: position on the gameplay plane, the state machine and its

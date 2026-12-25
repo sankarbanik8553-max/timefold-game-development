@@ -5,6 +5,7 @@
 //    echoes, Time Shift), the Time Spear is taken, the chapter ends and is saved,
 //  - phone (touch): the boss readout fits and hints name no keys.
 // Usage: npm run build && npm run smoke:caverns  [-- --shots]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +13,6 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const PORT = 4231;
 const BASE = `http://localhost:${PORT}/`;
-const LAST = 21; // the last level in src/levels/campaign.ts
 const SHOTS = process.argv.includes('--shots');
 const shotDir = 'docs/screenshots';
 if (SHOTS) mkdirSync(shotDir, { recursive: true });
@@ -51,7 +51,7 @@ async function until(fn, timeoutMs, stepMs = 60) {
   return null;
 }
 async function open(level, mode = 'play') {
-  await page.goto(`${BASE}?level=${level}&quality=low&noadapt`);
+  await page.goto(`${BASE}?level=${at(level)}&quality=low&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await tf(`start('${mode}')`);
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });
@@ -193,7 +193,7 @@ try {
   await shot('caverns-06-spear');
   await press('KeyE', 300);
   check('Taking it completes the level', Boolean(await until(async () => (await tf('state()')) === 'complete', 60000)));
-  check('Level 13 is saved, and the chapter ending tells of the Great Fracture', (await tf('progress()')).completed.includes(13) && /Great Fracture/.test(await page.locator('.complete').textContent()));
+  check('Level 13 is saved, and the chapter ending tells of the Great Fracture', (await tf('progress()')).completed.includes(at(13)) && /Great Fracture/.test(await page.locator('.complete').textContent()));
   await sleep(800);
   await shot('caverns-07-complete');
   const fits = [];
@@ -234,7 +234,7 @@ try {
 
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   watch(page);
-  await open(LAST);
+  await open(21);
   await tf(`teleport(${await tf('goal()')}, 3)`);
   await until(async () => (await tf('state()')) === 'complete', 30000);
   await sleep(800);

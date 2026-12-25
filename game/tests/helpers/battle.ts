@@ -1,3 +1,4 @@
+import { startUidsAt } from '../../src/enemies/EnemyAI';
 import { Sim } from './sim';
 import { CAMPAIGN_LEVELS } from '../../src/levels/campaign';
 import { sealId, type RoadDef } from '../../src/levels/road';
@@ -10,7 +11,8 @@ import type { LevelDef } from '../../src/levels/LevelData';
 export const levelOf = (r: RoadDef): LevelDef => CAMPAIGN_LEVELS.find((l) => l.id === r.levelId)!;
 
 /** A level with its fights, seals and enemy bodies wired up as the game does it. */
-export async function battlefield(r: RoadDef) {
+export async function battlefield(r: RoadDef, uid = 1) {
+  startUidsAt(uid);
   const def = levelOf(r);
   const s = await Sim.create(def);
   const cm = new CombatManager(def, encountersForLevel(def.id));

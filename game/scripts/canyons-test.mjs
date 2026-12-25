@@ -10,6 +10,7 @@
 // Teleports only skip walking that tests/crystalCanyons.test.ts plays with real physics.
 //
 // Usage: npm run build && npm run smoke:canyons  [-- --shots]
+import { at as numberOf } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -60,7 +61,7 @@ async function until(fn, timeoutMs = 15000 * SLOW) {
   return null;
 }
 async function open(level, mode = 'play') {
-  await page.goto(`${BASE}?level=${level}&quality=${q}&noadapt`);
+  await page.goto(`${BASE}?level=${numberOf(level)}&quality=${q}&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await tf(`start('${mode}')`);
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });

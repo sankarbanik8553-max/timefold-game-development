@@ -105,13 +105,16 @@ try {
   // Characters button opens select with 4 painted portraits, 3 locked
   await page.tap('[data-action="characterSelect"]');
   await sleep(800);
-  const portraits = await page.locator('.char-portrait svg.portrait-svg').count();
-  const locks = await page.locator('.char-lock svg.ico').count();
+  check('The panel stays open: the same tap does not reach a button beneath it', await page.locator('.char-card').first().isVisible() && (await tf('state()')) !== 'playing', await tf('state()'));
+  const portraits = await page.locator('.char-card img.char-hero').count();
+  const locks = await page.locator('.char-lock').count();
   check('Characters button opens Character Select', portraits === 4, `${portraits} portraits, ${locks} locks`);
   check('Locked characters show lock icon', locks === 3);
-  await page.waitForFunction(() => [...document.querySelectorAll('.char-portrait img.portrait-img')].every((i) => i.complete), null, { timeout: 15000 }).catch(() => {});
-  const painted = await page.evaluate(() => [...document.querySelectorAll('.char-portrait img.portrait-img')].filter((i) => i.naturalWidth > 0).length);
-  check('All 4 portrait paintings loaded in Character Select', painted === 4, `${painted} loaded`);
+  await page.waitForFunction(() => [...document.querySelectorAll('.char-card img.char-hero, .char-row > img')].every((i) => i.complete), null, { timeout: 15000 }).catch(() => {});
+  const painted = await page.evaluate(() => [...document.querySelectorAll('.char-card img.char-hero, .char-row > img')].filter((i) => i.naturalWidth > 0).length);
+  check('All 9 hero pictures loaded in Character Select', painted === 9, `${painted} loaded`);
+  await page.tap('.char-row[data-hero="orion"]');
+  check('A hero of the future says how they join and that they are not playable yet', /Orion.*3 Rubies.*Not playable/.test(await page.locator('.char-msg').innerText()));
   if (SHOTS) await page.screenshot({ path: 'docs/screenshots/touch-character-select.png' });
   await page.tap('.overlay:not(.hidden) [data-x="close"]');
   await sleep(500);

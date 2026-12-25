@@ -7,6 +7,7 @@
 //  - a save made after the win resumes with the spear free,
 //  - phone (touch): the readout fits the screen, and the hand button takes the spear.
 // Usage: npm run build && npm run smoke:guardian  [-- --shots]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -54,7 +55,7 @@ async function until(fn, timeoutMs, stepMs = 60) {
   return null;
 }
 async function open(mode = 'play') {
-  await page.goto(`${BASE}?level=6&quality=low&noadapt`);
+  await page.goto(`${BASE}?level=${at(6)}&quality=low&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await tf(`start('${mode}')`);
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });
@@ -151,7 +152,7 @@ try {
   await shot('guardian-04-spear-taken');
   const done = await until(async () => (await tf('state()')) === 'complete', 60000);
   check('Taking the Time Spear completes the level', Boolean(done));
-  check('Level 6 is saved as completed', (await tf('progress()')).completed.includes(6));
+  check('Level 6 is saved as completed', (await tf('progress()')).completed.includes(at(6)));
   check('The results speak of the spear', /Chronari planted one/.test(await page.locator('.complete').innerText()));
   await shot('guardian-05-complete');
   await page.close();

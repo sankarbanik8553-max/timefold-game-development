@@ -1,10 +1,13 @@
-import { TOTAL_LEVELS } from '../config/levels';
+import { FIRST_ORDER, idOfLevel, isBuiltId, num } from '../config/levels';
 import type { CharacterId } from '../config/characters';
 import type { StarId } from '../progression/missions';
 import type { GraphicsQuality } from '../config/graphics';
 
-/** v2: sculpted characters became the default style (v1 saves are moved over once). */
-export const SAVE_VERSION = 2;
+/**
+ * v2: sculpted characters became the default style (v1 saves are moved over once).
+ * v3: finished levels are kept by id (`completed`), so numbers may move when levels are added.
+ */
+export const SAVE_VERSION = 3;
 
 export interface Settings {
   musicVolume: number;   // 0..1
@@ -27,7 +30,10 @@ export interface LevelRecord { best: number | null; stars: StarId[]; route?: num
 
 export interface SaveData {
   version: number;
+  /** Today's numbers of the finished levels. Worked out from `completed` when a save is read. */
   completedLevels: number[];
+  /** Ids of the finished levels: what a save really keeps. */
+  completed: string[];
   unlockedCharacters: CharacterId[];
   checkpoint: { level: string; id: string } | null;
   collectibles: Record<string, boolean>;
@@ -69,6 +75,7 @@ export function defaultSave(): SaveData {
   return {
     version: SAVE_VERSION,
     completedLevels: [],
+    completed: [],
     unlockedCharacters: ['aaron'],
     checkpoint: null,
     collectibles: {},
@@ -97,6 +104,17 @@ function sanitizeLevelState(v: unknown): Record<string, LevelMechState> {
   }
   return out;
 }
+
+/** The finished levels of any save. Up to version 2 they were numbers in the first order. */
+export function finishedIds(r: Record<string, unknown>): string[] {
+  if (typeof r.version === 'number' && r.version >= 3) return strList(r.completed);
+  const old = Array.isArray(r.completedLevels) ? r.completedLevels : [];
+  return [...new Set(old.flatMap((n) => (Number.isInteger(n) ? FIRST_ORDER[(n as number) - 1] ?? [] : [])))];
+}
+/** What goes into the store: the ids follow the numbers in use. */
+export const forStore = (d: SaveData): SaveData => ({
+  ...d, completed: [...new Set([...d.completed, ...d.completedLevels.flatMap((n) => idOfLevel(n) ?? [])])],
+});
 
 const STAR_IDS: readonly StarId[] = ['explorer', 'unbroken', 'racer'];
 function sanitizeRecords(v: unknown): Record<string, LevelRecord> {
@@ -127,13 +145,13 @@ export function sanitizeSave(raw: unknown): SaveData {
   const r = raw as Partial<SaveData> & Record<string, unknown>;
   // v1 → v2: v1 saved 'classic' as the old default, so every v1 save moves to the new default once.
   const fromV1 = typeof r.version !== 'number' || r.version < 2;
+  const finished = finishedIds(r);
   const validChars = ['aaron', 'aerin', 'kael', 'nyra'];
   const s = (r.settings ?? {}) as Partial<Settings>;
   return {
     version: SAVE_VERSION,
-    completedLevels: Array.isArray(r.completedLevels)
-      ? [...new Set(r.completedLevels.filter((n) => Number.isInteger(n) && n >= 1 && n <= TOTAL_LEVELS))]
-      : d.completedLevels,
+    completedLevels: finished.filter(isBuiltId).map(num).sort((a, b) => a - b),
+    completed: finished,
     unlockedCharacters: Array.isArray(r.unlockedCharacters)
       ? ([...new Set(['aaron', ...r.unlockedCharacters.filter((c) => validChars.includes(c as string))])] as CharacterId[])
       : d.unlockedCharacters,

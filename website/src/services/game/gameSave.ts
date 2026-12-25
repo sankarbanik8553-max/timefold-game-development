@@ -13,40 +13,19 @@
 export const GAME_DB = 'timefold';
 export const GAME_STORE = 'saves';
 export const GAME_SLOT = 'slot1';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Session hand-off the game reads on start (src/levels/campaign.ts AUTOSTART_KEY). */
 export const AUTOSTART_KEY = 'timefold:autostart';
 
+import { FIRST_ORDER, LEVEL_ORDER, num } from '../../data/levelOrder';
 import { MISSIONS, type LevelRecord } from '../../data/missions';
 import { recruitWithRubies, stateFromSave, type RecruitBlock } from '../../characters/CharacterUnlockSystem';
 
-/** The Ruby on the road of Level 12: the story event that opens the wallet (game/src/levels/data/answeringDark.ts). */
+/** The Ruby on the road of the Answering Dark: the story event that opens the wallet (game/src/levels/data/answeringDark.ts). */
 export const FIRST_RUBY = 'ch5-answering-dark:ruby-first';
 
 /** Built campaign levels: number → the game's level id (src/levels/campaign.ts CAMPAIGN_LEVELS). */
-export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = [
-  { number: 1, id: 'ch1-waking-grove' },
-  { number: 2, id: 'proto-forest-gate' },
-  { number: 3, id: 'ch1-thornwood' },
-  { number: 4, id: 'ch1-heartwood' },
-  { number: 5, id: 'ch2-drowned-causeway' },
-  { number: 6, id: 'ch2-stillwater-vault' },
-  { number: 7, id: 'ch3-prism-road' },
-  { number: 8, id: 'ch3-stillpoint' },
-  { number: 9, id: 'ch4-gear-street' },
-  { number: 10, id: 'ch4-workshop' },
-  { number: 11, id: 'ch4-wardens-works' },
-  { number: 12, id: 'ch5-answering-dark' },
-  { number: 13, id: 'ch5-memory-well' },
-  { number: 14, id: 'ch5-crystal-cathedral' },
-  { number: 15, id: 'ch5-lost-settlement' },
-  { number: 16, id: 'ch5-memory-labyrinth' },
-  { number: 17, id: 'ch5-shattered-observatory' },
-  { number: 18, id: 'ch5-heart-of-echoes' },
-  { number: 19, id: 'ch5-guardian-of-the-caverns' },
-  { number: 20, id: 'ch6-ascending-frontier' },
-  { number: 21, id: 'ch6-frozen-timeline' },
-];
+export const BUILT_GAME_LEVELS: readonly { number: number; id: string }[] = LEVEL_ORDER.flatMap((c) => c.built.map((id) => ({ number: num(id), id })));
 
 export type GraphicsSetting = 'auto' | 'low' | 'medium' | 'high';
 
@@ -131,6 +110,14 @@ function sanitizeRecords(v: unknown): Record<string, LevelRecord> {
   return out;
 }
 
+/** Finished levels as today's numbers: from the ids a save keeps, or from the numbers of an older save (they meant FIRST_ORDER). */
+function finishedLevels(r: Record<string, unknown>): number[] {
+  const ids = typeof r.version === 'number' && r.version >= 3 && Array.isArray(r.completed)
+    ? r.completed
+    : Array.isArray(r.completedLevels) ? r.completedLevels.map((n) => FIRST_ORDER[(n as number) - 1]) : [];
+  return BUILT_GAME_LEVELS.filter((l) => ids.includes(l.id)).map((l) => l.number);
+}
+
 /** Same validation as the game's sanitizeSave, for the fields the website reads. Never throws. */
 export function sanitizeView(raw: unknown): GameSaveView {
   if (!raw || typeof raw !== 'object') return { ...NO_SAVE, settings: defaultSettings() };
@@ -140,9 +127,7 @@ export function sanitizeView(raw: unknown): GameSaveView {
   const cp = r.checkpoint as Record<string, unknown> | null | undefined;
   return {
     exists: true,
-    completedLevels: Array.isArray(r.completedLevels)
-      ? [...new Set(r.completedLevels.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 50))].sort((a, b) => a - b)
-      : [],
+    completedLevels: finishedLevels(r),
     unlockedCharacters: Array.isArray(r.unlockedCharacters)
       ? [...new Set(['aaron', ...r.unlockedCharacters.filter((c): c is string => chars.includes(c as string))])]
       : ['aaron'],
@@ -160,7 +145,7 @@ export function sanitizeView(raw: unknown): GameSaveView {
 }
 
 export function isLevelUnlocked(n: number, completed: readonly number[]): boolean {
-  return n === 1 || completed.includes(n - 1);
+  return n === 1 || completed.includes(n - 1) || completed.includes(n);
 }
 
 export interface PlayTarget {
@@ -247,7 +232,7 @@ export async function writeGameSettings(patch: Partial<GameSettings>): Promise<G
   const base: Record<string, unknown> = raw && typeof raw === 'object'
     ? { ...(raw as Record<string, unknown>) }
     : {
-        version: SAVE_VERSION, completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, collectibles: {},
+        version: SAVE_VERSION, completed: [], completedLevels: [], unlockedCharacters: ['aaron'], checkpoint: null, collectibles: {},
         achievements: [], timeShards: 0, records: {}, storyFlags: {}, levelState: {}, settings: defaultSettings(), updatedAt: 0,
       };
   const fromV1 = typeof base.version !== 'number' || (base.version as number) < 2;

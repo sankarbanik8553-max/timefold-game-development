@@ -1036,7 +1036,7 @@ export class Mechanisms {
       if (i.kind === 'vineSeed' && i.opens && !this.doors.has(i.opens)) throw new Error(`Vine seed ${i.id}: unknown door ${i.opens}`);
       if (i.kind === 'recruit') {
         if (!i.character) throw new Error(`Recruit ${i.id}: no character`);
-        const problem = recruitmentProblem(this.def.preview ? undefined : this.def.number, i.character, !!this.def.preview);
+        const problem = recruitmentProblem(this.def.preview ? undefined : this.def.stage, i.character, !!this.def.preview);
         if (problem) throw new Error(`Recruit ${i.id}: ${problem}`);
       }
     }

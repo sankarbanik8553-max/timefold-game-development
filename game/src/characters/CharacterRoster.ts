@@ -1,3 +1,4 @@
+import { stageNumber } from '../config/levels';
 import { CHARACTERS, CHARACTER_ORDER, DEFAULT_CHARACTER, SWITCH_RULES, type CharacterId } from '../config/characters';
 
 export type SwitchResult =
@@ -41,7 +42,7 @@ export class CharacterRoster {
     if (to === this.active) return { ok: false, reason: `${CHARACTERS[to].name} is already active.` };
     if (!this.unlocked.has(to)) {
       const c = CHARACTERS[to];
-      return { ok: false, reason: `${c.name} joins at Level ${c.unlockLevel} (${c.unlockRegion}).` };
+      return { ok: false, reason: `${c.name} joins at Level ${stageNumber(c.unlockLevel)} (${c.unlockRegion}).` };
     }
     if (SWITCH_RULES.checkpointOnly && !atCheckpoint) return { ok: false, reason: 'Switch characters at a checkpoint waystone.' };
     if (to === DEFAULT_CHARACTER) return { ok: true, free: true };
@@ -84,11 +85,11 @@ export class CharacterRoster {
  * in the level the story assigns (Aerin L3, Kael L6, Nyra L10). Development
  * preview levels have no level number and may only lend characters.
  */
-export function recruitmentProblem(levelNumber: number | undefined, id: CharacterId, preview: boolean): string | null {
+export function recruitmentProblem(stage: number | undefined, id: CharacterId, preview: boolean): string | null {
   const c = CHARACTERS[id];
   if (id === DEFAULT_CHARACTER) return 'Aaron is never recruited — he is available from the start.';
-  if (levelNumber === undefined) return preview ? null : `${c.name}: recruitment outside a numbered level must be marked preview.`;
+  if (stage === undefined) return preview ? null : `${c.name}: recruitment outside a numbered level must be marked preview.`;
   if (preview) return `${c.name}: preview recruitment is only allowed in unnumbered preview levels.`;
-  if (c.unlockLevel !== levelNumber) return `${c.name} must be recruited in Level ${c.unlockLevel}, not Level ${levelNumber}.`;
+  if (c.unlockLevel !== stage) return `${c.name} must be recruited at stage ${c.unlockLevel}, not stage ${stage}.`;
   return null;
 }

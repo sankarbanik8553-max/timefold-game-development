@@ -3,6 +3,7 @@
 // uploaded in the middle of it: each such moment freezes the game for the player.
 //
 // Usage: npm run build && npm run smoke:lag
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -44,7 +45,7 @@ for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-h
       G[n] = function (...a) { const s = a[a.length - 1]; if (s && s.width >= 256) window.__big++; return f.apply(this, a); };
     }
   });
-  await page.goto(`http://localhost:${PORT}/?level=${level}&quality=low&noadapt&comfort=${comfort}`);
+  await page.goto(`http://localhost:${PORT}/?level=${at(level)}&quality=low&noadapt&comfort=${comfort}`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await page.evaluate(() => window.__timefold.start('play'));
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 30000 });
@@ -88,7 +89,7 @@ for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-h
 for (const level of [8, 21]) {
   const page = await ctx.newPage();
   await page.setViewportSize({ width: 320, height: 150 });
-  await page.goto(`http://localhost:${PORT}/?level=${level}&quality=medium&noadapt&comfort=0`);
+  await page.goto(`http://localhost:${PORT}/?level=${at(level)}&quality=medium&noadapt&comfort=0`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await page.evaluate(() => window.__timefold.start('play'));
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 30000 });

@@ -4,6 +4,7 @@
 // other, and the interface grows with the window. Plus a touch laptop: the on-screen
 // controls follow whatever the player used last.
 // Usage: npm run build && npm run smoke:screens  [-- --shots]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -75,7 +76,7 @@ async function open(ctxOpts) {
   // drawing 3440×1440 in software would take minutes and change nothing that is checked
   if (!SHOTS) await page.addInitScript(() => { for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[f] = () => {}; });
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`http://localhost:${PORT}/?level=6&quality=low&noadapt`);
+  await page.goto(`http://localhost:${PORT}/?level=${at(6)}&quality=low&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 90000 });
   await page.locator('#loading').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
   return { ctx, page };

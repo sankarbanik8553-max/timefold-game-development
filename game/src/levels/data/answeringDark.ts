@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 5 · Level 12 — "The Answering Dark".
@@ -21,7 +22,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const ANSWERING_DARK: LevelDef = layRoad({
   id: 'ch5-answering-dark',
-  number: 12,
+  number: num('ch5-answering-dark'),
+  stage: 12,
   chapter: 5,
   name: 'The Answering Dark',
   subtitle: 'Follow the Engine into the caves',

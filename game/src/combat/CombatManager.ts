@@ -131,8 +131,8 @@ export class CombatManager {
     this.encounters = new EncounterManager(defs, claimed);
     this.guardian = guardian ? new Guardian(guardian) : null;
     this.enabled = defs.length > 0 || guardian !== null;
-    this.reached = level.number ?? 0;
-    this.threat = level.number ?? 0;
+    this.reached = level.stage;
+    this.threat = level.stage;
   }
 
   get upgrades(): UpgradeId[] {

@@ -2,6 +2,7 @@ import type { Lane } from '../../config/road';
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { BlockDef, EchoDef, LevelDef, MoverDef, TriggerDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 const LANES: Lane[] = [0, 1, 2];
 const TOP = 8;
@@ -29,7 +30,8 @@ const back: TriggerDef[] = LANES.filter((l) => l !== TRUE_DOOR).map((l) => ({ id
  */
 export const GUARDIAN_OF_THE_CAVERNS: LevelDef = layRoad({
   id: 'ch5-guardian-of-the-caverns',
-  number: 19,
+  number: num('ch5-guardian-of-the-caverns'),
+  stage: 19,
   chapter: 5,
   name: 'The Guardian of the Caverns',
   subtitle: 'Everything you have learned, once more',

@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 1 · Level 3 — "The Thornwood" (Milestone 4).
@@ -24,7 +25,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const THORNWOOD: LevelDef = layRoad({
   id: 'ch1-thornwood',
-  number: 3,
+  number: num('ch1-thornwood'),
+  stage: 3,
   chapter: 1,
   name: 'The Thornwood',
   subtitle: 'Find the voice in the thorns',

@@ -10,6 +10,7 @@
 // Level 10, which is not built yet, so she is tested here from a prepared save.
 //
 // Usage: npm run build && npm run smoke:skills  [-- --shots] [--part=Phone]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -58,7 +59,7 @@ function tools(page) {
   }, name, ms);
   /** Write a save, as if these levels were finished, and open a level with it. */
   async function open(level, save = null, mode = 'play') {
-    await page.goto(`${BASE}?level=${level}&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
+    await page.goto(`${BASE}?level=${at(level)}&quality=${SHOTS ? 'medium' : 'low'}&noadapt`);
     await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
     if (save) {
       await page.evaluate((data) => new Promise((res, rej) => {

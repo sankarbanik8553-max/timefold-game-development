@@ -12,7 +12,7 @@ describe('markerState', () => {
     expect(markerState(L(9))).toBe('available');    // Abandoned City
     expect(markerState(L(11))).toBe('available');   // Abandoned City
     expect(markerState(L(13))).toBe('available');   // Echo Caverns
-    expect(markerState(L(22))).toBe('planned');     // Temporal Peaks, not built yet
+    expect(markerState(L(24))).toBe('planned');     // Temporal Peaks, not built yet
     expect(markerState(L(50))).toBe('planned');
   });
   it('with progress: completed / current / locked', () => {
@@ -21,6 +21,12 @@ describe('markerState', () => {
     expect(markerState(L(3), p)).toBe('current');
     expect(markerState(L(4), p)).toBe('locked');
     expect(markerState(L(30), p)).toBe('planned'); // never pretends a future level is playable
+  });
+  it('a level added behind the player is the current one; those after it stay open', () => {
+    const p = { completed: [1, 2, 3, 4, 6, 7] };
+    expect(markerState(L(5), p)).toBe('current');
+    expect(markerState(L(8), p)).toBe('available');
+    expect(markerState(L(9), p)).toBe('locked');
   });
   it('empty progress makes Level 1 current', () => {
     expect(markerState(L(1), { completed: [] })).toBe('current');

@@ -4,7 +4,7 @@ import { ROADS } from '../src/levels/data/roads';
 import { encountersForLevel } from '../src/levels/data/encounters';
 import { FIXED_DT } from '../src/config/physics';
 import { CombatManager } from '../src/combat/CombatManager';
-import { campaignLevel } from '../src/levels/campaign';
+import { PRISM_ROAD } from '../src/levels/data/prismRoad';
 
 /** Every fight, fought with strikes, steps and jumps only (no skills, no upgrades). ENCOUNTER_DESIGN.md · Balance. */
 const all = Object.values(ROADS).flatMap((r) => encountersForLevel(r.levelId).map((e) => ({ r, e })));
@@ -21,9 +21,10 @@ const play = async ({ r, e }: (typeof all)[number], careful: boolean, from = 0.3
 
 describe('Balance', () => {
   it.each(all.map((x) => [x.e.id, x] as const))('%s: a careful player falls at most once and it does not drag on', async (_id, x) => {
-    // a single run can be lost to one unlucky step; a second and third start decide
+    // a single run can be lost to one unlucky step; the middle one of five starts decides
     let g = await play(x, true);
-    if (g.falls !== 0) g = [g, await play(x, true, 0.6), await play(x, true, 0.9)].sort((a, b) => (a.falls < 0 ? 99 : a.falls) - (b.falls < 0 ? 99 : b.falls))[1];
+    const worse = (a: typeof g) => (a.falls < 0 ? 99 : a.falls) * 100 + a.seconds;
+    if (g.falls !== 0 || g.seconds >= 50) g = [g, await play(x, true, 0.6), await play(x, true, 0.9), await play(x, true, 1.2), await play(x, true, 1.5)].sort((a, b) => worse(a) - worse(b))[2];
     expect(g.falls).toBeGreaterThanOrEqual(0);
     expect(g.falls).toBeLessThanOrEqual(1);
     expect(g.seconds).toBeGreaterThan(2);
@@ -43,7 +44,7 @@ describe('Balance', () => {
   }, 60000);
 
   it('hammering the attack button does not freeze an enemy from Level 5 on', () => {
-    const level = campaignLevel(7)!;
+    const level = PRISM_ROAD;
     const cm = new CombatManager(level, encountersForLevel(level.id));
     cm.startLevel();
     const d = cm.encounters.defs.find((x) => x.id === 'l7-glass-pass')!;

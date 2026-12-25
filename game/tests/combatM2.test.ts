@@ -1,3 +1,4 @@
+import { levelById } from './helpers/play';
 import { describe, expect, it } from 'vitest';
 import { ECHO_WISP, THORN_CRAWLER } from '../src/enemies/EnemyConfig';
 import { Enemy, type AIContext, type EnemyEvent, type GroundProbe } from '../src/enemies/EnemyAI';
@@ -5,7 +6,6 @@ import { EnemyManager } from '../src/enemies/EnemyManager';
 import { CombatManager, type CombatEvent } from '../src/combat/CombatManager';
 import { validateEncounter } from '../src/combat/EncounterManager';
 import { CAUSEWAY_COURT, ENCOUNTERS, HEARTWOOD_FOREST_EDGE, PRISM_ROAD_CROSSING, VAULT_EXIT, encountersForLevel, type EncounterDef } from '../src/levels/data/encounters';
-import { campaignLevel } from '../src/levels/campaign';
 import { HEARTWOOD } from '../src/levels/data/heartwood';
 import { DROWNED_CAUSEWAY } from '../src/levels/data/drownedCauseway';
 import { PRISM_ROAD } from '../src/levels/data/prismRoad';
@@ -181,7 +181,7 @@ describe('Levels 4–6 encounters', () => {
   const levels: Record<number, LevelDef> = { 4: HEARTWOOD, 5: DROWNED_CAUSEWAY, 6: STILLWATER_VAULT };
 
   it('every encounter is valid for its level; basic enemies only, introduced in order', () => {
-    for (const e of ENCOUNTERS) expect(validateEncounter(e, campaignLevel(e.level)!), e.id).toEqual([]);
+    for (const e of ENCOUNTERS) expect(validateEncounter(e, levelById(e.levelId)), e.id).toEqual([]);
     // each level's first fight is the one that teaches its new enemy
     const first = (l: LevelDef) => encountersForLevel(l.id)[0].spawns.map((s) => s.enemy).sort();
     expect(first(HEARTWOOD)).toEqual(['thornCrawler', 'thornCrawler']);

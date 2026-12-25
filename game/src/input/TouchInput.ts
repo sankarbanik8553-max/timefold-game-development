@@ -86,6 +86,8 @@ export class TouchInput implements InputSource {
         this.buttons.set(action, n);
         if (n === 0) btn.classList.remove('pressed');
       };
+      // no click follows: it would land on a panel that opens under the finger (Characters: on its Close button)
+      btn.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);

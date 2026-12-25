@@ -19,10 +19,10 @@ describe('The journey after a level', () => {
     }
   });
   it('inside a chapter it is short; a new chapter unfolds', () => {
-    const short = planJourney(1, 2), long = planJourney(4, 5);
+    const short = planJourney(1, 2), long = planJourney(5, 6);
     expect(short.opens).toBeNull();
     expect(long.opens).toBe(2);
-    expect(planJourney(11, 12).opens).toBe(5);
+    expect(planJourney(13, 14).opens).toBe(5);
     expect(short.at.done).toBeLessThan(5);
     expect(long.at.done).toBeLessThan(8);
     const phases = (p: typeof short) => [...new Set(Array.from({ length: 100 }, (_, i) => phaseAt(p, i / 10)))];

@@ -31,6 +31,7 @@ import type { LevelDef } from '../LevelData';
 export const WAYSTONE_TRIALS: LevelDef = {
   id: 'preview-waystone-trials',
   number: 0,
+  stage: 0,
   chapter: 0,
   preview: true,
   subtitle: 'Character preview · companions lent for this session',
@@ -85,7 +86,7 @@ export const WAYSTONE_TRIALS: LevelDef = {
     { id: 'cp-start', kind: 'checkpoint', x: 0, y: 1, w: 2, h: 3 },
     {
       id: 'hint-preview', kind: 'hint', x: 2.5, y: 1, w: 3, h: 3,
-      text: 'The Waystone Trials — a preview. Echoes of Aerin, Kael and Nyra travel with you for this session only. In the story they join in Levels 3, 6 and 10.',
+      text: 'The Waystone Trials — a preview. Echoes of Aerin, Kael and Nyra travel with you for this session only.',
     },
     { id: 'cp-grove', kind: 'checkpoint', x: 11, y: 1, w: 2, h: 3 },
     { id: 'hint-switch', kind: 'hint', x: 12.5, y: 1, w: 2, h: 3, text: 'Waystones let you switch characters: press C (touch: the people button) here. Up to 3 switches per level — returning to Aaron is free.' },
@@ -120,7 +121,7 @@ export const WAYSTONE_TRIALS: LevelDef = {
       id: 'recruit-aerin', kind: 'recruit', character: 'aerin', x: 6.5, y: 0, objective: 1,
       lore: {
         title: 'Aerin · The Nature Keeper',
-        text: '"The forest remembers the paths people forgot. Let me show you." (Preview: in the story Aerin joins in Level 3, the Ancient Forest.)',
+        text: '"The forest remembers the paths people forgot. Let me show you." (Preview: in the story Aerin joins in the Ancient Forest.)',
       },
     },
     {
@@ -139,14 +140,14 @@ export const WAYSTONE_TRIALS: LevelDef = {
       id: 'recruit-kael', kind: 'recruit', character: 'kael', x: 31, y: 0, objective: 3,
       lore: {
         title: 'Kael · The Time Walker',
-        text: '"I lived through the Fracture inside a moment that would not end. That light on your wrist — I know it. The Time Core." (Preview: in the story Kael joins in Level 6, the Sunken Ruins.)',
+        text: '"I lived through the Fracture inside a moment that would not end. That light on your wrist — I know it. The Time Core." (Preview: in the story Kael joins in the Sunken Ruins.)',
       },
     },
     {
       id: 'recruit-nyra', kind: 'recruit', character: 'nyra', x: 63.5, y: 0, objective: 5,
       lore: {
         title: 'Nyra · The Engineer',
-        text: '"Chronari machines aren\'t dead, just sulking. Give me a spanner and a minute." (Preview: in the story Nyra joins in Level 10, the Abandoned City.)',
+        text: '"Chronari machines aren\'t dead, just sulking. Give me a spanner and a minute." (Preview: in the story Nyra joins in the Abandoned City.)',
       },
     },
     {

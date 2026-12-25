@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 3 · Level 8 — "The Stillpoint", the chapter finale.
@@ -28,7 +29,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const STILLPOINT: LevelDef = layRoad({
   id: 'ch3-stillpoint',
-  number: 8,
+  number: num('ch3-stillpoint'),
+  stage: 8,
   chapter: 3,
   name: 'The Stillpoint',
   subtitle: 'Wake the laboratory between two ages',

@@ -400,7 +400,7 @@ export class Guardian {
 /** Data checks (unit tests run them on every guardian). Empty = valid. */
 export function validateGuardian(d: GuardianDef, level: LevelDef | undefined): string[] {
   const p: string[] = [];
-  if (!level || level.number !== d.level) return [`${d.id}: level ${d.levelId} does not match number ${d.level}`];
+  if (!level || level.stage !== d.level) return [`${d.id}: level ${d.levelId} does not match stage ${d.level}`];
   if (!level.triggers.some((t) => t.kind === 'goal' && Math.abs(t.x - d.spear.x) < 0.5)) p.push(`${d.id}: the spear must stand at the level's goal`);
   if (!level.objectives[d.objectives.fight] || !level.objectives[d.objectives.claim]) p.push(`${d.id}: missing objectives`);
   if (d.arena.minX < level.bounds.minX || d.arena.maxX > level.bounds.maxX) p.push(`${d.id}: arena outside the level`);

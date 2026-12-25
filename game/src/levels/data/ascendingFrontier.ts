@@ -2,6 +2,7 @@ import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { Lane } from '../../config/road';
 import type { BlockDef, DecorDef, EchoDef, LevelDef, UnstableDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /** Packed snow over a drop, laid without a gap: whoever runs is across before it falls. */
 const thin = (id: string, from: number, n: number, w: number, top: number): UnstableDef[] =>
@@ -34,7 +35,8 @@ const flags: DecorDef[] = FIRM.map((on, i) => ({ kind: 'flag', x: row(i).x, y: F
  */
 export const ASCENDING_FRONTIER: LevelDef = layRoad({
   id: 'ch6-ascending-frontier',
-  number: 20,
+  number: num('ch6-ascending-frontier'),
+  stage: 20,
   chapter: 6,
   name: 'The Ascending Frontier',
   subtitle: 'Run, and do not look down',

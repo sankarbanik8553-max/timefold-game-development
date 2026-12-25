@@ -1,4 +1,5 @@
 import type { Level } from '../../data/types';
+import { isLevelUnlocked } from '../game/gameSave';
 import { regionById } from '../../data/regions';
 
 /**
@@ -17,9 +18,11 @@ export function markerState(level: Level, progress?: PlayerProgress): MarkerStat
   if (!level.developed) return regionById(level.regionId)?.status === 'comingSoon' ? 'comingSoon' : 'planned';
   if (!progress) return 'available';
   if (progress.completed.includes(level.number)) return 'completed';
-  const firstOpen = Math.max(0, ...progress.completed) + 1;
-  if (level.number === firstOpen) return 'current';
-  return level.number < firstOpen ? 'available' : 'locked';
+  const open = (n: number) => isLevelUnlocked(n, progress.completed);
+  if (!open(level.number)) return 'locked';
+  // the first one still to finish is where the player stands: also a level that was added behind them
+  for (let n = 1; n < level.number; n++) if (open(n) && !progress.completed.includes(n)) return 'available';
+  return 'current';
 }
 
 export const STATE_LABEL: Record<MarkerState, string> = {

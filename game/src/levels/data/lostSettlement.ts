@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad } from '../road';
 import type { DecorDef, LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /** A home in both ages. */
 const home = (x: number): DecorDef[] => (['past', 'present'] as const).map((presence) => ({ kind: 'house', x, y: 0, z: -4.4, presence }));
@@ -18,7 +19,8 @@ const home = (x: number): DecorDef[] => (['past', 'present'] as const).map((pres
  */
 export const LOST_SETTLEMENT: LevelDef = layRoad({
   id: 'ch5-lost-settlement',
-  number: 15,
+  number: num('ch5-lost-settlement'),
+  stage: 15,
   chapter: 5,
   name: 'The Lost Settlement',
   subtitle: 'Somebody is still playing',

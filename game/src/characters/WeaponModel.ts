@@ -7,7 +7,7 @@ import type { CharacterId } from '../config/characters';
  * the pose of the arm that swings it. Everything is in metres with the grip at the origin and
  * the business end pointing up (+Y); CharacterModel hangs it on the hand.
  */
-export interface Held { right: THREE.Object3D; left: THREE.Object3D | null; /** Radius of the handle, metres. */ handle: number }
+export interface Held { right: THREE.Object3D; left: THREE.Object3D | null; /** Radius of the handle, metres. */ handle: number; light: string }
 
 const metal = (color: string) => new THREE.MeshStandardMaterial({ color, metalness: 0.75, roughness: 0.32 });
 const glow = (color: string, opacity = 1) =>
@@ -86,11 +86,17 @@ function gauntlet(c: string): THREE.Object3D {
   return g;
 }
 
+/** The light earned with Time Shards (progression/levelRewards.ts); null: each weapon's own. */
+let earned: string | null = null;
+export const setBladeLight = (color: string | null): void => { earned = color; };
+export const lightOf = (id: CharacterId): string => earned ?? WEAPONS[id].color;
+
 export function buildWeapon(id: CharacterId): Held {
   const w: WeaponConfig = WEAPONS[id];
+  const light = lightOf(id);
   const make = { blade: chronoBlade, staff: vineStaff, twinBlades: twinBlade, gauntlets: gauntlet }[w.model];
   const pair = w.model === 'twinBlades' || w.model === 'gauntlets';
-  const held = { right: make(w.color), left: pair ? make(w.color) : null, handle: w.model === 'twinBlades' ? 0.02 : 0.025 };
+  const held = { right: make(light), left: pair ? make(light) : null, handle: w.model === 'twinBlades' ? 0.02 : 0.025, light };
   held.right.name = `weapon:${w.id}`;
   if (held.left) held.left.name = `weapon:${w.id}:left`;
   return held;

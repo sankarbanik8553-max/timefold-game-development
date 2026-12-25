@@ -33,7 +33,7 @@ describe('Level 5 · The Drowned Causeway', () => {
   const L = DROWNED_CAUSEWAY;
 
   it('opens Chapter 2 in the Sunken Ruins with no recruit and no chapter ending', () => {
-    expect(L.number).toBe(5);
+    expect([L.number, L.stage]).toEqual([6, 5]);
     expect(L.chapter).toBe(2);
     expect(L.environment).toBe('sunkenRuins');
     expect(L.chapterEnding).toBeUndefined();
@@ -156,7 +156,7 @@ describe('Level 6 · The Stillwater Vault (chapter finale)', () => {
   }
 
   it('recruits Kael in Level 6 and ends Chapter 2 (no boss)', () => {
-    expect(L.number).toBe(6);
+    expect([L.number, L.stage]).toEqual([7, 6]);
     expect(L.chapter).toBe(2);
     expect(CHARACTERS.kael.unlockLevel).toBe(6);
     const r = L.interactables!.filter((i) => i.kind === 'recruit');

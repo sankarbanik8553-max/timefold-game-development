@@ -6,6 +6,7 @@
 //    the Time Spear is taken, the chapter ends and is saved,
 //  - phone (touch): the boss readout fits and hints name no keys.
 // Usage: npm run build && npm run smoke:city  [-- --shots]
+import { at } from './levels.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -51,7 +52,7 @@ async function until(fn, timeoutMs, stepMs = 60) {
   return null;
 }
 async function open(level, mode = 'play') {
-  await page.goto(`${BASE}?level=${level}&quality=low&noadapt`);
+  await page.goto(`${BASE}?level=${at(level)}&quality=low&noadapt`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await tf(`start('${mode}')`);
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });
@@ -170,7 +171,7 @@ try {
   await shot('city-04-spear');
   await press('KeyE', 300);
   check('Taking it completes the level', Boolean(await until(async () => (await tf('state()')) === 'complete', 60000)));
-  check('Level 11 is saved, and the chapter ending points to Chapter 5', (await tf('progress()')).completed.includes(11) && /Chapter 5/.test(await page.locator('.complete').textContent()));
+  check('Level 11 is saved, and the chapter ending points to Chapter 5', (await tf('progress()')).completed.includes(at(11)) && /Chapter 5/.test(await page.locator('.complete').textContent()));
   await sleep(800);
   await shot('city-05-complete');
   const fits = [];

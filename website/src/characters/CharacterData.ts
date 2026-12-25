@@ -1,3 +1,4 @@
+import { num } from '../data/levelOrder';
 /** Character data model. Every character on the site is a record of this shape (no roster is hard-coded in the UI). */
 
 /** Recruitment tier. `story` = the four original companions, who join through the campaign. */
@@ -15,7 +16,7 @@ export type Recruitment =
   | { kind: 'start' }
   /** Joins by finishing a level. `provisional` = proposed, not final in the story design. */
   | { kind: 'story'; level: number; provisional?: boolean }
-  /** Recruited with Rubies once the Ruby wallet is active (Level 12). */
+  /** Recruited with Rubies once the Ruby wallet is active . */
   | { kind: 'ruby'; cost: number };
 
 export interface Ability {
@@ -52,5 +53,5 @@ export interface CharacterRecord {
   devStatus: 'inGame' | 'designed';
 }
 
-/** Rubies: introduced in Level 12 (Echo Caverns). */
-export const RUBY_INTRO_LEVEL = 12;
+/** Rubies: introduced in the Answering Dark (Echo Caverns). */
+export const RUBY_INTRO_LEVEL = num('ch5-answering-dark');

@@ -60,11 +60,12 @@ def smooth(a, b, v):
 text = (HERE / '../../src/data/levels.ts').read_text()
 block = text[text.index('MARKER_POSITIONS'):text.index('];')]
 SPOTS = np.array([(int(a), int(b)) for a, b in re.findall(r'x: (\d+), y: (\d+)', block)], float)
-assert len(SPOTS) == 50
-LANDS = [  # number, first and last level, centre, half size, height of the ground
-    (1, 1, 4, 268, 505, 232, 112, 46), (2, 5, 6, 800, 560, 250, 100, 30), (3, 7, 8, 1105, 478, 142, 112, 74),
-    (4, 9, 11, 990, 305, 190, 92, 66), (5, 12, 19, 585, 322, 208, 92, 58), (6, 20, 27, 222, 236, 172, 118, 52),
-    (7, 28, 38, 1000, 98, 212, 72, 84), (8, 39, 50, 305, 72, 172, 58, 88), (9, 0, 0, 665, 108, 92, 50, 92),
+SIZES = [int(n) for n in re.findall(r'size: (\d+)', (HERE / '../../src/data/levelOrder.ts').read_text())]
+assert len(SPOTS) == sum(SIZES)
+LANDS = [  # number, centre, half size, height of the ground
+    (1, 268, 505, 232, 112, 46), (2, 800, 560, 250, 100, 30), (3, 1105, 478, 142, 112, 74),
+    (4, 990, 305, 190, 92, 66), (5, 585, 322, 208, 92, 58), (6, 222, 236, 172, 118, 52),
+    (7, 1000, 98, 212, 72, 84), (8, 305, 72, 172, 58, 88), (9, 665, 108, 92, 50, 92),
 ]
 
 
@@ -86,7 +87,8 @@ hold = np.zeros_like(X)  # where rain may not carve: roads, lakes, built ground
 inside_all = np.full_like(X, -1e3)
 LEGS = {}
 
-for (num, first, last, cx, cy, rx, ry, base) in LANDS:
+for (num, cx, cy, rx, ry, base) in LANDS:
+    first, last = (1 + sum(SIZES[:num - 1]), sum(SIZES[:num])) if num <= 8 else (0, 0)
     # how far inside the land's ragged edge, in pixels
     d = 1 - np.hypot((X + warp - cx) / rx, (Y + warp2 * 0.7 - cy) / ry)
     inside = d * min(rx, ry)

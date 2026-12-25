@@ -1,6 +1,7 @@
 import { ROADS } from './roads';
 import { layRoad, sealDoor } from '../road';
 import type { LevelDef } from '../LevelData';
+import { num } from '../../config/levels';
 
 /**
  * Chapter 2 · Level 5 — "The Drowned Causeway" (Milestone 5, Sunken Ruins).
@@ -24,7 +25,8 @@ import type { LevelDef } from '../LevelData';
  */
 export const DROWNED_CAUSEWAY: LevelDef = layRoad({
   id: 'ch2-drowned-causeway',
-  number: 5,
+  number: num('ch2-drowned-causeway'),
+  stage: 5,
   chapter: 2,
   name: 'The Drowned Causeway',
   subtitle: 'Follow the causeway into the flood',
