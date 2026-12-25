@@ -369,6 +369,21 @@ export class AudioSystem {
     }
   }
 
+  /** One small bell for each light in a row: every next one is a step higher. */
+  chime(step: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || this.sfxVolume <= 0) return;
+    const scale = [0, 2, 4, 7, 9], k = Math.min(step, 12), f = 587 * 2 ** ((scale[k % 5] + 12 * Math.floor(k / 5)) / 12), t = ctx.currentTime;
+    for (const [mul, vol, len] of [[1, 0.11, 0.5], [2, 0.04, 0.32]] as const) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f * mul;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+      o.connect(g).connect(this.sfxGain);
+      o.onended = () => g.disconnect();
+      o.start(t); o.stop(t + len + 0.02);
+    }
+  }
+
   play(name: Sfx): void {
     const ctx = this.ctx;
     if (!ctx || !this.sfxGain || this.sfxVolume <= 0) return;

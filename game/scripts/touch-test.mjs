@@ -8,7 +8,7 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const PORT = 4178;
 // Level 2 (The Forest Gate): Time Shift and the Echo Gate mural are both touch-tested there.
-const URL = `http://localhost:${PORT}/?level=2&quality=low&noadapt`;
+const URL = `http://localhost:${PORT}/?side&level=2&quality=low&noadapt`;
 const SHOTS = process.argv.includes('--shots');
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'pipe', detached: true });

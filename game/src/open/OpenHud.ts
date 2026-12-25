@@ -1,7 +1,8 @@
 import { paintedIcon } from '../ui/icons';
 import { portraitHTML } from '../ui/portraits';
 import type { Fold } from './fold';
-import { BRIDGE_ISLE, GARDEN, GATE, GOALS, HALF_SIZE, ISLES, LAND, PAVED, SKY_LIGHTS, SOLIDS, UNDER_GOAL, noise, pathMask, terrain, type V3, type World } from './land';
+import type { Goal, Guide } from './guide';
+import { BRIDGE_ISLE, GARDEN, GATE, GOALS, HALF_SIZE, ISLES, LAND, PAVED, SKY_LIGHTS, SOLIDS, UNDER_GOAL, noise, pathMask, terrain, type World } from './land';
 import { KEY_NAME, type Button, type OpenInput } from './OpenInput';
 import { OPEN_WEAPONS, type OpenSim, type WeaponId } from './OpenSim';
 import { PLACES } from './save';
@@ -32,7 +33,7 @@ export const nameLevelPlaces = (n: Record<string, string>): void => { Object.ass
 export const placeName = (id: string): string => PLACE_NAME[id] ?? id;
 
 export interface HudHandlers { onPause(): void; onTravel(id: string): void; onSheet(open: boolean): void; onSound(): void }
-export interface HudFrame { yaw: number; touch: boolean; story?: boolean; goal: { text: string; at: V3 | null } }
+export interface HudFrame { yaw: number; touch: boolean; story?: boolean; goal: Goal; guide: Guide }
 
 /** OPEN TEST PLACE: the approved control layout. Clear glass, small words, nothing in the middle of the picture. */
 export class OpenHud {
@@ -43,6 +44,9 @@ export class OpenHud {
   private el = <T extends HTMLElement>(q: string) => this.root.querySelector<T>(q)!;
   private btn = {} as Record<Button, HTMLButtonElement>;
   private goalText: HTMLElement; private goalFar: HTMLElement;
+  private stepNo: HTMLElement; private stepBar: HTMLElement; private helpText: HTMLElement; private lights: HTMLElement;
+  private wayEl: HTMLElement; private wayFar: HTMLElement;
+  private want: Button | null = null;
   private hp: HTMLElement; private hpText: HTMLElement; private energy: HTMLElement;
   private note: HTMLElement;
   private noteLeft = 0; private noteRank = 0;
@@ -62,7 +66,9 @@ export class OpenHud {
       <div class="o-look"></div><div class="o-zone"></div>
       <div class="o-dot"></div><div class="o-hurt"></div>
       <button class="o-map" aria-label="Map"><canvas width="208" height="208"></canvas><i>Map</i></button>
-      <div class="o-goal">◆ <span></span> <b></b></div>
+      <div class="o-lights"><u>◆</u> <span></span></div>
+      <div class="o-goal"><div><em></em><span></span> <b></b></div><strong></strong><p></p></div>
+      <div class="o-way"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="gem" d="M24 5l13 19-13 19-13-19z"/><path class="tip" d="M31 11l14 13-14 13"/></svg><b></b></div>
       <div class="o-note" role="status"></div>
       <div class="o-top"><button data-c="bag">${line('bag')}<i>Equipment</i></button><button data-c="pause">${line('gear')}<i>Settings</i></button></div>
       <div class="o-weapons">${w('blade', line('attack'), '1')}${w('spear', line('spear'), '2')}</div>
@@ -75,6 +81,8 @@ export class OpenHud {
     this.big = document.createElement('canvas');
     this.big.width = this.big.height = 560;
     this.goalText = this.el('.o-goal span'); this.goalFar = this.el('.o-goal b');
+    this.stepNo = this.el('.o-goal em'); this.stepBar = this.el('.o-goal p'); this.helpText = this.el('.o-goal strong'); this.lights = this.el('.o-lights span');
+    this.wayEl = this.el('.o-way'); this.wayFar = this.el('.o-way b');
     this.hp = this.el('.o-life .o-bar u'); this.energy = this.el('.o-energy u'); this.hpText = this.el('.o-life b');
     this.note = this.el('.o-note'); this.hurt = this.el('.o-hurt');
     this.base = { aetheria: groundPicture(), underfold: terracePicture() };
@@ -120,6 +128,16 @@ export class OpenHud {
     this.note.dataset.tone = tone;
     this.noteLeft = seconds; this.noteRank = rank;
     this.note.classList.add('on');
+  }
+  /** A gem over the next task; off to the side, an arrow at the edge that points there. Drawn every frame. */
+  way(at: { x: number; y: number; off: boolean; turn: number; far: number } | null): void {
+    const e = this.wayEl;
+    e.classList.toggle('on', at !== null);
+    if (!at) return;
+    e.classList.toggle('off', at.off);
+    e.style.transform = `translate(${(at.x / this.z).toFixed(1)}px, ${(at.y / this.z).toFixed(1)}px)`;
+    e.style.setProperty('--turn', `${at.turn.toFixed(2)}rad`);
+    text(this.wayFar, `${Math.round(at.far)} m`);
   }
   hush(): void { this.noteLeft = 0; this.note.classList.remove('on'); }
   flashHurt(): void { this.hurt.classList.remove('on'); void this.hurt.offsetWidth; this.hurt.classList.add('on'); }
@@ -182,6 +200,14 @@ export class OpenHud {
       for (const b of ['attack', 'fold'] as const) this.btn[b].classList.toggle('off', fly);
     }
     text(this.goalText, f.goal.text);
+    const { guide } = f, n = guide.brief.steps.length;
+    text(this.stepNo, guide.at < n ? `${guide.at + 1}/${n}` : '✓');
+    if (this.stepBar.childElementCount !== n) this.stepBar.innerHTML = '<u></u>'.repeat(n);
+    [...this.stepBar.children].forEach((u, i) => { u.className = i < guide.at ? 'did' : i === guide.at ? 'now' : ''; });
+    text(this.helpText, guide.help((b) => (f.touch ? NAME[b] : `${NAME[b]} (${KEY_NAME[b]})`)));
+    text(this.lights, `${guide.taken.size}/${guide.sparks.length}`);
+    const want = guide.helping ? guide.goal.press! : null;
+    if (want !== this.want) { if (this.want) this.btn[this.want].classList.remove('want'); if (want) this.btn[want].classList.add('want'); this.want = want; }
     text(this.goalFar, f.goal.at ? `${Math.round(Math.hypot(f.goal.at.x - sim.pos.x, f.goal.at.y - sim.pos.y, f.goal.at.z - sim.pos.z))} m` : '');
     const v = sim.vitality;
     text(this.hpText, `${Math.ceil(v.hp)} / ${v.max}`);

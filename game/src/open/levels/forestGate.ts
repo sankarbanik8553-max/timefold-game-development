@@ -14,6 +14,8 @@ const lore = new Map<string, { title: string; text: string }>([
   ['shrine', { title: 'The Time Shrine', text: FOREST_GATE.outro ?? 'The forest is quiet, and listens.' }],
 ]);
 
+/** Who has looked at the marks once: from then on the way to the next stone is shown. */
+const seen = new WeakSet<object>();
 export const FOREST_GATE_STORY: OpenStory = {
   plan: FOREST_GATE_LAND,
   level: { ...FOREST_GATE, bounds: { minX: 0, maxX: -60 }, blocks: [], triggers: [], decor: [], interactables: [], collectibles: [], puzzles: [], doors: [], echoes: [] },
@@ -122,14 +124,42 @@ export const FOREST_GATE_STORY: OpenStory = {
     };
   },
 
+  brief: {
+    why: 'Beyond an old gate sleeps the Time Shrine. Its three stones only wake for one who can see the past.',
+    end: { x: SHRINE.x, y: T, z: SHRINE.z }, patience: 5,
+    steps: [
+      { name: 'Over the chasm', done: (s) => s.pos.z < CHASM.north },
+      { name: 'Through the Chronari gate', done: (s) => s.pos.z < WALL.z - 1 },
+      { name: 'Up the cliff', done: (s) => s.pos.z < CLIFF.z + 0.5 && s.pos.y > T - 1.5 },
+      { name: 'Echo Sight is yours', done: (s) => (s as ForestGateSim).has('mural') },
+      { name: 'The three stones are awake', done: (s) => (s as ForestGateSim).has('door') },
+      { name: 'The Time Shrine', done: (s) => s.save.done },
+    ],
+    sparks: [
+      { from: [0, 60], to: [0, 48], n: 5 }, { from: [0, 43], to: [0, 34], n: 4, past: true }, { from: [0, 28], to: [0, 9], n: 6 }, { from: [0, 4], to: [0, 4], n: 1 }, { from: [3, -1], to: [11, -7], n: 4 },
+      ...STAIRS.map((s) => ({ from: [s.x, s.z] as const, to: [s.x, s.z] as const, n: 1, past: true })), { from: [9, -20], to: [3, -24], n: 3 },
+      { from: [7, -30], to: [18, -35], n: 4 }, { from: [-6, -31], to: [-17, -38], n: 4 }, { from: [1, -32], to: [2, -40], n: 3 }, { from: [0, -59], to: [0, -67], n: 4 },
+    ],
+  },
+
   goal(sim) {
     const g = sim as ForestGateSim, p = g.pos, past = g.era === 'past', at = (o: { x: number; z: number }, y = T) => ({ x: o.x, y, z: o.z });
+    const hand = g.target() ? 'use' as const : undefined, back = (help: string) => ({ press: 'timeShift' as const, help });
     if (g.save.done) return { text: 'Level complete. Look for what is still hidden', at: null };
     if (g.has('door')) return { text: 'Reach the Time Shrine', at: at(SHRINE) };
-    if (p.y > T - 1.5 && p.z < CLIFF.z + 0.5) return g.has('mural') ? { text: `Wake the three stones (${g.stones.lit.length}/3)`, at: at({ x: 0, z: DOOR.z }) } : { text: 'Touch the Chronari mural', at: at(MURAL) };
-    if (p.z > CHASM.north) return { text: 'Cross the chasm', at: { x: 0, y: 0, z: CHASM.north - 2 } };
-    if (p.z > WALL.z - 1) return { text: past ? 'The gate is sealed in this age' : 'Pass the Chronari gate', at: { x: 0, y: 0, z: WALL.z } };
-    return { text: past ? 'Climb the ancient stairs' : 'Find a way up the cliff', at: { x: STAIRS[0].x, y: 0, z: STAIRS[0].z + 1 } };
+    if (p.y > T - 1.5 && p.z < CLIFF.z + 0.5) {
+      if (!g.has('mural')) return { text: 'Touch the Chronari mural', at: at(MURAL), press: hand, help: 'Touch it: {use}' };
+      const lit = g.stones.lit.length, text = `Wake the three stones (${lit}/3)`;
+      if (g.sight.active || lit) seen.add(g);
+      if (!seen.has(g)) return { text, at: null, press: 'sight', help: 'The marks show which is first: {sight}' };
+      const next = STONES[(['star', 'sun', 'moon'] as const)[lit] ?? 'moon'];
+      if (next === STONES.moon && !past) return { text, at: at(next), ...back('This stone is whole only long ago: {timeShift}') };
+      if (next === STONES.star && past) return { text, at: at(next), ...back('The roots are gone in the Present: {timeShift}') };
+      return { text, at: at(next), press: hand, help: 'Wake it: {use}' };
+    }
+    if (p.z > CHASM.north) return { text: 'Cross the chasm', at: { x: 0, y: 0, z: CHASM.north - 2 }, ...(past || g.fold?.closed ? {} : { press: 'fold', help: g.aim ? 'Bring the far side here: {fold}' : 'Look at the far side, then {fold}' }) };
+    if (p.z > WALL.z - 1) return { text: past ? 'The gate is sealed in this age' : 'Pass the Chronari gate', at: { x: 0, y: 0, z: WALL.z - 3 }, ...(past ? back('It lies open in the Present: {timeShift}') : {}) };
+    return { text: past ? 'Climb the ancient stairs' : 'Find a way up the cliff', at: { x: STAIRS[0].x, y: 0, z: STAIRS[0].z + 1 }, ...(past ? { press: 'jump', help: 'Up from step to step: {jump}' } : back('Stairs stood here long ago: {timeShift}')) };
   },
 
   teach(sim, say) {
@@ -141,6 +171,8 @@ export const FOREST_GATE_STORY: OpenStory = {
     if (g.has('mural') && !g.has('door')) say('sight', 'Echo Sight shows what time has hidden. Use it near the stones.', 'Press R for Echo Sight: it shows what time has hidden.', 7);
     if (past && near(STONES.star, 8) && !g.stones.isLit('star')) say('roots', 'Living roots close the way. They will not live for ever…', undefined, 6);
   },
+
+  secrets: { 'memory-ledge': 'secret-ledge' },
 
   said: (id) => lore.get(id) ?? null,
 };

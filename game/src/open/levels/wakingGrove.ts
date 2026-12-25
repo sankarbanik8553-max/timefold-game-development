@@ -89,18 +89,37 @@ export const WAKING_GROVE_STORY: OpenStory = {
     };
   },
 
+  brief: {
+    why: 'A light called Aaron into this forest. Follow it, and learn what it can do.',
+    end: { x: OVERLOOK.x, y: CLIFF.top, z: OVERLOOK.z }, patience: 1,
+    steps: [
+      { name: 'The Time Core is yours', done: (s) => (s as WakingGroveSim).has('core') },
+      { name: 'Past the rockfall', done: (s) => s.pos.z < RIDGE.z - 2 },
+      { name: 'Over the gorge', done: (s) => s.pos.z < GORGE.north },
+      { name: 'Up the cliff', done: (s) => s.pos.z < CLIFF.z + 0.5 && s.pos.y > CLIFF.top - 1.5 },
+      { name: 'The Fold is yours', done: (s) => (s as WakingGroveSim).has('stone') || s.pos.z < RAVINE.north },
+      { name: 'Across the ravine', done: (s) => s.pos.z < RAVINE.north },
+      { name: 'The overlook', done: (s) => s.save.done },
+    ],
+    sparks: [
+      { from: [0, 56], to: [0, 37], n: 6 }, { from: [0, 21], to: [0, 9], n: 5, past: true }, { from: [-5, 5], to: [-12, 4], n: 3 }, { from: [-14, 0], to: [-14, -10], n: 5 },
+      { from: [-9, -15], to: [8, -22], n: 6 }, ...ROOT_STEPS.map((s) => ({ from: [s.x, s.z] as const, to: [s.x, s.z] as const, n: 1 })), { from: [8, -35], to: [2, -39], n: 3 },
+      { from: [6, -49], to: [6, -58], n: 4, past: true }, { from: [0, -62], to: [0, -67], n: 3 },
+    ],
+  },
+
   goal(sim) {
     const g = sim as WakingGroveSim, p = g.pos, past = g.era === 'past';
     if (g.save.done) return { text: 'Level complete. Look for what is still hidden', at: null };
-    if (!g.has('core')) return { text: 'Find the source of the light', at: { x: ALTAR.x, y: 1, z: ALTAR.z } };
+    if (!g.has('core')) return { text: 'Find the source of the light', at: { x: ALTAR.x, y: 1, z: ALTAR.z }, press: g.target() ? 'use' : undefined, help: 'Take it: {use}' };
     if (p.y > CLIFF.top - 1.5 && p.z < CLIFF.z + 0.5) {
-      if (!g.has('stone') && p.z > RAVINE.south) return { text: 'Touch the folded stone', at: { x: FOLD_STONE.x, y: CLIFF.top, z: FOLD_STONE.z } };
-      if (p.z > RAVINE.north) return { text: 'Cross the ravine', at: { x: 6, y: CLIFF.top, z: RAVINE.north - 1 } };
+      if (!g.has('stone') && p.z > RAVINE.south) return { text: 'Touch the folded stone', at: { x: FOLD_STONE.x, y: CLIFF.top, z: FOLD_STONE.z }, press: g.target() ? 'use' : undefined, help: 'Touch it: {use}' };
+      if (p.z > RAVINE.north) return { text: 'Cross the ravine', at: { x: 0, y: CLIFF.top, z: RAVINE.north - 3 }, ...(g.fold?.closed ? {} : { press: 'fold', help: g.aim ? 'Bring the far side here: {fold}' : 'Look at the far side, then {fold}' }) };
       return { text: 'Reach the overlook', at: { x: OVERLOOK.x, y: CLIFF.top, z: OVERLOOK.z } };
     }
-    if (p.z > RIDGE.z - 2) return { text: past ? 'Go through the old archway' : 'Find a way past the rockfall', at: { x: 0, y: 1, z: RIDGE.z } };
-    if (p.z > GORGE.north) return { text: past ? 'The gorge is open. What will time bring?' : 'Cross on the fallen tree', at: { x: GREAT_TREE.x, y: 0, z: GORGE.south + 1 } };
-    return { text: past ? 'The cliff is too high in this age' : 'Climb the stones the roots have lifted', at: { x: ROOT_STEPS[0].x, y: 1, z: ROOT_STEPS[0].z + 2 } };
+    if (p.z > RIDGE.z - 2) return { text: past ? 'Go through the old archway' : 'Find a way past the rockfall', at: { x: 0, y: 1, z: RIDGE.z - 3 }, ...(past ? {} : { press: 'timeShift', help: 'Go back to when it was open: {timeShift}' }) };
+    if (p.z > GORGE.north) return { text: past ? 'The gorge is open. What will time bring?' : 'Cross on the fallen tree', at: { x: GREAT_TREE.x, y: 0, z: p.x < GREAT_TREE.x + 4 && !past ? GORGE.north - 2 : GORGE.south + 1 }, ...(past ? { press: 'timeShift', help: 'A tree lies here in the Present: {timeShift}' } : {}) };
+    return { text: past ? 'The cliff is too high in this age' : 'Climb the stones the roots have lifted', at: { x: ROOT_STEPS[0].x, y: 1, z: ROOT_STEPS[0].z + 2 }, ...(past ? { press: 'timeShift', help: 'Steps have grown here in the Present: {timeShift}' } : { press: 'jump', help: 'Up from stone to stone: {jump}' }) };
   },
 
   teach(sim, say) {
@@ -115,6 +134,8 @@ export const WAKING_GROVE_STORY: OpenStory = {
     if (g.has('stone') && g.aim) say('fold', 'See the ring of light far off? Press Fold: that place comes to you.', 'See the ring of light far off? Press F: that place comes to you.', 7);
     if (g.fold?.closed) say('step', 'The two places touch. Step over the shining line.', undefined, 5);
   },
+
+  secrets: { 'relic-seed-jar': 'secret-cellar' },
 
   said: (id) => lore.get(id) ?? null,
 };

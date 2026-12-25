@@ -1,4 +1,4 @@
-// Level 1 rebuilt as open land (?level=1&open) in headless Chromium, with real keys and real touches.
+// Level 1 rebuilt as open land (?level=1) in headless Chromium, with real keys and real touches.
 //   node scripts/open1-test.mjs story   the Core, Time Shift, the fallen tree, the fold stone, the ravine, the end, saving
 //   node scripts/open1-test.mjs touch   a phone: only the buttons he has, layout, no key names
 //   node scripts/open1-test.mjs looks   medium and high quality draw past and present without a shader error
@@ -36,10 +36,10 @@ const hero = () => T('hero()');
 const hold = (k) => page.keyboard.down(k), drop = (k) => page.keyboard.up(k);
 const tap = async (k, ms = 160) => { await hold(k); await sleep(ms); await drop(k); };
 const open = async (quality = 'low') => {
-  await page.goto(`http://localhost:${PORT}/?level=1&open&quality=${quality}&noadapt&shaders`);
+  await page.goto(`http://localhost:${PORT}/?level=1&quality=${quality}&noadapt&shaders`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 90000 });
 };
-const play = async (which = 'new') => { await page.click(`[data-m="${which}"]`); await until(async () => (await T('state()')) === 'playing'); };
+const play = async () => { await page.click('[data-m="new"]'); await until(async () => (await T('state()')) === 'playing'); };
 
 const goal = () => page.locator('.o-goal span').innerText();
 const shown = () => page.evaluate(() => [...document.querySelectorAll('.ob')].filter((e) => e.offsetParent).map((e) => e.dataset.b).sort().join(' '));
@@ -51,10 +51,17 @@ if (part === 'looks') {
     check(`${q}: present and past are drawn`, size.every((s) => s > 20000), size.join(' / '));
     check(`${q}: no shader or page error`, errors.length === 0, errors[0] ?? '');
   }
-} else { await open(); await play(); }
+} else {
+  await open(); await play();
+  check('the level opens with where it leads and why', await T('flying()') && /light called Aaron/.test(await page.locator('.o-intro.on').innerText()));
+  await sleep(500);
+  if (phone) await page.touchscreen.tap(400, 180); else await page.keyboard.press('Space');
+  check('a tap or a key skips it', !(await T('flying()')) && await page.locator('.o-goal').isVisible());
+  check('one task, its step and its gem are on the screen', /^1\/7/.test(await page.locator('.o-goal').innerText()) && await until(() => page.locator('.o-way.on').count()) > 0, (await page.locator('.o-goal').innerText()).replace(/\n/g, ' '));
+}
 
 if (part === 'story') {
-  const slot = await T('slot1()');
+  await T('stand(0,0.6,57,0,-0.1)'); await hold('KeyW'); check('the lights along the way can be picked up', Boolean(await until(async () => (await T('guide()')).sparks >= 3, 9000))); await drop('KeyW');
   check('the first goal is the light', /light/i.test(await goal()), await goal());
   check('nobody to fight', (await T('foes()')).length === 0);
   await tap('KeyT'); await sleep(500); check('no Time Shift before the Core', (await hero()).era === 'present');
@@ -63,6 +70,7 @@ if (part === 'story') {
   check('its story is told', /./.test(await page.locator('.o-note.on').innerText().catch(() => '')));
   await T('stand(0,0.3,17.5,0,0)'); await hold('KeyW'); await sleep(2500); await drop('KeyW');
   check('the rockfall stops him', (await hero()).z > 13, (await hero()).z.toFixed(1));
+  check('beside the rocks the right button glows', Boolean(await until(() => page.locator('.ob-timeShift.want').count(), 5000)), await page.locator('.o-goal strong').innerText());
   await T('stand(0,0.3,17.5,0,0)'); await tap('KeyT'); check('Time Shift works now', Boolean(await until(async () => (await hero()).era === 'past')));
   await hold('KeyW'); check('long ago the archway is open', Boolean(await until(async () => (await hero()).z < 9.5))); await drop('KeyW');
   await tap('KeyT'); await until(async () => (await hero()).era === 'present');
@@ -74,10 +82,16 @@ if (part === 'story') {
   await hold('KeyW'); check('he steps over it', Boolean(await until(async () => (await hero()).z < -60, 15000))); await drop('KeyW');
   await tap('KeyF'); await until(async () => !(await T('fold()')));
   await T('stand(0,6.3,-67.6,0,0)'); await hold('KeyW'); check('the overlook ends the level', Boolean(await until(async () => (await T('save()')).done))); await drop('KeyW');
-  await sleep(400);
-  await open(); await play('continue');
-  const s = await T('save()'); check('progress is still there after a reload', s.done && s.goals.length === 3, s.goals.join(' '));
-  check('the real game’s save is untouched', JSON.stringify(await T('slot1()')) === JSON.stringify(slot));
+  check('the page at the end shows what was won', Boolean(await until(() => page.locator('.modal.complete .stars').count(), 8000)));
+  const won = await T('slot1()');
+  check('the level is complete in the game’s save', won.completedLevels.includes(1) && won.checkpoint === null && won.records['ch1-waking-grove'].best > 0, JSON.stringify(won.completedLevels));
+  await page.click('[data-x="next"]'); await page.waitForURL(/level=2/, { timeout: 40000 });
+  check('the road leads on into Level 2', Boolean(await until(async () => (await page.evaluate(() => window.__timefold?.state())) === 'playing', 60000)));
+  await T('skip()'); await T('stand(0,0.1,27,0,0)'); await until(async () => (await T('slot1()')).checkpoint);
+  const cp = (await T('slot1()')).checkpoint;
+  await page.goto(`http://localhost:${PORT}/?quality=low&noadapt`); await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 60000 });
+  await page.click('[data-m="continue"]'); await page.waitForURL(/level=2/, { timeout: 20000 });
+  check('Continue goes on at the last stone', Boolean(await until(async () => (await page.evaluate(() => window.__timefold?.state())) === 'playing', 60000)) && (await hero()).z < 40, `${cp?.level} ${cp?.id}`);
 }
 
 if (phone) {

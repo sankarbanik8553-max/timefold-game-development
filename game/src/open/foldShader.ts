@@ -8,7 +8,7 @@ import type { Fold, Side } from './fold';
  *   [ox, oz, dx, dz]  where the fold starts and which way it runs
  *   [a, b, k, dy]     the strip along that way, how far it is closed, the difference in height
  *   [far, phi, y0, side limit]  far = 1: the hero stands on the far side, so that side stays still
- *   [on, clearance, time, 0]
+ *   [on, clearance, time, near]  near: land closer to the camera than this fades out of its way
  * Every shader learns to bend, but only the land's own materials (`bends`) and their shadows get the
  * live numbers: heroes and enemies are placed by `bent` and keep their shape.
  * Only the open place calls `installFoldShader`; no other mode is touched.
@@ -58,6 +58,11 @@ gl_Position = projectionMatrix * mvPosition;
 `;
 const CUT = `
 float foldGlow = 0.0;
+// a trunk that passes right before the camera turns to dust there; the sun's straight rays (w = 1) still see it whole
+if (uFold[3].w > 0.0 && abs(gl_FragCoord.w - 1.0) > 1.0e-6) {
+  float nearBy = (1.0 / gl_FragCoord.w) / uFold[3].w;
+  if (nearBy < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > nearBy * 1.6 - 0.6) discard;
+}
 if (uFold[3].x > 0.5) {
   float fs = vFold.x, fa = uFold[1].x, fb = uFold[1].y, fk = uFold[1].z;
   if (fs > fa && fs < fb) {
@@ -132,6 +137,9 @@ export function writeFold(f: Fold | null, side: Side, time: number): void {
   m[8] = side === 'far' ? 1 : 0; m[9] = bow(1 - k); m[10] = f.y0; m[11] = 240 + (15 - 240) * smooth(0.25, 0.9, k);
   m[12] = 1; m[13] = 4.4 * smooth(0.6, 1, k); m[14] = time;
 }
+
+/** How near land may come before it fades: less when the camera is low, so that the ground stays whole. */
+export function writeNear(metres: number): void { foldData[15] = metres; }
 
 /** Where something at `p` on the flat land is drawn right now. */
 export function bent(p: V3, out: THREE.Vector3): THREE.Vector3 {

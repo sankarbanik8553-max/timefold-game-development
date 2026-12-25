@@ -1,5 +1,5 @@
 import type { LevelDef } from '../levels/LevelData';
-import { ROUTE, type LevelRecord, type SaveData } from '../save/SaveData';
+import { routeOf, type LevelRecord, type SaveData } from '../save/SaveData';
 import { levelProgress } from './Progression';
 
 /** Three stars per level. They mark how a level was finished; they buy nothing and unlock nothing. */
@@ -36,6 +36,6 @@ export function finishRun(def: LevelDef, save: SaveData, run: RunResult): Missio
   const newBest = run.whole && (old.best === null || run.time < old.best);
   const stars = MISSIONS.map((m) => m.id).filter((s) => old.stars.includes(s) || earned.includes(s));
   const best = newBest ? run.time : old.best;
-  save.records[def.id] = { best, stars, route: ROUTE };
+  save.records[def.id] = { best, stars, route: routeOf(def.id) };
   return { stars, fresh, best, previousBest: old.best, newBest };
 }

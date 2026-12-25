@@ -112,15 +112,42 @@ export const THORNWOOD_STORY: OpenStory = {
     };
   },
 
+  brief: {
+    why: 'Someone is singing behind the thorns. Find them, and leave this wood together.',
+    end: { x: EDGE.x, y: 0, z: EDGE.z }, patience: 5,
+    steps: [
+      { name: 'The grove gate is open', done: (s) => (s as ThornwoodSim).has('gate') },
+      { name: 'Aerin walks with you', done: (s) => (s as ThornwoodSim).has('aerin') },
+      { name: 'Over the bramble gap', done: (s) => s.pos.z < GAP.north },
+      { name: 'Past the root-bound door', done: (s) => s.pos.z < ROOT_WALL.z - 2 },
+      { name: 'The yard is safe', done: (s) => (s as ThornwoodSim).has('yard') },
+      { name: 'Over the sinkhole', done: (s) => s.pos.z < SINK.north },
+      { name: 'Out of the Thornwood', done: (s) => s.save.done },
+    ],
+    sparks: [
+      { from: [0, 62], to: [5, 56], n: 4 }, { from: [2, 50], to: [0, 42], n: 4, past: true }, { from: [0, 39], to: [0, 30], n: 4 }, { from: [0, 24], to: [0, 19], n: 3 }, { from: [0, 13], to: [0, 3], n: 4, y: 1 },
+      { from: [0, -1], to: [-3, -5], n: 3 }, { from: [0, -15], to: [0, -19], n: 2 }, { from: [15, -20], to: [18, -21.4], n: 2 },
+      { from: [-3, -38], to: [-8, -43], n: 3 }, { from: [-9, -46], to: [-9, -56], n: 4, y: 1 }, { from: [-7, -61], to: [-2, -68], n: 4 },
+    ],
+  },
+
   goal(sim) {
     const g = sim as ThornwoodSim, p = g.pos, past = g.era === 'past', at = (o: { x: number; z: number }) => ({ x: o.x, y: 0, z: o.z });
+    const hand = g.target() ? 'use' as const : undefined, turn = (help: string) => ({ press: 'timeShift' as const, help });
     if (g.save.done) return { text: 'Level complete. Look for what is still hidden', at: null };
-    if (!g.has('gate')) return { text: 'Open the old grove gate', at: at(KEYSTONE) };
-    if (!g.has('aerin')) return p.z > GROVE_WALL.z - 4 ? { text: past ? 'Go through the gate' : 'Thorns fill the gateway now', at: { x: 0, y: 0, z: GROVE_WALL.z } } : { text: past ? 'The voice sings in the Present' : 'Find whoever is singing', at: at(AERIN) };
-    if (p.z > GAP.north) return { text: 'Cross the bramble gap', at: at(POD_BRIDGE) };
-    if (p.z > ROOT_WALL.z - 2) return { text: 'Get past the root-bound door', at: at(g.has('door') ? { x: 0, z: ROOT_WALL.z } : POD_DOOR) };
-    if (!g.has('yard')) { const left = g.foes.filter((f) => f.enemy.alive).length; return left ? { text: `Drive back the Shadowlings: ${left} left`, at: null } : { text: past ? 'Shadows wait here in the Present' : 'Cross the root yard', at: at(YARD) }; }
-    if (p.z > SINK.north) return { text: past ? 'The tree is still standing' : 'Cross the sinkhole', at: { x: FALLEN.x, y: 0, z: SINK.south + 1 } };
+    if (!g.has('gate')) return { text: 'Open the old grove gate', at: at(KEYSTONE), ...(past ? { press: hand, help: 'Touch the key-stone: {use}' } : turn('The key-stone is whole only long ago: {timeShift}')) };
+    if (!g.has('aerin')) {
+      if (p.z > GROVE_WALL.z - 4) return { text: past ? 'Go through the gate' : 'Thorns fill the gateway now', at: { x: 0, y: 0, z: GROVE_WALL.z - 5 }, ...(past ? {} : turn('Long ago no thorns grew here: {timeShift}')) };
+      return { text: past ? 'The voice sings in the Present' : 'Find whoever is singing', at: at(AERIN), ...(past ? turn('Go back to the voice: {timeShift}') : { press: hand, help: 'Talk to her: {use}' }) };
+    }
+    if (p.z > GAP.north) return { text: 'Cross the bramble gap', at: g.has('bridge') ? { x: 0, y: 0, z: GAP.north - 2 } : at(POD_BRIDGE), press: g.has('bridge') ? undefined : hand, help: 'Aerin wakes the seed: {use}' };
+    if (p.z > ROOT_WALL.z - 2) return { text: 'Get past the root-bound door', at: at(g.has('door') ? { x: 0, z: ROOT_WALL.z - 3 } : POD_DOOR), press: g.has('door') ? undefined : hand, help: 'Aerin moves the roots: {use}' };
+    if (!g.has('yard')) {
+      const left = g.foes.filter((f) => f.enemy.alive).length;
+      if (left) return { text: `Drive back the Shadowlings: ${left} left`, at: null, press: 'attack', help: 'Strike: {attack}. Lock on, then Fold to come out behind one' };
+      return { text: past ? 'Shadows wait here in the Present' : 'Cross the root yard', at: at(YARD), ...(past ? turn('Face them: {timeShift}') : {}) };
+    }
+    if (p.z > SINK.north) return { text: past ? 'The tree is still standing' : 'Cross the sinkhole', at: { x: FALLEN.x, y: 0, z: !past && Math.abs(p.x - FALLEN.x) < 4 ? SINK.north - 2 : SINK.south + 1 }, ...(past ? turn('It has fallen across in the Present: {timeShift}') : {}) };
     return { text: 'Leave the Thornwood', at: at(EDGE) };
   },
 
@@ -133,6 +160,8 @@ export const THORNWOOD_STORY: OpenStory = {
     if (g.foes.some((f) => f.enemy.alive)) say('fight', 'Shadowlings! Tap the blade. When one flares, guard or step aside.', 'Shadowlings! Click or J strikes. When one flares, hold C or step aside.', 7);
     if (past && near({ x: FALLEN.x, z: SINK.south + 3 }, 7)) say('sink', 'The tree beside the sinkhole is still standing. For now.', undefined, 5);
   },
+
+  secrets: { 'relic-lantern': 'secret-nest' },
 
   said: (id) => lore.get(id) ?? null,
 };

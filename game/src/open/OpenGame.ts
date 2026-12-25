@@ -18,16 +18,26 @@ import { EnemyViews } from '../enemies/EnemyView';
 import { loadSculpt, SCULPT_IDS, type SculptId } from '../enemies/SculptedEnemy';
 import { Scenery, useScenery } from '../environments/scenery';
 import { THEMES } from '../environments/themes';
-import { sanitizeSave, type Settings } from '../save/SaveData';
-import { createDefaultStorage } from '../save/SaveSystem';
+import { chapterForLevel } from '../config/levels';
+import { AUTOSTART_KEY, CAMPAIGN_LEVELS, campaignLevel, type AutoStart } from '../levels/campaign';
+import type { LevelDef } from '../levels/LevelData';
+import { newlyEarned } from '../progression/achievements';
+import { campaignProgress, continueTarget, nextBuiltLevel } from '../progression/Progression';
+import type { Settings } from '../save/SaveData';
+import { createDefaultStorage, SaveSystem } from '../save/SaveSystem';
 import { UI } from '../ui/UI';
 import { Device } from '../ui/device';
 import { setDrawAlpha } from '../utils/drawn';
 import { makeFoe, type Foe } from './foes';
-import { bent, installFoldShader, standsFree, writeFold } from './foldShader';
+import { Boom, freeLength } from './Boom';
+import { bent, installFoldShader, standsFree, writeFold, writeNear } from './foldShader';
+import { OPEN_SLOTS, counts, foundBefore, recordCheckpoint, recordFind, recordFinish, recordGoal } from './campaign';
+import { Guide, type Goal } from './guide';
+import { GuideView } from './GuideView';
 import { HeroFree } from './HeroFree';
-import { ARENA, FINDS, GATE, GOALS, SKY_LIGHTS, UNDER_GOAL, clamp, groundAt, solidAt, useLand, type V3 } from './land';
+import { ARENA, FINDS, GATE, GOALS, SKY_LIGHTS, UNDER_GOAL, clamp, groundAt, smooth, solidAt, useLand, type V3 } from './land';
 import type { OpenStory } from './story';
+import { OPEN_PLACE_BRIEF } from './openPlace';
 import { OpenHud, nameLevelPlaces, placeName } from './OpenHud';
 import { OpenInput } from './OpenInput';
 import { OpenSim, OPEN_WEAPONS, type OpenEvent } from './OpenSim';
@@ -38,9 +48,13 @@ const KINDS = ['shadowling', 'thornCrawler', 'echoWisp', 'crystalStalker'] as co
 /** From the feet to the middle of the body, where the model hangs. */
 const MIDDLE = 0.8;
 
+/** The flight in from the end of a level: a look at the end, then the way back to him. */
+const LOOK = 2.4, FLIGHT = 4.2;
+
 /**
- * OPEN TEST PLACE ONLY: `?level=open`. A game loop of its own around OpenSim, so nothing in Levels
- * 1–13 is touched. It reads the player's settings and never writes the game's save.
+ * The open land: a game loop of its own around OpenSim. With a story it is a level of the campaign and
+ * writes what is won into the game's save; without one it is the open test place (`?level=open`),
+ * which reads the player's settings and never writes the game's save.
  */
 export class OpenGame {
   onNavigate: ((label: string) => void) | null = null;
@@ -60,7 +74,12 @@ export class OpenGame {
   private store: OpenStore;
   private sim: OpenSim;
   private settings!: Settings;
-  private state: 'loading' | 'menu' | 'playing' | 'paused' = 'loading';
+  private state: 'loading' | 'menu' | 'playing' | 'paused' | 'complete' = 'loading';
+  /** The level as the campaign knows it: its finds, hidden places and number. */
+  private def: LevelDef | null;
+  private game = new SaveSystem(createDefaultStorage());
+  private run = { time: 0, falls: 0, whole: false, shifts: 0, echoes: 0 };
+  private endIn = 0;
   private quality: GraphicsQuality = 'medium';
   private comfort = new Comfort();
   private pixelRatio = 1;
@@ -74,6 +93,7 @@ export class OpenGame {
   private yaw = 0;
   private pitch = -0.12;
   private far = 5.4;
+  private boom = new Boom();
   private focus = new THREE.Vector3();
   private look = new THREE.Vector3(0, 0, -1);
   private eye = new THREE.Vector3();
@@ -90,13 +110,19 @@ export class OpenGame {
   private arcMat = new THREE.MeshBasicMaterial({ color: 0x7ee8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   private sparks: { p: THREE.Points; t: number }[] = [];
   private told = new Set<string>();
+  private guide: Guide;
+  private guideView!: GuideView;
+  private flight: { t: number; high: number[] } | null = null;
+  private introEl = document.createElement('div');
   private v = new THREE.Vector3();
   private readonly portrait = window.matchMedia('(orientation: portrait)');
   private device = new Device(() => { if (this.ui) this.ui.touch = this.device.touch; });
 
   constructor(private container: HTMLElement, private story: OpenStory | null = null) {
     if (story) { useLand(story.plan); nameLevelPlaces(story.places); }
+    this.def = story ? campaignLevel(story.level.number) ?? null : null;
     this.sim = story?.sim() ?? new OpenSim();
+    this.guide = new Guide(story?.brief ?? OPEN_PLACE_BRIEF, () => this.goal());
     this.store = new OpenStore(createDefaultStorage(), story?.slot, story?.flags);
     this.arc = new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 32, 1, -1.25, 2.5).rotateX(-Math.PI / 2), this.arcMat);
     this.arc.visible = false;
@@ -105,8 +131,7 @@ export class OpenGame {
 
   async init(onStep: (step: InitStep, label: string) => void = () => {}): Promise<void> {
     onStep('save', 'Loading the open place…');
-    const raw = await createDefaultStorage().read('slot1').catch(() => null);
-    this.settings = { ...sanitizeSave(raw).settings };
+    this.settings = { ...(await this.game.load()).settings };
     this.settings.characterStyle = sessionCharacterStyle();
     this.sim.load(await this.store.load());
 
@@ -137,6 +162,7 @@ export class OpenGame {
     onStep('world', 'Unfolding the land…');
     useScenery(await Scenery.load(THEMES[(this.story?.level ?? OPEN_LEVEL).environment].scenes, { base: import.meta.env.BASE_URL, anisotropy: this.quality === 'low' ? 2 : 8 }));
     this.view = new OpenView(this.scene, this.renderer, preset, this.story);
+    this.guideView = new GuideView(this.view.land.aetheria, this.scene, this.guide);
 
     onStep('player', 'Finding Aaron…');
     CharacterModel.setStyle(s.characterStyle);
@@ -157,9 +183,9 @@ export class OpenGame {
       onSound: () => { this.audio.unlock(); this.audio.play('ui'); },
     });
     this.ui = new UI(this.container, s, {
-      onNewGame: () => { this.sim.load(newOpenSave()); this.told.clear(); this.save(); this.play(); },
-      onContinue: () => this.play(),
-      onChapters: () => {},
+      onNewGame: () => void this.newGame(),
+      onContinue: () => this.goOn(),
+      onChapters: () => this.openChapters(),
       onSettingsChange: (n) => this.applySettings(n),
       onUiSound: () => { this.audio.unlock(); this.audio.play('ui'); },
     }, {
@@ -167,6 +193,10 @@ export class OpenGame {
       onRestartCheckpoint: () => { this.setPaused(false); this.travel(this.sim.save.checkpoint); },
       onMainMenu: () => { this.setPaused(false); this.toMenu(); },
     });
+    this.introEl.className = 'o-intro';
+    this.introEl.addEventListener('pointerdown', () => this.land());
+    window.addEventListener('keydown', (e) => { if (this.flight && !e.repeat) this.land(); });
+    this.container.appendChild(this.introEl);
     this.dressMenus();
     this.applySettings(s);
     this.audio.prepareBattle();
@@ -222,6 +252,7 @@ export class OpenGame {
   start(): void {
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
+    this.autoStart();
   }
 
   handleBack(): boolean {
@@ -234,21 +265,114 @@ export class OpenGame {
   }
 
   // ---------------------------------------------------------------- menus
+  // ---------------------------------------------------------------- the campaign
+  /** `play` starts the level from its beginning, `resume` goes on from the last stone. */
+  private begin(mode: AutoStart['mode']): void {
+    const fresh = mode !== 'resume' || this.sim.save.done;
+    if (fresh) {
+      this.sim.load({ ...newOpenSave(), checkpoint: PLACES[0].id, got: this.def ? foundBefore(this.def, this.game.data) : [] });
+      this.told.clear();
+      this.save();
+    }
+    this.run = { time: 0, falls: this.sim.falls, whole: fresh, shifts: 0, echoes: 0 };
+    this.endIn = 0;
+    this.play();
+    if (fresh) this.flyIn();
+  }
+  private async newGame(): Promise<void> {
+    if (this.def) {
+      await this.game.resetProgress();
+      const store = createDefaultStorage();
+      for (const s of OPEN_SLOTS) await store.remove(s).catch(() => undefined);
+      if (this.def.number !== 1) { this.goToLevel(1, 'play'); return; }
+    }
+    this.begin('new');
+  }
+  private goOn(): void {
+    if (!this.def) { this.play(); return; }
+    const t = continueTarget(CAMPAIGN_LEVELS, this.game.data);
+    if (!t) return;
+    const mode = t.resume ? 'resume' : 'play';
+    if (t.level === this.def.number) this.begin(mode); else this.goToLevel(t.level, mode);
+  }
+  private openChapters(): void {
+    this.ui.showChapters(campaignProgress(CAMPAIGN_LEVELS, this.game.data), (n) => { if (n === this.def?.number) this.begin('play'); else this.goToLevel(n, 'play'); });
+  }
+  private goToLevel(level: AutoStart['level'], mode?: AutoStart['mode']): void {
+    const u = new URL(location.href);
+    u.searchParams.set('level', String(level));
+    try { if (mode) sessionStorage.setItem(AUTOSTART_KEY, JSON.stringify({ level, mode } satisfies AutoStart)); } catch { /* private mode: the menu shows */ }
+    this.onNavigate?.(level === 'trials' ? 'Opening the Waystone Trials…' : `Opening Level ${level}…`);
+    location.href = u.toString();
+  }
+  /** A level picked on another page starts straight away. */
+  private autoStart(): void {
+    if (!this.def) return;
+    let req: AutoStart | null = null;
+    try { req = JSON.parse(sessionStorage.getItem(AUTOSTART_KEY) ?? 'null') as AutoStart | null; sessionStorage.removeItem(AUTOSTART_KEY); } catch { req = null; }
+    if (req?.level !== this.def.number) return;
+    if (req.mode === 'new') void this.newGame(); else this.begin(req.mode);
+  }
+  /** Something was won: into the game's save, with any badge it brings. */
+  private won(): void {
+    if (!this.def) return;
+    for (const b of newlyEarned(this.game.data, CAMPAIGN_LEVELS)) { this.game.data.achievements.push(b.id); this.ui.toast(`Achievement · ${b.name}`, 'success'); }
+    void this.game.save();
+  }
+
+  private finish(): void {
+    const { def, story, game, run, guide } = this;
+    if (!def || !story || this.state !== 'playing') return;
+    const first = !game.data.completedLevels.includes(def.number), next = nextBuiltLevel(CAMPAIGN_LEVELS, def.number);
+    const missions = recordFinish(def, game.data, { time: run.time, falls: this.sim.falls - run.falls, whole: run.whole });
+    this.won();
+    this.state = 'complete';
+    this.input.enabled = false;
+    this.input.clear();
+    this.input.freeMouse();
+    this.hud.show(false);
+    const go = () => this.ui.playJourney({
+      from: def.number, to: next?.number ?? null, toName: next?.name, character: 'aaron', completed: game.data.completedLevels,
+      calm: this.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      onPhase: (p) => { if (p === 'stamp') this.audio.play('checkpoint'); else if (p === 'unfold') this.audio.play('awaken'); else if (p === 'arrive') this.audio.play('solve'); },
+    });
+    this.ui.showLevelComplete(def.name, run.time, run.shifts, {
+      echoUses: run.echoes, ...counts(def, game.data), number: def.number, chapter: chapterForLevel(def.number)?.name, outro: def.outro, chapterEnding: def.chapterEnding, missions,
+      lights: [guide.taken.size, guide.sparks.length],
+      nextLabel: next ? `Next · Level ${next.number}: ${next.name}` : undefined,
+      onNext: next ? () => void go().then(() => this.goToLevel(next.number, 'play')) : undefined,
+      onAgain: () => { this.ui.hideLevelComplete(); this.state = 'menu'; this.begin('play'); },
+    }, () => { if (!first) this.toMenu(); else void go().then(() => { this.toMenu(); this.ui.journey.close(); }); });
+    this.ui.journey.preload();
+  }
+
   private dressMenus(): void {
+    if (this.def) {
+      this.ui.chapterLabel = `Ch.${this.def.chapter}`;
+      this.ui.configureMenu({ preview: false, altLabel: 'Waystone Trials · character preview', onAlt: () => this.goToLevel('trials') });
+      this.controls();
+      this.ui.showMenu(true, this.canContinue);
+      return;
+    }
     const root = this.ui.root;
     this.ui.configureMenu({ preview: false, altLabel: '← Back to the game', onAlt: () => { this.onNavigate?.('Loading TIMEFOLD…'); location.search = ''; } });
     root.querySelector('[data-m="chapters"]')!.classList.add('hidden');
     if (this.params.has('only')) root.querySelector('[data-m="alt"]')?.classList.add('hidden');
-    const lv = this.story?.level;
-    root.querySelector('[data-m="new"]')!.textContent = lv ? `Start Level ${lv.number}` : 'Start the Open Place';
-    root.querySelector('.menu-foot')!.textContent = lv ? `Level ${lv.number}: ${lv.name}, rebuilt. Your game and its save are not touched.` : 'Open test place. Your game and its save are not touched.';
-    root.querySelector('.controls-ref')!.innerHTML = `
+    root.querySelector('[data-m="new"]')!.textContent = 'Start the Open Place';
+    root.querySelector('.menu-foot')!.textContent = 'Open test place. Your game and its save are not touched.';
+    this.controls();
+    this.ui.showMenu(true, this.canContinue);
+  }
+  private controls(): void {
+    this.ui.root.querySelector('.controls-ref')!.innerHTML = `
       <b>Touch</b> left: move any way · drag anywhere else: look around · buttons on the right<br>
       <b>Keyboard and mouse</b> WASD move · mouse or arrows look · Space jump / up · Shift run · Q dash / boost · C guard / down · click or J strike · F fold · T Time Shift · R Echo Sight · E use · Tab lock on · 1 2 weapons · M map · B equipment<br>
       <b>Controller</b> sticks move and look · A jump · B dash · X strike · Y fold · LB Echo Sight · RB Time Shift · LT guard · RT run · right stick press lock on`;
-    this.ui.showMenu(true, this.canContinue);
   }
-  private get canContinue(): boolean { const s = this.sim.save; return s.checkpoint !== PLACES[0].id || s.got.length > 0 || s.goals.length > 0; }
+  private get canContinue(): boolean {
+    if (this.def) return continueTarget(CAMPAIGN_LEVELS, this.game.data) !== null;
+    const s = this.sim.save; return s.checkpoint !== PLACES[0].id || s.got.length > 0 || s.goals.length > 0;
+  }
 
   private travel(id: string): void {
     this.sim.placeAt(id);
@@ -269,8 +393,44 @@ export class OpenGame {
     this.input.enabled = true;
     this.last = performance.now();
     this.acc = 0;
+    this.guide.begin(this.sim, this.sim.save.sparks);
     this.arrive();
     if (this.portrait.matches) this.setPaused(true);
+  }
+
+  /** First the place it is all about, then the whole way back to where he stands. A tap skips it. */
+  private flyIn(): void {
+    if (this.state !== 'playing') return;
+    const e = this.guide.brief.end, p = this.sim.pos, lv = this.story?.level;
+    const high = Array.from({ length: 25 }, (_, i) => { const k = i / 24, x = e.x + (p.x - e.x) * k, z = e.z + (p.z - e.z) * k; let h = 0; for (const o of [-7, 0, 7]) h = Math.max(h, groundAt('aetheria', x, z + o)); return h; });
+    this.flight = { t: 0, high };
+    this.introEl.innerHTML = `<div><i>${lv ? `LEVEL ${lv.number}` : 'OPEN PLACE'}</i><h2>${lv?.name ?? 'The Broken Plaza'}</h2><p>${this.guide.brief.why}</p></div><span>${this.device.touch ? 'Tap to skip' : 'Click or press a key to skip'}</span>`;
+    this.introEl.classList.add('on');
+    this.hud.show(false);
+    this.input.enabled = false;
+  }
+  /** The flight is over, or was skipped. */
+  private land(): void {
+    if (!this.flight) return;
+    this.flight = null;
+    this.introEl.classList.remove('on');
+    this.input.clear();
+    this.input.enabled = this.state === 'playing';
+    this.hud.show(this.state === 'playing');
+    this.guide.trail = 7;
+    this.arrive();
+  }
+  private fly(dt: number): void {
+    const f = this.flight!, e = this.guide.brief.end, still = this.settings.reduceMotion;
+    f.t += dt;
+    if (f.t >= LOOK + (still ? 0.6 : FLIGHT)) { this.land(); return; }
+    const k = still ? 0 : smooth(0, 1, (f.t - LOOK) / FLIGHT), home = this.camera.position;
+    const i = Math.min(23, Math.floor(k * 24)), rise = f.high[i] + (f.high[i + 1] - f.high[i]) * (k * 24 - i);
+    const over = this.v.set(e.x + (home.x - e.x) * k, rise + 7 + Math.sin(k * Math.PI) * 9, e.z + 15 - Math.min(f.t, LOOK) * (still ? 0 : 0.8) + (home.z - e.z - 13) * k);
+    const near = smooth(0.72, 1, k);
+    const eye = over.lerp(home, near).clone(), down = -0.3 * (1 - near) + this.look.y * near;
+    this.camera.position.copy(eye);
+    this.camera.lookAt(this.v.copy(eye).add(new THREE.Vector3(this.look.x * near, down, this.look.z * near - (1 - near))));
   }
 
   private toMenu(): void {
@@ -282,6 +442,7 @@ export class OpenGame {
   }
 
   private setPaused(p: boolean): void {
+    if (p) this.land();
     if (p && this.state === 'playing') {
       if (this.hud.open) this.hud.toggle(null);
       this.state = 'paused';
@@ -302,6 +463,7 @@ export class OpenGame {
 
   private applySettings(s: Settings): void {
     this.settings = s;
+    if (this.def && this.state !== 'loading') { this.game.data.settings = { ...s }; void this.game.save(); }
     this.audio.setVolumes(s.musicVolume, s.sfxVolume);
     document.body.classList.toggle('reduce-motion', s.reduceMotion);
     CharacterModel.setStyle(s.characterStyle);
@@ -316,9 +478,10 @@ export class OpenGame {
     this.last = now;
     this.elapsed += dt;
     this.adapt(dt);
-    const sim = this.sim, sheet = this.hud.open !== null, playing = this.state === 'playing' && !sheet;
+    const sim = this.sim, sheet = this.hud.open !== null, playing = this.state === 'playing' && !sheet && !this.flight;
     this.input.poll(dt);
     for (const c of this.input.takeCommands()) {
+      if (this.flight) { this.land(); continue; }
       if (c === 'pause') { if (this.state === 'paused') this.setPaused(false); else if (sheet) this.hud.toggle(null); else if (playing) this.setPaused(true); }
       else if (this.state === 'playing') this.hud.toggle(c);
     }
@@ -336,6 +499,7 @@ export class OpenGame {
     const live = this.state === 'paused' || sheet ? 0 : dt, calm = this.settings.reduceMotion;
     writeFold(sim.fold, sim.fold ? sim.fold.side(sim.pos) : 'near', this.elapsed);
     this.placeCamera(live, now);
+    if (this.flight) this.fly(dt);
     this.hero.update(live, this.elapsed, sim, this.v.copy(this.at).setY(this.at.y + MIDDLE));
     this.hero.model.setHurt(playing ? sim.vitality.invulnerable : 0, this.elapsed);
     this.hero.root.visible = this.far > 1.15; // squeezed against a wall: look past him, not into his coat
@@ -344,11 +508,14 @@ export class OpenGame {
     if (this.story) this.hero.model.setCoreVisible(!sim.locked('timeShift'));
     const split = Math.hypot(this.at.x - GATE.x, this.at.y - GATE.y) < 14 && (this.eye.z - GATE.z) * (this.at.z - GATE.z) < 0;
     this.view.update(live, this.elapsed, {
-      world: sim.world, focus: this.at, camera: this.camera.position, save: sim.save, split, skyOpen: sim.skyOpen, gateOpen: sim.gateOpen,
+      world: sim.world, focus: this.flight ? this.v.set(this.camera.position.x, 0, this.camera.position.z - 8) : this.at, camera: this.camera.position, save: sim.save, split, skyOpen: sim.skyOpen, gateOpen: sim.gateOpen,
       past: sim.era === 'past', sight: sim.sight.strength, aim: playing ? sim.aim : null, fold: sim.fold, calm, sim,
     });
+    if (playing) { this.follow(live); this.run.time += live; if (this.endIn > 0 && (this.endIn -= live) <= 0) this.finish(); }
+    this.guideView.update(this.elapsed, calm, sim);
     this.drawHud(live, playing);
     this.camera.updateMatrixWorld();
+    this.pointTheWay(playing);
     if (this.dry) return;
     if (sim.gateOpen || sim.world === 'underfold') this.view.lookThrough(this.camera, [...this.hero.parts, this.arc, ...sim.foes.flatMap((f) => this.enemyViews.root(f.enemy.uid) ?? [])], true);
     this.audio.setBattle(playing && sim.fighting);
@@ -371,7 +538,7 @@ export class OpenGame {
 
   // ---------------------------------------------------------------- the camera
   private turnCamera(dt: number): void {
-    const t = this.input.takeLook(), sim = this.sim;
+    const t = this.input.takeLook(dt), sim = this.sim;
     this.yaw -= t.x;
     this.pitch = clamp(this.pitch - t.y, -1.25, 1.05);
     this.turned = Math.abs(t.x) + Math.abs(t.y) > 0.0005 ? 0 : this.turned + dt;
@@ -379,7 +546,7 @@ export class OpenGame {
     if (sim.lock && !sim.lock.away && this.turned > 0.25) {
       bent(sim.lock.pos, this.v);
       ease(Math.atan2(-(this.v.x - sim.pos.x), -(this.v.z - sim.pos.z)), 5);
-    } else if (this.turned > 0.9 && Math.abs(this.input.x) > 0.35 && this.input.y > -0.3) this.yaw -= this.input.x * dt * 0.75; // running in a curve: it follows a little
+    } // otherwise it turns only when the player turns it
     this.aimLook();
   }
   private aimLook(): void {
@@ -406,18 +573,20 @@ export class OpenGame {
     const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw), side = fly ? 0 : 0.62;
     const ox = this.focus.x, oy = this.focus.y + (fly ? 1.1 : 1.62), oz = this.focus.z;
     const spot = (d: number, out: THREE.Vector3) => out.set(ox + (rx * side * Math.min(1, d / 2)) - this.look.x * d, oy - this.look.y * d, oz + (rz * side * Math.min(1, d / 2)) - this.look.z * d);
-    let free = want;
-    for (let d = 0.6; d <= want; d += 0.4) if (this.wall(spot(d, this.v))) { free = Math.max(0.55, d - 0.45); break; }
-    this.far = free < this.far ? free : this.far + (free - this.far) * k(4);
+    const target = freeLength(want, (d, off) => { spot(d, this.v); this.v.x += rx * off; this.v.z += rz * off; return this.wall(this.v); });
+    this.far = this.boom.update(dt, target);
     spot(this.far, this.eye);
     this.camera.position.copy(this.eye);
+    const low = this.eye.y - groundAt(this.sim.world, this.eye.x, this.eye.z, this.eye.y);
+    writeNear(this.sim.fold ? 0 : clamp(low * 1.2, 0, 1.8));
     if (this.shake > 0) {
-      for (const a of ['x', 'y', 'z'] as const) this.camera.position[a] += (Math.random() - 0.5) * this.shake;
+      // a short nod, not a rattle
+      this.camera.position.y += Math.sin(now * 0.055) * this.shake * 0.45;
       this.shake = Math.max(0, this.shake - dt * 0.5);
     }
     this.camera.lookAt(this.v.copy(this.camera.position).add(this.look));
-    const w = this.settings.reduceMotion ? 0 : fly ? clamp((speed - 10) / 8, 0, 1) * 9 : clamp((speed - 6.5) / 9, 0, 1) * 6;
-    if (Math.abs(w - this.wide) > 0.02) { this.wide += (w - this.wide) * k(5); this.lens(); }
+    const w = this.settings.reduceMotion ? 0 : fly ? clamp((speed - 10) / 8, 0, 1) * 9 : clamp((speed - 7.5) / 9, 0, 1) * 5;
+    if (Math.abs(w - this.wide) > 0.02) { this.wide += (w - this.wide) * k(2.5); this.lens(); }
   }
 
   // ---------------------------------------------------------------- what is drawn
@@ -473,14 +642,43 @@ export class OpenGame {
     const { sim } = this;
     this.ui.update(dt);
     if (this.state === 'menu') return;
-    this.hud.update(playing || this.hud.open ? Math.max(dt, 0.016) : 0, sim, { yaw: this.yaw, touch: this.device.touch, goal: this.goal(), story: this.story !== null });
+    this.hud.update(playing || this.hud.open ? Math.max(dt, 0.016) : 0, sim, { yaw: this.yaw, touch: this.device.touch, goal: this.guide.goal, guide: this.guide, story: this.story !== null });
     this.echoFx.setStrength(sim.sight.strength);
     this.post?.setEcho(sim.sight.strength);
     this.post?.setEraBlend(sim.world === 'underfold' ? 0.5 : this.view.eraBlend);
     if (playing) this.teach();
   }
 
-  private goal(): { text: string; at: V3 | null } {
+  /** Steps done and lights picked up. */
+  private follow(dt: number): void {
+    const { guide, sim, audio } = this;
+    for (const e of guide.update(dt, sim)) {
+      if (e.type === 'step') { if (!sim.save.done) { this.hud.say(`✓ ${e.name}`, 2.8, 'good', 1); audio.play('checkpoint'); } }
+      else {
+        audio.chime(e.row);
+        this.spark(e.at, 0xffcf7a, 8);
+        sim.energy = Math.min(100, sim.energy + 6);
+        sim.vitality.hp = Math.min(sim.vitality.max, sim.vitality.hp + 3);
+        sim.save.sparks = [...guide.taken];
+      }
+    }
+  }
+
+  /** The gem over the next task, or the arrow at the edge of the picture that turns towards it. */
+  private pointTheWay(playing: boolean): void {
+    const { goal: g, far } = this.guide, w = this.container.clientWidth, h = this.container.clientHeight;
+    if (!playing || !g.at || far === null || far < 3.2 || this.sim.lock) { this.hud.way(null); return; }
+    const p = bent(g.at, this.v); p.y += 2.1;
+    p.applyMatrix4(this.camera.matrixWorldInverse);
+    const back = p.z > -0.2, sx = p.x, sy = back ? Math.min(0, p.y) : p.y;
+    p.applyMatrix4(this.camera.projectionMatrix);
+    const rx = w * 0.33, ry = h * 0.3, x = p.x * w / 2, y = -p.y * h / 2;
+    if (!back && Math.hypot(x / rx, y / ry) < 1) { this.hud.way({ x: w / 2 + x, y: h / 2 + y, off: false, turn: 0, far }); return; }
+    const a = back ? Math.atan2(-sy, sx || 0.01) : Math.atan2(y, x);
+    this.hud.way({ x: w / 2 + Math.cos(a) * rx, y: h / 2 + Math.sin(a) * ry, off: true, turn: a, far });
+  }
+
+  private goal(): Goal {
     if (this.story) return this.story.goal(this.sim);
     const { sim } = this, s = sim.save, p = sim.pos;
     const near = <T extends V3>(list: readonly T[]) => [...list].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z))[0];
@@ -540,8 +738,8 @@ export class OpenGame {
       case 'blocked': audio.play('guardStop'); this.shake = calm ? 0 : 0.05; break;
       case 'hurt': audio.play('playerHurt'); hud.flashHurt(); this.shake = calm ? 0 : 0.14; break;
       case 'respawn': audio.play('dormant'); this.arrive(false); break;
-      case 'era': { const past = sim.era === 'past', p = this.onScreen(); audio.play(past ? 'shiftPast' : 'shiftPresent'); audio.setEra(past); this.shiftFx.play(p.x, p.y, past); break; }
-      case 'sightOn': { audio.play('echoOn'); const p = this.onScreen(); this.echoFx.open(p.x, p.y); break; }
+      case 'era': { const past = sim.era === 'past', p = this.onScreen(); this.run.shifts++; audio.play(past ? 'shiftPast' : 'shiftPresent'); audio.setEra(past); this.shiftFx.play(p.x, p.y, past); break; }
+      case 'sightOn': { this.run.echoes++; audio.play('echoOn'); const p = this.onScreen(); this.echoFx.open(p.x, p.y); break; }
       case 'sightOff': audio.play('echoOff'); break;
       case 'deny': audio.play('deny'); if (e.text) hud.say(e.text, 2.6, 'warn'); break;
       case 'fold': audio.play(e.quick ? 'phantomSplit' : 'door'); this.shake = calm || e.quick ? 0 : 0.07; break;
@@ -558,7 +756,7 @@ export class OpenGame {
         break;
       }
       case 'lit': audio.play('solve'); break;
-      case 'goal': if (this.story) { audio.play(e.id === 'overlook' ? 'solve' : 'awaken'); this.tell(e.id); this.save(); break; }
+      case 'goal': if (this.story) { audio.play(e.id === 'overlook' ? 'solve' : 'awaken'); this.tell(e.id); recordGoal(this.game.data, e.id); this.won(); this.save(); break; }
         audio.play('solve'); hud.say(`${GOALS.find((g) => g.id === e.id)!.name}: lit`, 3, 'good', 1); this.save(); break;
       case 'skyOpen': audio.play('awaken'); hud.say('All three shine. The plaza folds gravity away: step into its light and fly.', 8, 'good', 2); break;
       case 'light': audio.play('collect'); hud.say(`Light of the sky ${sim.save.lights.length} of 3`, 2.5, 'good', 1); this.save(); break;
@@ -574,10 +772,10 @@ export class OpenGame {
         this.save();
         break;
       }
-      case 'found': { audio.play('collect'); const f = FINDS.find((o) => o.id === e.id)!; this.spark(f, f.hidden ? 0xffcf7a : 0x9ff4ff, 24); if (this.story) { this.tell(e.id); this.save(); break; } hud.say(`Time shard ${sim.save.got.length} of ${FINDS.length}`, 1.8, 'good'); this.save(); break; }
+      case 'found': { audio.play('collect'); const f = FINDS.find((o) => o.id === e.id)!; this.spark(f, f.hidden ? 0xffcf7a : 0x9ff4ff, 24); if (this.story) { this.tell(e.id); if (this.def) recordFind(this.def, this.story, this.game.data, e.id); this.won(); this.save(); break; } hud.say(`Time shard ${sim.save.got.length} of ${FINDS.length}`, 1.8, 'good'); this.save(); break; }
       case 'wave': audio.play('enemyTelegraph'); hud.say(e.n === 1 ? 'They come from all sides!' : 'Once more!', 2.6, 'warn', 1); break;
-      case 'checkpoint': audio.play('checkpoint'); this.save(); break;
-      case 'done': audio.play('solve'); this.save(); if (this.story) break; hud.say('You reached the last light. Open the map to try any place again.', 10, 'good', 3); break;
+      case 'checkpoint': audio.play('checkpoint'); if (this.def && !sim.save.done) { recordCheckpoint(this.def, this.game.data, e.id); void this.game.save(); } this.save(); break;
+      case 'done': audio.play('solve'); this.save(); if (this.story) { this.endIn = 2.2; break; } hud.say('You reached the last light. Open the map to try any place again.', 10, 'good', 3); break;
     }
   }
 
@@ -595,6 +793,7 @@ export class OpenGame {
     this.focus.copy(this.before);
     if (turn) { this.yaw = Math.atan2(-this.sim.fx, -this.sim.fz); this.pitch = -0.1; }
     this.far = 5.4;
+    this.boom.set(5.4);
     this.foeWas.clear();
     this.hero.forget();
     this.audio.setEra(this.sim.world === 'underfold');
@@ -649,7 +848,23 @@ export class OpenGame {
       stand: (x: number, y: number, z: number, yaw = this.yaw, pitch = this.pitch) => { sim.pos.x = x; sim.pos.y = y; sim.pos.z = z; sim.vel = { x: 0, y: 0, z: 0 }; sim.fx = -Math.sin(yaw); sim.fz = -Math.cos(yaw); this.arrive(false); this.yaw = yaw; this.pitch = pitch; },
       look: (yaw: number, pitch: number) => { this.yaw = yaw; this.pitch = pitch; },
       give: (goals: string[], lights: string[]) => { sim.save.goals = goals as typeof sim.save.goals; sim.save.lights = lights; },
+      begin: (mode: AutoStart['mode']) => this.begin(mode),
+      /** Every frame's camera while `seconds` pass undrawn: where it stands, how far off, how it looks. */
+      trace: (seconds: number, step = 1 / 60) => {
+        const out: number[][] = [];
+        this.renderer.setAnimationLoop(null);
+        this.dry = true;
+        for (let t = 0; t < seconds; t += step) { this.frame(this.last + step * 1000); const c = this.camera.position; out.push([c.x, c.y, c.z, this.far, this.yaw, this.camera.fov, this.at.x, this.at.y, this.at.z]); }
+        this.dry = false;
+        this.renderer.setAnimationLoop((t) => this.frame(t));
+        this.last = performance.now();
+        return out;
+      },
       go: () => { if (this.state === 'menu') this.play(); },
+      fly: () => { this.flyIn(); return this.flight !== null; },
+      flying: () => this.flight !== null,
+      skip: () => this.land(),
+      guide: () => ({ at: this.guide.at, steps: this.guide.brief.steps.length, goal: { ...this.guide.goal }, helping: this.guide.helping, trail: this.guide.trail, sparks: this.guide.taken.size, of: this.guide.sparks.length }),
       /** Let `seconds` pass without drawing, then draw one picture and hand it over. */
       photo: (seconds = 0.2): string => {
         this.renderer.setAnimationLoop(null);

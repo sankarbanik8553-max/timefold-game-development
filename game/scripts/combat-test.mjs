@@ -52,7 +52,7 @@ function helpers(page) {
     pos: () => tf('player()'),
     shot: async (name) => { if (SHOTS) await page.screenshot({ path: `${shotDir}/${name}.png` }); },
     async open(level) {
-      await page.goto(`${BASE}?level=${level}&quality=low&noadapt`);
+      await page.goto(`${BASE}?side&level=${level}&quality=low&noadapt`);
       await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
       await tf("start('play')");
       await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 20000 });

@@ -1,4 +1,4 @@
-// Levels 2, 3 and 4 rebuilt as open land (?level=N&open) in headless Chromium, with real keys.
+// Levels 2, 3 and 4 rebuilt as open land (?level=N) in headless Chromium, with real keys.
 //   node scripts/open-ch1-test.mjs 2|3|4   the story steps in order, saving, no page error
 //   node scripts/open-ch1-test.mjs looks   high quality draws past and present of each without a shader error
 //   node scripts/open-ch1-test.mjs touch   a phone: the layout holds, and only the powers he has are shown
@@ -34,10 +34,10 @@ const hero = () => T('hero()'), goals = async () => (await T('save()')).goals;
 const tap = async (k) => { await page.keyboard.down(k); await sleep(160); await page.keyboard.up(k); };
 const walk = async (done, ms = 20000) => { await page.keyboard.down('KeyW'); const r = await until(async () => done(await hero()), ms); await page.keyboard.up('KeyW'); return Boolean(r); };
 const open = async (level, quality = 'low') => {
-  await page.goto(`http://localhost:${PORT}/?level=${level}&open&quality=${quality}&noadapt&shaders`);
+  await page.goto(`http://localhost:${PORT}/?level=${level}&quality=${quality}&noadapt&shaders`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 90000 });
 };
-const play = async (which = 'new') => { await page.click(`[data-m="${which}"]`); await until(async () => (await T('state()')) === 'playing'); };
+const play = async (which = 'play') => { await T(`begin('${which}')`); await until(async () => (await T('state()')) === 'playing'); await T('skip()'); };
 const era = async (e) => { if ((await hero()).era !== e) await tap('KeyT'); return Boolean(await until(async () => (await hero()).era === e)); };
 /** Set him down, wait for the hand button to call, press it. */
 const use = async (x, y, z) => { await T(`stand(${x},${y},${z},0,-0.1)`); await until(() => page.locator('.ob-use.call').count()); await tap('KeyE'); await sleep(250); };
@@ -53,6 +53,7 @@ const fight = async (flag, ms = 60000) => {
   return (await goals()).includes(flag);
 };
 
+const ID = { 2: 'proto-forest-gate', 3: 'ch1-thornwood', 4: 'ch1-heartwood' };
 const STORY = {
   async 2() {
     check('nobody to fight and nothing to fight with', (await T('foes()')).length === 0 && !(await page.locator('.ob-attack').isVisible()));
@@ -96,11 +97,11 @@ const STORY = {
 
 if (STORY[part]) {
   await open(part); await play();
-  const slot = JSON.stringify(await T('slot1()'));
   await STORY[part]();
-  await sleep(400); await open(part); await play('continue');
-  check('progress is still there after a reload', (await T('save()')).done, (await goals()).join(' '));
-  check('the real game’s save is untouched', JSON.stringify(await T('slot1()')) === slot);
+  check('the page at the end shows what was won', Boolean(await until(() => page.locator('.modal.complete .stars').count(), 8000)));
+  const won = await T('slot1()');
+  check('the level is complete in the game’s save', won.completedLevels.includes(+part) && won.checkpoint === null && won.records[ID[part]].best > 0, JSON.stringify(won.completedLevels));
+  if (part === '3') check('Aerin is with him from now on', won.unlockedCharacters.includes('aerin'));
 }
 if (part === 'looks') for (const L of [2, 3, 4]) {
   await open(L, 'high');

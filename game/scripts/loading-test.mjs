@@ -56,7 +56,7 @@ const sampleBar = (page) => page.evaluate(() => {
 try {
   // ---------------------------------------------------------------- desktop
   {
-    const { ctx, page, errors, release } = await openHeld({ viewport: { width: 1600, height: 900 } }, `${BASE}?level=1&quality=low&noadapt`);
+    const { ctx, page, errors, release } = await openHeld({ viewport: { width: 1600, height: 900 } }, `${BASE}?side&level=1&quality=low&noadapt`);
     await page.waitForSelector('#loading .ls-logo', { state: 'visible', timeout: 15000 });
     check('Loading screen is on screen at once', await page.isVisible('#loading'));
     await page.waitForFunction(() => {
@@ -131,10 +131,10 @@ try {
   {
     const ctx0 = await browser.newContext({ ...devices['Pixel 7 landscape'] });
     const p0 = await ctx0.newPage();
-    await p0.goto(`${BASE}?level=1&quality=low&noadapt`, { waitUntil: 'commit' });
+    await p0.goto(`${BASE}?side&level=1&quality=low&noadapt`, { waitUntil: 'commit' });
     await ctx0.close();
 
-    const { ctx, page, errors, release } = await openHeld({ ...devices['Pixel 7 landscape'] }, `${BASE}?level=1&quality=low&noadapt`, { failAmbience: true });
+    const { ctx, page, errors, release } = await openHeld({ ...devices['Pixel 7 landscape'] }, `${BASE}?side&level=1&quality=low&noadapt`, { failAmbience: true });
     // destination requested by the website / another page: autostart Level 1
     await page.evaluate(() => sessionStorage.setItem('timefold:autostart', JSON.stringify({ level: 1, mode: 'play' })));
     await page.reload({ waitUntil: 'commit' });
@@ -169,7 +169,7 @@ try {
     const page = await ctx.newPage();
     await page.route('**/assets/index-*.js', (r) => r.abort());
     await page.clock.install();
-    await page.goto(`${BASE}?level=1`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}?side&level=1`, { waitUntil: 'domcontentloaded' });
     await page.clock.fastForward(31000);
     const shown = await page.isVisible('.ls-error');
     check('Blocked game files: error with Reload instead of waiting forever', shown && (await page.isVisible('.ls-reload')), await page.textContent('.ls-error-detail'));

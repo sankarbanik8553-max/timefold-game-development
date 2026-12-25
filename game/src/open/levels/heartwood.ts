@@ -3,10 +3,11 @@ import { scenery, type ScanModel } from '../../environments/scenery';
 import { glyphTexture } from '../../environments/glyphs';
 import { HEARTWOOD } from '../../levels/data/heartwood';
 import { rnd, terrain } from '../land';
+import type { OpenSim } from '../OpenSim';
 import type { OpenStory } from '../story';
 import { aerinAlong, bough, seedPods } from './forestThings';
 import { HeartwoodSim } from './HeartwoodSim';
-import { ANCHOR_B, ANCHOR_C, EDGE, HEART, HEARTWOOD_LAND, HEART_WALL, MOON_BRIDGE, MOON_ISLE, NOW_STONES, PAST_STONES, PILLARS, POD_MOON, POD_STAR, POD_SUN, RIFT, ROOTS, STAR_STEPS, STAR_WALL, START, SUN_ROCK, SUN_STAIRS, SUN_VINES, type Root } from './heartwoodLand';
+import { ANCHOR_B, ANCHOR_C, EDGE, HEART, HEARTWOOD_LAND, HEART_WALL, MOON_BRIDGE, MOON_ISLE, NOW_STONES, PAST_STONES, PILLARS, POD_MOON, POD_STAR, POD_SUN, RIFT, ROOTS, STAR_STEPS, STAR_WALL, START, SUN_ROCK, THORNS, SUN_STAIRS, SUN_VINES, type Root } from './heartwoodLand';
 
 const CYAN = 0x4fe8ff, GOLD = 0xffcf7a, TEAL = 0x7be6c4;
 const item = (id: string) => HEARTWOOD.interactables?.find((i) => i.id === id)?.lore;
@@ -21,6 +22,7 @@ const lore = new Map<string, { title: string; text: string }>([
   ['edge', { title: HEARTWOOD.chapterEnding?.title ?? '', text: HEARTWOOD.chapterEnding?.text ?? '' }],
 ]);
 
+const lit = (s: OpenSim) => (s as HeartwoodSim).has('roots') ? 3 : (s as HeartwoodSim).roots.lit.length;
 export const HEARTWOOD_STORY: OpenStory = {
   plan: HEARTWOOD_LAND,
   level: { ...HEARTWOOD, bounds: { minX: 0, maxX: -60 }, blocks: [], unstables: [], movers: [], triggers: [], decor: [], interactables: [], collectibles: [], puzzles: [], doors: [], echoes: [] },
@@ -142,17 +144,48 @@ export const HEARTWOOD_STORY: OpenStory = {
     };
   },
 
+  brief: {
+    why: 'The oldest tree of Aetheria is dying. Wake its three roots, and its heart will beat again.',
+    end: { x: EDGE.x, y: 0, z: EDGE.z }, patience: 5,
+    steps: [
+      { name: 'The Sun root is awake', done: (s) => lit(s) > 0 },
+      { name: 'The Moon root is awake', done: (s) => lit(s) > 1 },
+      { name: 'All three roots are awake', done: (s) => (s as HeartwoodSim).has('roots') },
+      { name: 'The Heartwood beats again', done: (s) => (s as HeartwoodSim).has('heart') },
+      { name: 'Across the rift', done: (s) => s.pos.z < RIFT.north },
+      { name: 'The thorns are gone', done: (s) => (s as HeartwoodSim).has('thorns') },
+      { name: 'The forest is saved', done: (s) => s.save.done },
+    ],
+    sparks: [
+      { from: [0, 61], to: [-3, 51], n: 4 }, { from: [-7, 48], to: [-18, 47], n: 5 }, { from: [2, 42], to: [8, 40], n: 3 }, { from: [13, 40], to: [19, 40], n: 3, y: 1 },
+      { from: [4, 34], to: [1, 26], n: 4 }, { from: [0, 12], to: [4, 9], n: 3 }, { from: [0, 2], to: [0, -9], n: 5, past: true }, { from: [2, -19], to: [0, -23], n: 3 },
+      ...PAST_STONES.map((s) => ({ from: [s.x, s.z] as const, to: [s.x, s.z] as const, n: 1, y: 1 })), { from: [0, -34.8], to: [0, -34.8], n: 1, y: 1 }, ...NOW_STONES.map((s) => ({ from: [s.x, s.z] as const, to: [s.x, s.z] as const, n: 1, y: 1 })),
+      { from: [0, -49], to: [0, -54], n: 3 }, { from: [0, -64], to: [0, -68], n: 3 },
+    ],
+  },
+
   goal(sim) {
     const g = sim as HeartwoodSim, p = g.pos, past = g.era === 'past', at = (o: { x: number; z: number; y?: number }) => ({ x: o.x, y: o.y ?? 0, z: o.z });
+    const hand = g.target() ? 'use' as const : undefined, turn = (help: string) => ({ press: 'timeShift' as const, help });
+    const pod = (where: { x: number; z: number }, text: string) => ({ text, at: at(where), press: hand, help: 'Aerin wakes the seed: {use}' });
     if (g.save.done) return { text: 'Chapter 1 complete. Look for what is still hidden', at: null };
     if (!g.has('roots')) {
-      const next = (['sun', 'moon', 'star'] as const)[g.roots.lit.length];
-      return next === 'sun' ? { text: 'Wake the three roots in their order', at: at(ROOTS.sun) } : { text: `Wake the ${next === 'moon' ? 'Moon' : 'Star'} root`, at: at(next === 'star' && p.z > STAR_WALL.z ? { x: 0, z: STAR_WALL.z } : ROOTS[next]) };
+      const next = (['sun', 'moon', 'star'] as const)[g.roots.lit.length], wake = { press: hand, help: 'Wake it: {use}' };
+      if (next === 'sun') return !g.has('pod-sun') && p.y < 2.5 ? pod(POD_SUN, 'Wake the three roots in their order') : { text: 'Wake the Sun root, up on the rock', at: at(ROOTS.sun), ...wake };
+      if (next === 'moon') {
+        if (!g.has('pod-moon') && Math.hypot(p.x - MOON_ISLE.x, p.z - MOON_ISLE.z) > MOON_ISLE.r + 1) return pod(POD_MOON, 'Wake the Moon root');
+        return { text: 'Wake the Moon root', at: at(ROOTS.moon), ...(past ? wake : turn('Its stone is whole only long ago: {timeShift}')) };
+      }
+      if (!g.has('pod-star') && p.z > STAR_WALL.z) return pod(POD_STAR, 'Wake the Star root');
+      return { text: 'Wake the Star root', at: at(ROOTS.star), ...wake };
     }
-    if (!g.has('heart')) return { text: 'Touch the Heartwood', at: at(p.z > HEART_WALL.z ? { x: 0, z: HEART_WALL.z } : HEART) };
-    if (p.z > RIFT.south) return { text: past ? 'Cross the rift: the stones are whole here' : 'The stones of the rift are broken now', at: at(PAST_STONES[0]) };
-    if (p.z > RIFT.north) return { text: p.z > ANCHOR_B.z - 2 ? (past ? 'A ward bars the way in this age' : 'Jump on to the stone ahead') : past ? 'Go through: the crystal has not grown yet' : 'Crystal bars the way in this age', at: at(ANCHOR_C) };
-    if (!g.has('thorns')) return { text: `Clear the thorns: ${g.foes.filter((f) => f.enemy.alive).length || 2} left`, at: null };
+    if (!g.has('heart')) return { text: 'Touch the Heartwood', at: at(p.z > HEART_WALL.z ? { x: 0, z: HEART_WALL.z - 3 } : HEART), press: hand, help: 'Touch it: {use}' };
+    if (p.z > RIFT.south) return { text: past ? 'Cross the rift: the stones are whole here' : 'The stones of the rift are broken now', at: at(PAST_STONES[0]), ...(past ? { press: 'jump', help: 'From stone to stone: {jump}' } : turn('They are whole long ago: {timeShift}')) };
+    if (p.z > RIFT.north) {
+      if (p.z > ANCHOR_B.z - 2) return { text: past ? 'A ward bars the way in this age' : 'Jump on to the stone ahead', at: at(ANCHOR_C), ...(!past ? { press: 'jump', help: 'Run and leap: {jump}' } : p.z < ANCHOR_B.z + ANCHOR_B.r ? turn('It is gone in the Present: {timeShift}') : {}) };
+      return { text: past ? 'Go through: the crystal has not grown yet' : 'Crystal bars the way in this age', at: at(ANCHOR_C), ...(past ? {} : turn('It has not grown long ago: {timeShift}')) };
+    }
+    if (!g.has('thorns')) { const left = g.foes.filter((f) => f.enemy.alive).length; return { text: `Clear the thorns: ${left || 2} left`, at: left ? null : at(THORNS[0]), ...(left ? { press: 'attack', help: 'Strike after the thorns burst: {attack}' } : past ? turn('They grow in the Present: {timeShift}') : {}) }; }
     return { text: 'Go to the forest’s edge', at: at(EDGE) };
   },
 
@@ -167,6 +200,8 @@ export const HEARTWOOD_STORY: OpenStory = {
     if (!past && near(ANCHOR_C, 2.6)) say('crystal', 'Frozen time, grown after the disaster. Before it, the way was clear.', undefined, 6);
     if (g.foes.some((f) => f.enemy.alive)) say('thorns', 'Their thorns burst all round after a long bristle. Step back, then strike.', undefined, 7);
   },
+
+  secrets: { 'relic-ring': 'secret-hollow' },
 
   said: (id) => lore.get(id) ?? null,
 };

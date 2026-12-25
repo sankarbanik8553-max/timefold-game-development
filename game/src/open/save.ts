@@ -6,7 +6,7 @@ export const OPEN_SLOT = 'open-place';
 
 export { PLACES, type Place } from './land';
 
-export interface OpenSave { v: 1; checkpoint: string; goals: GoalId[]; lights: string[]; got: string[]; done: boolean }
+export interface OpenSave { v: 1; checkpoint: string; goals: GoalId[]; lights: string[]; got: string[]; done: boolean; /** Lights of the way already picked up, by number. */ sparks?: number[] }
 export const newOpenSave = (): OpenSave => ({ v: 1, checkpoint: PLACES[0].id, goals: [], lights: [], got: [], done: false });
 
 /** Only what this version knows survives; anything broken falls back to a fresh start. */
@@ -17,6 +17,7 @@ export function sanitizeOpen(raw: unknown, flags: readonly string[] = GOALS.map(
   return {
     v: 1, checkpoint: o.checkpoint!, goals: list(o.goals, flags as GoalId[]), lights: list(o.lights, SKY_LIGHTS.map((l) => l.id)),
     got: list(o.got, FINDS.map((f) => f.id)), done: o.done === true,
+    ...(Array.isArray(o.sparks) && o.sparks.length ? { sparks: [...new Set(o.sparks.filter((n) => Number.isInteger(n) && n >= 0 && n < 200))] } : {}),
   };
 }
 

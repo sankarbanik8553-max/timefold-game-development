@@ -580,6 +580,8 @@ export class UI {
       number?: number; chapter?: string; outro?: string; chapterEnding?: LoreEntry;
       nextLabel?: string; onNext?: () => void;
       missions?: MissionOutcome; onAgain?: () => void;
+      /** Open levels: lights picked up along the way. They keep a best time, but no Past Self runs beside. */
+      lights?: [number, number];
     },
     onContinue: () => void,
   ): void {
@@ -587,10 +589,10 @@ export class UI {
     const ss = Math.floor(seconds % 60).toString().padStart(2, '0');
     const finds: [string, [number, number] | undefined][] = [
       ['Memory Fragments', extra.memories], ['Relics', extra.relics], ['Data Logs', extra.logs],
-      ['Time Shards', extra.shards], ['Rubies', extra.rubies], ['Hidden Places', extra.secrets],
+      ['Time Shards', extra.shards], ['Rubies', extra.rubies], ['Hidden Places', extra.secrets], ['Lights', extra.lights],
     ];
     const findIcon: Record<string, PaintedIcon> = {
-      'Memory Fragments': 'memory', Relics: 'relic', 'Data Logs': 'log', 'Time Shards': 'shard', Rubies: 'ruby', 'Hidden Places': 'secret',
+      'Memory Fragments': 'memory', Relics: 'relic', 'Data Logs': 'log', 'Time Shards': 'shard', Rubies: 'ruby', 'Hidden Places': 'secret', Lights: 'shard',
     };
     const findHtml = finds
       .filter(([, v]) => v && v[1] > 0)
@@ -606,7 +608,7 @@ export class UI {
           </li>`).join('')}</ul>
         <p class="best">${m.newBest
           ? m.previousBest === null
-            ? 'Your Past Self now remembers this run. Play again to race it.'
+            ? extra.lights ? 'Your best time is saved. Play again to beat it.' : 'Your Past Self now remembers this run. Play again to race it.'
             : `New best time! ${(m.previousBest - m.best!).toFixed(1)} s faster than your Past Self.`
           : m.best !== null ? `Your Past Self's time: ${clock(m.best)}` : 'Play from the start to record your Past Self.'}</p>` : '';
     const ending = extra.chapterEnding;
@@ -638,7 +640,7 @@ export class UI {
         </div></div>
         <div class="complete-actions">
           ${extra.onNext ? `<button class="btn btn-primary" data-x="next">${esc(extra.nextLabel ?? 'Next Level')}</button>` : ''}
-          ${extra.onAgain ? '<button class="btn" data-x="again" aria-label="Race your Past Self">Race<span class="long"> your Past Self</span></button>' : ''}
+          ${extra.onAgain ? '<button class="btn" data-x="again" aria-label="' + (extra.lights ? 'Play again">Play again' : 'Race your Past Self">Race<span class="long"> your Past Self</span>') + '</button>' : ''}
           <button class="btn ${extra.onNext ? '' : 'btn-primary'}" data-x="go" aria-label="Return to Menu"><span class="long">Return to </span>Menu</button>
         </div>
       </div>`;
@@ -656,6 +658,8 @@ export class UI {
       extra.onNext!();
     });
   }
+
+  hideLevelComplete(): void { this.hide(this.complete); }
 
   /** Show the road from the finished level to the next one. */
   playJourney(info: Omit<JourneyInfo, 'art'>): Promise<void> {

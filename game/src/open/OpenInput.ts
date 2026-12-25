@@ -104,7 +104,12 @@ export class OpenInput {
   took(b: Button): boolean { const f = this.fresh.has(b); this.fresh.delete(b); return f; }
   takeCommands(): Command[] { const c = this.commands; this.commands = []; return c; }
   takeWeapon(): WeaponId | null { const w = this.weapon; this.weapon = null; return w; }
-  takeLook(): { x: number; y: number } { const t = { x: this.turnX, y: this.turnY }; this.turnX = this.turnY = 0; return t; }
+  /** Fingers report in bursts, not once a picture. Spread over a few frames the turn is even; none of it is lost. */
+  takeLook(dt = 1): { x: number; y: number } {
+    const k = 1 - Math.exp(-38 * dt), t = { x: this.turnX * k, y: this.turnY * k };
+    this.turnX -= t.x; this.turnY -= t.y;
+    return t;
+  }
 
   /** Once per drawn frame. */
   poll(dt: number): void {

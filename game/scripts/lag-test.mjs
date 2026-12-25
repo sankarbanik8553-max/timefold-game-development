@@ -44,7 +44,7 @@ for (const [level, fight, comfort] of [[3, 'l3-root-yard', 5], [8, 'l8-loading-h
       G[n] = function (...a) { const s = a[a.length - 1]; if (s && s.width >= 256) window.__big++; return f.apply(this, a); };
     }
   });
-  await page.goto(`http://localhost:${PORT}/?level=${level}&quality=low&noadapt&comfort=${comfort}`);
+  await page.goto(`http://localhost:${PORT}/?side&level=${level}&quality=low&noadapt&comfort=${comfort}`);
   await page.waitForFunction(() => window.__timefold?.state() === 'menu', null, { timeout: 120000 });
   await page.evaluate(() => window.__timefold.start('play'));
   await page.waitForFunction(() => window.__timefold.state() === 'playing', null, { timeout: 30000 });

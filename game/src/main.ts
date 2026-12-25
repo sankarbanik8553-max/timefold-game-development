@@ -17,8 +17,11 @@ softenGlow();
 const TEST_ROOM = new URLSearchParams(location.search).get('level') === 'fold';
 /** ?level=open opens the open test place (docs/OPEN_PLACE_DESIGN.md): free movement, its own code, its own save. */
 const OPEN_PLACE = new URLSearchParams(location.search).get('level') === 'open';
-/** ?level=1&open and ?level=2&open, ?level=3&open and ?level=4&open play the rebuilt Levels (docs/OPEN_CHAPTER_1.md) while the old one is still in the campaign. */
-const REBUILT = new URLSearchParams(location.search).has('open') && ['1', '2', '3', '4'].includes(new URLSearchParams(location.search).get('level') ?? '');
+/**
+ * Levels rebuilt as open land (docs/OPEN_CHAPTER_1.md). `&side` is for the browser tests of the side-view engine that
+ * Levels 5–13 still run on: nothing in the game links to it, and it goes when the last level is rebuilt.
+ */
+const REBUILT = !new URLSearchParams(location.search).has('side') && ((l) => ['1', '2', '3', '4'].includes(l) || !(['trials', 'fold', 'open'].includes(l) || campaignLevel(Number(l))))(new URLSearchParams(location.search).get('level') ?? '1');
 
 /**
  * ?level=trials loads the character preview; ?level=1..6 a built campaign
@@ -73,7 +76,7 @@ async function boot(): Promise<void> {
   const room = TEST_ROOM ? await import('./prototype/ProtoGame') : null;
   const open = OPEN_PLACE || REBUILT ? await import('./open/OpenGame') : null;
   const n = new URLSearchParams(location.search).get('level');
-  const story = !REBUILT ? null : n === '1' ? (await import('./open/levels/wakingGrove')).WAKING_GROVE_STORY : n === '2' ? (await import('./open/levels/forestGate')).FOREST_GATE_STORY : n === '3' ? (await import('./open/levels/thornwood')).THORNWOOD_STORY : (await import('./open/levels/heartwood')).HEARTWOOD_STORY;
+  const story = !REBUILT ? null : n === '2' ? (await import('./open/levels/forestGate')).FOREST_GATE_STORY : n === '3' ? (await import('./open/levels/thornwood')).THORNWOOD_STORY : n === '4' ? (await import('./open/levels/heartwood')).HEARTWOOD_STORY : (await import('./open/levels/wakingGrove')).WAKING_GROVE_STORY;
   const levelDef = story ? story.level : room ? (await import('./prototype/ProtoView')).ROOM_LEVEL : open ? (await import('./open/OpenView')).OPEN_LEVEL : pickLevel();
   const progress = new LoadProgress();
   const base = import.meta.env.BASE_URL;

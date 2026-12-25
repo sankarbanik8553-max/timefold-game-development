@@ -1,6 +1,7 @@
 import type { CharacterId } from '../config/characters';
 import type { LevelDef } from '../levels/LevelData';
-import type { LandPlan, V3 } from './land';
+import type { Brief, Goal } from './guide';
+import type { LandPlan } from './land';
 import type { OpenSim } from './OpenSim';
 import type { OpenView } from './OpenView';
 
@@ -9,7 +10,7 @@ export interface StoryFrame { time: number; past: boolean; calm: boolean; sight:
 export interface OpenStory {
   plan: LandPlan;
   level: LevelDef;
-  /** Its own save slot while the old level is still in the campaign. */
+  /** Where the run in progress is kept; what is won goes into the game's own save. */
   slot: string;
   /** What a save may contain as done. */
   flags: readonly string[];
@@ -19,9 +20,13 @@ export interface OpenStory {
   sim(): OpenSim;
   /** Builds the scenery that belongs to this level alone, and returns what happens to it every frame. */
   build(v: OpenView): (sim: OpenSim, f: StoryFrame) => void;
-  goal(sim: OpenSim): { text: string; at: V3 | null };
+  /** Why he is here, the steps and the lights along the way. */
+  brief: Brief;
+  goal(sim: OpenSim): Goal;
   /** Hints, each shown once. */
   teach(sim: OpenSim, say: (id: string, touch: string, keys?: string, seconds?: number) => void): void;
+  /** Which find lies in which hidden place of the level. */
+  secrets: Record<string, string>;
   /** Words for something that was just done or found. */
   said(id: string): { title: string; text: string } | null;
 }
